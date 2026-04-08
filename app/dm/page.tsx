@@ -29,7 +29,7 @@ export default function DMHome() {
       const { data, error } = await supabase
         .from("campaigns")
         .select("*")
-        .eq("dm_user_id", user.id)
+        .eq("user_id", user.id) // CORRECTION ICI : user_id au lieu de dm_user_id
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -56,7 +56,7 @@ export default function DMHome() {
       const newCampaign = {
         name,
         join_code: generateJoinCode(),
-        dm_user_id: user.id
+        user_id: user.id // CORRECTION ICI : user_id au lieu de dm_user_id
       };
 
       const { error } = await supabase.from("campaigns").insert([newCampaign]);

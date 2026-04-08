@@ -17,15 +17,13 @@ export default function Dashboard() {
 
   const fetchCharacters = async () => {
     try {
-      // 1. On vérifie qui est connecté
       const { data: { user } } = await supabase.auth.getUser();
       
       if (!user) {
-        router.push("/login"); // Pas connecté = dehors !
+        router.push("/login");
         return;
       }
 
-      // 2. On récupère UNIQUEMENT les personnages de ce joueur
       const { data, error } = await supabase
         .from("characters")
         .select("*")
@@ -40,56 +38,61 @@ export default function Dashboard() {
     }
   };
 
-  const handlePlay = (char: any) => {
-    // On charge les données de Supabase dans notre mémoire locale (Zustand)
+  // LA SEULE FONCTION NÉCESSAIRE POUR REJOINDRE
+  const handleJoinCampaign = async (charId: string) => {
+    const code = window.prompt("Entrez le code de la campagne (6 lettres) fourni par votre MD :");
+    if (!code) return;
+
+    try {
+      // 1. Chercher la campagne (on force les majuscules pour éviter les erreurs de frappe)
+      const { data: campData, error: campErr } = await supabase
+        .from("campaigns")
+        .select("id, name")
+        .eq("join_code", code.toUpperCase())
+        .single();
+
+      if (campErr || !campData) {
+        alert("❌ Campagne introuvable. Vérifiez le code !");
+        return;
+      }
+
+      // 2. Lier le personnage à cette campagne
+      const { error: updateErr } = await supabase
+        .from("characters")
+        .update({ campaign_id: campData.id })
+        .eq("id", charId);
+
+      if (updateErr) throw updateErr;
+
+      alert(`✅ Félicitations ! Vous avez rejoint la campagne : ${campData.name}`);
+      fetchCharacters(); // On rafraîchit la liste pour faire apparaître le "✓ En campagne"
+    } catch (error: any) {
+      alert("Erreur lors de la jonction : " + error.message);
+    }
+  };
+
+const handlePlay = (char: any) => {
     loadCharacter({
       id: char.id,
-      campaign_id: char.campaign_id || null,
+      campaign_id: char.campaign_id,
       name: char.name,
-      avatarUrl: char.avatar_url || "",
       level: char.level,
       race: char.race,
       class: char.class,
       hp: char.hp,
       stats: char.stats,
       inventory: char.inventory || [],
+      spells: char.spells || [], 
+      currency: char.currency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 },
+      xp: char.xp || 0,
+      spellSlots: char.spell_slots || {},
     });
-    // On redirige vers la Fiche de Personnage
     router.push("/play");
   };
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
     router.push("/login");
-  };
-
-  const joinCampaign = async (characterId: string) => {
-    const code = window.prompt("Entrez le code d'invitation de la campagne :");
-    if (!code) return;
-    
-    try {
-      // Find campaign by join_code
-      const { data: campaigns, error: campError } = await supabase
-        .from("campaigns")
-        .select("id")
-        .eq("join_code", code)
-        .single();
-        
-      if (campError || !campaigns) throw new Error("Campagne introuvable avec ce code.");
-
-      // Update character with campaign_id
-      const { error: updateError } = await supabase
-        .from("characters")
-        .update({ campaign_id: campaigns.id })
-        .eq("id", characterId);
-        
-      if (updateError) throw updateError;
-      
-      alert("Personnage ajouté à la campagne !");
-      fetchCharacters(); // Refresh data
-    } catch (e: any) {
-      alert("Erreur: " + e.message);
-    }
   };
 
   if (loading) {
@@ -114,7 +117,6 @@ export default function Dashboard() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           
-          {/* BOUTON CRÉER UN NOUVEAU PERSONNAGE */}
           <button 
             onClick={() => router.push("/builder")}
             className="h-48 border-2 border-dashed border-slate-600 hover:border-amber-500 bg-slate-800/50 hover:bg-slate-800 rounded-xl flex flex-col items-center justify-center text-slate-400 hover:text-amber-500 transition-all group"
@@ -123,11 +125,9 @@ export default function Dashboard() {
             <span className="font-bold">Nouveau Personnage</span>
           </button>
 
-          {/* LISTE DES PERSONNAGES EXISTANTS */}
           {characters.map((char) => (
             <div key={char.id} className="h-48 bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col justify-between shadow-xl hover:border-slate-500 transition-colors">
               <div className="flex items-start gap-4">
-                {/* AVATAR MINI */}
                 <div className="w-12 h-12 rounded-full border-2 border-slate-600 bg-slate-900 shrink-0 overflow-hidden mt-1">
                   {char.avatar_url ? (
                     <img src={char.avatar_url} alt="" className="w-full h-full object-cover" />
@@ -140,26 +140,24 @@ export default function Dashboard() {
                   <h2 className="text-xl font-bold text-red-500 mb-1 truncate">{char.name}</h2>
                   <p className="text-slate-300 font-medium text-sm">{char.race} • {char.class}</p>
                   <p className="text-slate-500 text-xs mt-1">Niveau {char.level}</p>
-                  {char.campaign_id && (
-                    <p className="text-purple-400 text-xs font-bold mt-1">✓ En campagne</p>
-                  )}
                 </div>
               </div>
               
-              <div className="flex flex-col gap-2 mt-2">
-                {!char.campaign_id && (
-                  <button 
-                    onClick={() => joinCampaign(char.id)}
-                    className="w-full bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold py-1.5 text-sm rounded-lg transition-colors"
-                  >
-                    Rejoindre une Partie
-                  </button>
-                )}
+              <div className="flex gap-2 mt-2">
                 <button 
                   onClick={() => handlePlay(char)}
-                  className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition-colors"
+                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition-colors"
                 >
                   Jouer
+                </button>
+
+                {/* BOUTON REJOINDRE : Change d'aspect si le joueur est déjà dans une campagne */}
+                <button 
+                  onClick={() => !char.campaign_id && handleJoinCampaign(char.id)}
+                  disabled={!!char.campaign_id}
+                  className={`flex-1 font-bold py-2 rounded-lg transition-colors border text-sm ${char.campaign_id ? 'bg-purple-900/30 text-purple-400 border-purple-800 cursor-default' : 'bg-slate-700 hover:bg-slate-600 text-white border-slate-600'}`}
+                >
+                  {char.campaign_id ? '✓ En Campagne' : 'Rejoindre MD'}
                 </button>
               </div>
             </div>

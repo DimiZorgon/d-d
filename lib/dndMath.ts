@@ -100,4 +100,49 @@ export function roll4d6DropLowest(): { total: number, rolls: number[] } {
   const total = sorted[1] + sorted[2] + sorted[3];
   
   return { total, rolls };
-}
+}
+
+/**
+ * Calcule les emplacements de sorts maximums selon la classe et le niveau.
+ * Respecte les règles officielles (Full Caster, Half Caster, Warlock).
+ */
+export function calculateMaxSpellSlots(className: string, level: number): Record<number, number> {
+  // Si la classe n'est pas encore chargée
+  if (!className) return {};
+
+  const c = className.toLowerCase();
+  
+  // Règle spéciale pour le Démoniste (Warlock) : Magie de Pacte
+  if (c === 'warlock') {
+    let slotLevel = Math.ceil(level / 2);
+    if (slotLevel > 5) slotLevel = 5;
+    let count = 1;
+    if (level >= 2) count = 2;
+    if (level >= 11) count = 3;
+    if (level >= 17) count = 4;
+    return { [slotLevel]: count }; 
+  }
+
+  // Jeteurs de sorts complets et moitiés
+  const isFullCaster = ['bard', 'cleric', 'druid', 'sorcerer', 'wizard'].includes(c);
+  const isHalfCaster = ['paladin', 'ranger'].includes(c);
+  
+  let casterLevel = 0;
+  if (isFullCaster) casterLevel = level;
+  if (isHalfCaster) casterLevel = Math.floor(level / 2);
+  
+  if (casterLevel <= 0) return {};
+
+  // CORRECTION TYPESCRIPT : On précise "Record<number, number>[]" ici !
+  const slotsTable: Record<number, number>[] = [
+    {}, // 0
+    {1:2}, {1:3}, {1:4, 2:2}, {1:4, 2:3}, {1:4, 2:3, 3:2}, // 1-5
+    {1:4, 2:3, 3:3}, {1:4, 2:3, 3:3, 4:1}, {1:4, 2:3, 3:3, 4:2}, {1:4, 2:3, 3:3, 4:3, 5:1}, {1:4, 2:3, 3:3, 4:3, 5:2}, // 6-10
+    {1:4, 2:3, 3:3, 4:3, 5:2, 6:1}, {1:4, 2:3, 3:3, 4:3, 5:2, 6:1}, {1:4, 2:3, 3:3, 4:3, 5:2, 6:1, 7:1}, // 11-13
+    {1:4, 2:3, 3:3, 4:3, 5:2, 6:1, 7:1}, {1:4, 2:3, 3:3, 4:3, 5:2, 6:1, 7:1, 8:1}, {1:4, 2:3, 3:3, 4:3, 5:2, 6:1, 7:1, 8:1}, // 14-16
+    {1:4, 2:3, 3:3, 4:3, 5:2, 6:1, 7:1, 8:1, 9:1}, {1:4, 2:3, 3:3, 4:3, 5:3, 6:1, 7:1, 8:1, 9:1}, // 17-18
+    {1:4, 2:3, 3:3, 4:3, 5:3, 6:2, 7:1, 8:1, 9:1}, {1:4, 2:3, 3:3, 4:3, 5:3, 6:2, 7:2, 8:1, 9:1}  // 19-20
+  ];
+
+  return slotsTable[casterLevel] || {};
+}
