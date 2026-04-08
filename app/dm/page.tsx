@@ -29,7 +29,7 @@ export default function DMHome() {
       const { data, error } = await supabase
         .from("campaigns")
         .select("*")
-        .eq("user_id", user.id) // CORRECTION ICI : user_id au lieu de dm_user_id
+        .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
