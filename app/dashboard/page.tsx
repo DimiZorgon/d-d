@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "../../lib/supabaseClient";
+import { useCharacterStore } from "../../lib/characterStore";
+
+export default function Dashboard() {
+  const [characters, setCharacters] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const { loadCharacter } = useCharacterStore();
+
+  useEffect(() => {
+    fetchCharacters();
+  }, []);
+
+  const fetchCharacters = async () => {
+    try {
+      // 1. On vérifie qui est connecté
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) {
+        router.push("/login"); // Pas connecté = dehors !
+        return;
+      }
+
+      // 2. On récupère UNIQUEMENT les personnages de ce joueur
+      const { data, error } = await supabase
+        .from("characters")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      setCharacters(data || []);
+    } catch (error: any) {
+      console.error("Erreur de chargement :", error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePlay = (char: any) => {
+    // On charge les données de Supabase dans notre mémoire locale (Zustand)
+    loadCharacter({
+      id: char.id,
+      campaign_id: char.campaign_id || null,
+      name: char.name,
+      avatarUrl: char.avatar_url || "",
+      level: char.level,
+      race: char.race,
+      class: char.class,
+      hp: char.hp,
+      stats: char.stats,
+      inventory: char.inventory || [],
+    });
+    // On redirige vers la Fiche de Personnage
+    router.push("/play");
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push("/login");
+  };
+
+  const joinCampaign = async (characterId: string) => {
+    const code = window.prompt("Entrez le code d'invitation de la campagne :");
+    if (!code) return;
+    
+    try {
+      // Find campaign by join_code
+      const { data: campaigns, error: campError } = await supabase
+        .from("campaigns")
+        .select("id")
+        .eq("join_code", code)
+        .single();
+        
+      if (campError || !campaigns) throw new Error("Campagne introuvable avec ce code.");
+
+      // Update character with campaign_id
+      const { error: updateError } = await supabase
+        .from("characters")
+        .update({ campaign_id: campaigns.id })
+        .eq("id", characterId);
+        
+      if (updateError) throw updateError;
+      
+      alert("Personnage ajouté à la campagne !");
+      fetchCharacters(); // Refresh data
+    } catch (e: any) {
+      alert("Erreur: " + e.message);
+    }
+  };
+
+  if (loading) {
+    return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white">Chargement de la taverne...</div>;
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-900 p-8">
+      <div className="max-w-5xl mx-auto">
+        
+        <header className="flex justify-between items-center mb-12 border-b border-slate-700 pb-4">
+          <h1 className="text-3xl font-black text-white">Sélection du Héros</h1>
+          <div className="flex gap-4">
+            <button onClick={() => router.push("/dm")} className="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-lg transition-colors font-bold shadow-lg">
+              🏰 Ecran du Maître (MD)
+            </button>
+            <button onClick={handleLogout} className="text-slate-400 hover:text-red-400 transition-colors ml-4">
+              Se déconnecter
+            </button>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          
+          {/* BOUTON CRÉER UN NOUVEAU PERSONNAGE */}
+          <button 
+            onClick={() => router.push("/builder")}
+            className="h-48 border-2 border-dashed border-slate-600 hover:border-amber-500 bg-slate-800/50 hover:bg-slate-800 rounded-xl flex flex-col items-center justify-center text-slate-400 hover:text-amber-500 transition-all group"
+          >
+            <span className="text-5xl mb-2 group-hover:scale-110 transition-transform">+</span>
+            <span className="font-bold">Nouveau Personnage</span>
+          </button>
+
+          {/* LISTE DES PERSONNAGES EXISTANTS */}
+          {characters.map((char) => (
+            <div key={char.id} className="h-48 bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col justify-between shadow-xl hover:border-slate-500 transition-colors">
+              <div className="flex items-start gap-4">
+                {/* AVATAR MINI */}
+                <div className="w-12 h-12 rounded-full border-2 border-slate-600 bg-slate-900 shrink-0 overflow-hidden mt-1">
+                  {char.avatar_url ? (
+                    <img src={char.avatar_url} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-600 font-bold" title="Pas d'avatar">?</div>
+                  )}
+                </div>
+
+                <div className="flex-1 truncate">
+                  <h2 className="text-xl font-bold text-red-500 mb-1 truncate">{char.name}</h2>
+                  <p className="text-slate-300 font-medium text-sm">{char.race} • {char.class}</p>
+                  <p className="text-slate-500 text-xs mt-1">Niveau {char.level}</p>
+                  {char.campaign_id && (
+                    <p className="text-purple-400 text-xs font-bold mt-1">✓ En campagne</p>
+                  )}
+                </div>
+              </div>
+              
+              <div className="flex flex-col gap-2 mt-2">
+                {!char.campaign_id && (
+                  <button 
+                    onClick={() => joinCampaign(char.id)}
+                    className="w-full bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold py-1.5 text-sm rounded-lg transition-colors"
+                  >
+                    Rejoindre une Partie
+                  </button>
+                )}
+                <button 
+                  onClick={() => handlePlay(char)}
+                  className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition-colors"
+                >
+                  Jouer
+                </button>
+              </div>
+            </div>
+          ))}
+
+        </div>
+
+      </div>
+    </main>
+  );
+}
