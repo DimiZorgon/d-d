@@ -14,7 +14,7 @@ import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
 import MapTab from "../components/play/MapTab";
-import LevelUpModal from "../components/play/LevelUpModal"; // 🔴 La nouvelle modale
+import LevelUpModal from "../components/play/LevelUpModal"; 
 
 export default function Play() {
   const { 
@@ -38,7 +38,6 @@ export default function Play() {
   const [spellLevelFilter, setSpellLevelFilter] = useState("all");
   const [isActionPending, setIsActionPending] = useState(false);
 
-  // État d'ouverture du journal latéral (Fermé sur mobile, ouvert sur PC par défaut)
   const [logsOpen, setLogsOpen] = useState(false);
 
   useEffect(() => {
@@ -47,23 +46,17 @@ export default function Play() {
     }
   }, []);
 
-  // État de combat
   const [hasAttacked, setHasAttacked] = useState(false);
-
-  // État de montée de niveau
   const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
 
-  // Variables calculées
   const totalWeight = inventory.reduce((sum: any, item: any) => sum + (item.weight || 0), 0);
   const proficiencyBonus = calculateProficiencyBonus(level || 1);
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
 
-  // 1. Réinitialisation de l'attaque à chaque tour
   useEffect(() => {
     setHasAttacked(false);
   }, [campaign?.combat_state?.turn_index]);
 
-  // 2. Synchronisation du Personnage (Supabase)
   useEffect(() => {
     if (!id) return;
     const charChannel = supabase.channel(`char-${id}`)
@@ -83,7 +76,6 @@ export default function Play() {
     return () => { supabase.removeChannel(charChannel); };
   }, [id, loadCharacter]);
 
-  // 3. Synchronisation de la Campagne (Supabase)
   useEffect(() => {
     if (!campaign_id) return;
     supabase.from('campaigns').select('*').eq('id', campaign_id).single().then(({data}) => setCampaign(data));
@@ -100,7 +92,6 @@ export default function Play() {
     return () => { supabase.removeChannel(campChannel); };
   }, [campaign_id]);
 
-  // 4. Détection de la Montée de Niveau
   useEffect(() => {
     if (!id || xp === undefined || level === undefined) return;
     let expectedLevel = 1;
@@ -117,8 +108,6 @@ export default function Play() {
 
   const activeCombatant = campaign?.combat_state?.combatants?.[campaign?.combat_state?.turn_index];
   const isMyTurn = campaign?.in_combat && activeCombatant?.id === id;
-
-  // --- FONCTIONS DE GESTION ---
 
   const handleConfirmLevelUp = async (hpIncrease: number) => {
     if (!pendingLevelUp || !id) return;
@@ -298,8 +287,16 @@ export default function Play() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-200 flex h-screen overflow-hidden font-sans relative">
+    <main className="min-h-screen bg-slate-950 text-slate-200 flex flex-col md:flex-row h-screen overflow-hidden relative font-sans">
       
+      {/* HEADER (Uniquement sur téléphone) */}
+      <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-slate-900 border-b border-blue-900/30">
+        <h1 className="text-xl font-black text-white truncate">{name}</h1>
+        <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-sm font-bold shadow-lg">
+          {logsOpen ? "Cacher Journal" : "📜 Journal"}
+        </button>
+      </div>
+
       {pendingLevelUp && (
         <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} />
       )}
@@ -313,23 +310,25 @@ export default function Play() {
         />
       )}
 
-      {/* ZONE CENTRALE */}
-      {/* Sur pc, si le journal est ouvert on ajoute mr-80 (marge droite) pour ne pas cacher le contenu sous le panneau */}
-      <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col gap-6 custom-scrollbar relative z-10 w-full transition-all duration-300 ${logsOpen ? 'md:mr-80 mr-0' : 'mr-0'}`}>
+      <section className="flex-1 p-4 md:p-8 flex flex-col gap-4 relative z-10 w-full h-full overflow-hidden">
         
-        {/* EN-TÊTE UNIVERSEL (Toggles & Nom du joueur) */}
-        <header className="flex justify-between items-center mb-2 bg-slate-900/80 p-3 rounded-xl backdrop-blur-sm border border-slate-800 shadow-lg">
+        {/* EN-TÊTE UNIVERSEL (Uniquement sur PC, ne rétrécit pas) */}
+        <header className="shrink-0 hidden md:flex justify-between items-center bg-slate-900/80 p-3 rounded-xl backdrop-blur-sm border border-slate-800 shadow-lg">
           <h1 className="text-xl font-black text-white truncate px-2">{name}</h1>
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold shadow-lg transition-colors flex items-center gap-2 text-sm md:text-base">
-            {logsOpen ? "Cacher" : "📜 Journal & Dés"}
+            {logsOpen ? "Cacher le Journal" : "📜 Afficher Journal & Dés"}
           </button>
         </header>
 
+        {/* TIMELINE AU DESSUS DE LA NAVIGATION (Ne rétrécit pas) */}
         {campaign_id && campaign?.in_combat && campaign?.combat_state?.combatants && (
-          <CombatTimeline campaign={campaign} id={id} targetId={targetId} setTargetId={setTargetId} isMyTurn={isMyTurn} handleEndTurn={handleEndTurn} />
+          <div className="shrink-0">
+            <CombatTimeline campaign={campaign} id={id} targetId={targetId} setTargetId={setTargetId} isMyTurn={isMyTurn} handleEndTurn={handleEndTurn} />
+          </div>
         )}
 
-        <nav className="flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto custom-scrollbar no-scrollbar-mobile relative z-20">
+        {/* BARRE DE NAVIGATION (Ne rétrécit pas) */}
+        <nav className="shrink-0 flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto custom-scrollbar no-scrollbar-mobile relative z-20">
           <button onClick={() => {setActiveTab('fiche'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'fiche' ? 'bg-blue-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Fiche</button>
           <button onClick={() => {setActiveTab('competences'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'competences' ? 'bg-emerald-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Compétences</button>
           <button onClick={() => {setActiveTab('compendium'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'compendium' ? 'bg-amber-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Armurerie</button>
@@ -338,59 +337,49 @@ export default function Play() {
           {campaign_id && <button onClick={() => {setActiveTab('map'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'map' ? 'bg-red-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>🗺️ Carte</button>}
         </nav>
 
-        {activeTab === 'fiche' && (
-          <CharacterSheetTab 
-            campaign_id={campaign_id}
-            campaign={campaign} 
-            id={id}
-            targetId={targetId}
-            setSelectedDetail={setSelectedDetail} 
-            isMyTurn={isMyTurn}
-            hasAttacked={hasAttacked} 
-            setHasAttacked={setHasAttacked}
-            rollCondition={rollCondition} 
-            setRollCondition={setRollCondition} 
-            totalWeight={totalWeight}
-            handleUseItem={handleUseItem}
-            handleWeaponAttack={handleWeaponAttack}
-          />
-        )}
+        {/* 🔴 ZONE DE CONTENU DÉROULANTE INDÉPENDANTE */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4">
+          {activeTab === 'fiche' && (
+            <CharacterSheetTab 
+              campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId}
+              setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} 
+              setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} 
+              totalWeight={totalWeight} handleUseItem={handleUseItem} handleWeaponAttack={handleWeaponAttack}
+            />
+          )}
 
-        {activeTab === 'competences' && (
-          <SkillsTab 
-            safeStats={safeStats} 
-            rollCondition={rollCondition} 
-            setRollCondition={setRollCondition} 
-            addDiceLog={addDiceLog}
-          />
-        )}
+          {activeTab === 'competences' && (
+            <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />
+          )}
 
-        {activeTab === 'stash' && (
-          <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} />
-        )}
+          {activeTab === 'stash' && (
+            <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} />
+          )}
 
-        {(activeTab === 'compendium' || activeTab === 'grimoire') && (
-          <SearchTab 
-            activeTab={activeTab} handleSearch={handleSearch} 
-            searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} 
-            spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} 
-            searchResults={searchResults} setSelectedDetail={setSelectedDetail} 
-          />
-        )}
+          {(activeTab === 'compendium' || activeTab === 'grimoire') && (
+            <SearchTab 
+              activeTab={activeTab} handleSearch={handleSearch} 
+              searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} 
+              spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} 
+              searchResults={searchResults} setSelectedDetail={setSelectedDetail} 
+            />
+          )}
 
-        {activeTab === 'map' && (
-          <MapTab campaign={campaign} playerId={id || ""} />
-        )}
+          {activeTab === 'map' && (
+            <MapTab campaign={campaign} playerId={id || ""} />
+          )}
+        </div>
       </section>
 
-      {/* PANNEAU LATÉRAL (Journal et Dés) */}
-      <div className={`fixed inset-y-0 right-0 z-50 h-full transform transition-transform duration-300 w-full md:w-80 bg-slate-900 border-l border-slate-700 p-4 shadow-2xl ${logsOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-        <SidebarLogs 
-          campaign_id={campaign_id} campaignLogs={campaignLogs} diceLogs={useCharacterStore(s => s.diceLogs)}
-          playerMessage={playerMessage} setPlayerMessage={setPlayerMessage} 
-          handleSendMessage={handleSendMessage} addDiceLog={addDiceLog} 
-        />
-        {/* Bouton de fermeture uniquement visible sur mobile (car le bouton du header est caché derrière le panneau plein écran sur téléphone) */}
+      {/* 🔴 PANNEAU LATÉRAL (Journal et Dés) avec DÉCALAGE SUR PC */}
+      <div className={`fixed inset-y-0 right-0 z-50 h-full transform transition-transform duration-300 w-full md:w-80 bg-slate-900 border border-slate-700 shadow-2xl flex flex-col md:relative md:transform-none md:my-4 md:mr-4 md:rounded-2xl md:h-[calc(100vh-2rem)] ${logsOpen ? 'translate-x-0 md:flex' : 'translate-x-full md:hidden'}`}>
+        <div className="flex-1 p-4 overflow-y-auto custom-scrollbar">
+          <SidebarLogs 
+            campaign_id={campaign_id} campaignLogs={campaignLogs} diceLogs={useCharacterStore(s => s.diceLogs)}
+            playerMessage={playerMessage} setPlayerMessage={setPlayerMessage} 
+            handleSendMessage={handleSendMessage} addDiceLog={addDiceLog} 
+          />
+        </div>
         <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-white text-xl ml-[-40px] bg-slate-800 p-2 rounded-l-lg border-y border-l border-blue-900/50">
           ×
         </button>

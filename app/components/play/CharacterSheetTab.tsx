@@ -160,7 +160,18 @@ export default function CharacterSheetTab({
               <div key={item.id} className={`flex flex-col p-2 rounded border ${item.isEquipped ? 'bg-slate-800 border-red-500/50' : 'bg-slate-800 border-slate-600'}`}>
                 <div className="flex justify-between items-center w-full">
                   <div className="flex items-center gap-3">
-                    <button onClick={() => toggleEquip(item.id)} className={`w-5 h-5 flex items-center justify-center rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}>⚔️</button>
+                    <button 
+                      onClick={async () => {
+                        toggleEquip(item.id);
+                        const updatedInv = inventory.map((i: any) => i.id === item.id ? { ...i, isEquipped: !i.isEquipped } : i);
+                        if (id) {
+                          await supabase.from('characters').update({ inventory: updatedInv }).eq('id', id);
+                        }
+                      }} 
+                      className={`w-5 h-5 flex items-center justify-center rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}
+                    >
+                      ⚔️
+                    </button>
                     <span onClick={() => setSelectedDetail(item)} className={`cursor-pointer hover:underline text-sm ${item.isEquipped ? 'text-red-400 font-bold' : 'text-slate-300'}`}>{item.name}</span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -183,7 +194,21 @@ export default function CharacterSheetTab({
                         {hasAttacked ? "ATTENTE" : "ATTAQUER"}
                       </button>
                     )}
-                    <button onClick={() => removeItem(item.id)} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
+                    <button 
+                      onClick={async () => {
+                        const confirm = window.confirm(`Voulez-vous vraiment jeter [${item.name}] ?`);
+                        if (!confirm) return;
+                        removeItem(item.id);
+                        const updatedInv = inventory.filter((i: any) => i.id !== item.id);
+                        if (id) {
+                          await supabase.from('characters').update({ inventory: updatedInv }).eq('id', id);
+                        }
+                        addDiceLog(`🗑️ Vous avez jeté [${item.name}].`);
+                      }} 
+                      className="text-slate-500 hover:text-red-500 font-bold px-2"
+                    >
+                      ×
+                    </button>
                   </div>
                 </div>
                 {item.damage?.damage_dice && (
@@ -242,7 +267,20 @@ export default function CharacterSheetTab({
                           {isCombatLocked ? '🔒' : 'Lancer'}
                         </button>
                       )}
-                      <button onClick={() => removeSpell(spell.id)} className="text-slate-500 hover:text-red-500 font-bold px-1">×</button>
+                      <button 
+                        onClick={async () => {
+                          const confirm = window.confirm(`Voulez-vous vraiment oublier le sort [${spell.name}] ?`);
+                          if (!confirm) return;
+                          removeSpell(spell.id);
+                          const updatedSpells = spells.filter((s: any) => s.id !== spell.id);
+                          if (id) {
+                            await supabase.from('characters').update({ spells: updatedSpells }).eq('id', id);
+                          }
+                        }} 
+                        className="text-slate-500 hover:text-red-500 font-bold px-1"
+                      >
+                        ×
+                      </button>
                     </div>
                   </div>
                 </div>

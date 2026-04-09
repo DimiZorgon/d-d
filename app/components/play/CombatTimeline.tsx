@@ -1,21 +1,19 @@
 import React from "react";
 
 export default function CombatTimeline({
-  campaign_id,
-  campaign,
+  campaign, // On retire campaign_id d'ici
   id,
   targetId,
   setTargetId,
   isMyTurn,
   handleEndTurn,
 }: any) {
-  if (!campaign_id || !campaign?.in_combat || !campaign?.combat_state?.combatants) {
+  if (!campaign?.in_combat || !campaign?.combat_state?.combatants) {
+
     return null;
   }
-
   return (
-    <div className="bg-slate-900 border border-red-900 p-4 rounded-xl shadow-2xl flex items-center justify-between gap-4 overflow-x-auto custom-scrollbar">
-      <div className="flex items-center gap-4">
+      <div className="bg-slate-900 border border-red-900 p-4 rounded-xl shadow-2xl flex items-center justify-between gap-4 overflow-x-auto custom-scrollbar">      <div className="flex items-center gap-4">
         <span className="text-red-500 font-black shrink-0 animate-pulse uppercase tracking-widest text-sm">⚔️ Ciblez :</span>
         <div className="flex gap-3">
           {campaign.combat_state.combatants.map((c: any, i: number) => {

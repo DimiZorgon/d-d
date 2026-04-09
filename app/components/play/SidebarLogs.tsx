@@ -11,7 +11,7 @@ export default function SidebarLogs({
   addDiceLog,
 }: any) {
   return (
-    <div className="w-full md:w-80 flex flex-col gap-4">
+    <div className="w-full h-full flex flex-col gap-4">
       <section className="bg-slate-800 p-4 rounded-xl shadow-2xl border border-slate-700 text-center">
         <h2 className="text-sm font-bold text-slate-400 uppercase mb-3">Trousse à Dés</h2>
         <div className="flex flex-wrap gap-2 justify-center">

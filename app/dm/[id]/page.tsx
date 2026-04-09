@@ -96,6 +96,7 @@ export default function DMDashboard() {
     let combatState = campaign?.combat_state || { combatants: [], turn_index: 0 };
     
     if (inCombat) {
+      // Lancement du combat : On prend les monstres préparés + les joueurs
       const playerCombatants = characters.filter(c => !c.is_absent).map(c => {
         const dexMod = Math.floor(((c.stats?.dex || 10) - 10) / 2);
         const init = Math.floor(Math.random() * 20) + 1 + dexMod;
@@ -104,7 +105,9 @@ export default function DMDashboard() {
       const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
       combatState = { combatants: allCombatants, turn_index: 0 };
     } else {
-      combatState = { combatants: [], turn_index: 0 };
+      // Fin du combat : On retire les joueurs mais on garde les monstres survivants en "préparés"
+      const survivingMonsters = combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0);
+      combatState = { combatants: survivingMonsters, turn_index: 0 };
     }
 
     await supabase.from("campaigns").update({ in_combat: inCombat, combat_state: combatState }).eq("id", id);
@@ -129,7 +132,6 @@ export default function DMDashboard() {
   };
 
   const handleSpawnMonster = async (monsterInfo: any) => {
-    if (!campaign?.in_combat) return alert("Lancez le combat d'abord !");
     setIsActionPending(true);
     const { data: mData } = await supabase.from('monsters').select('*').eq('index', monsterInfo.index).single();
     if (!mData) { setIsActionPending(false); return; }
@@ -145,12 +147,13 @@ export default function DMDashboard() {
       hp: mData.hit_points,
       max_hp: mData.hit_points,
       ac: mData.armor_class?.[0]?.value || 10,
-      size: mData.size || 'Moyen'
+      size: mData.size || 'Moyen',
+      actions: mData.actions // Important pour la timeline
     };
 
-    const newCombatants = [...(campaign.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
-    await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, combatants: newCombatants } }).eq('id', id);
-    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👹 ${newMonster.name} rejoint le combat ! (Init: ${init})` });
+    const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
+    await supabase.from('campaigns').update({ combat_state: { ...campaign?.combat_state, combatants: newCombatants } }).eq('id', id);
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👹 Le MD a préparé [${newMonster.name}].` });
     setSelectedDetail(null);
     setIsActionPending(false);
   };
