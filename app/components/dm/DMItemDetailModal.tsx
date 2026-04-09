@@ -45,7 +45,15 @@ export default function DMItemDetailModal({
         {selectedDetail.hit_points === undefined && (
           <>
             {selectedDetail.cost && <p className="text-yellow-400 font-mono font-bold mb-4 bg-yellow-900/20 p-2 rounded w-fit border border-yellow-700/50">💰 Prix : {selectedDetail.cost.quantity} {selectedDetail.cost.unit}</p>}
-            <form onSubmit={handleDistributeLoot} className="bg-slate-950 p-4 rounded-xl border border-slate-700">
+            
+            {/* 🔴 CORRECTION ICI : On empêche le rechargement (preventDefault) et on envoie les bonnes données (selectedDetail) */}
+            <form 
+              onSubmit={(e) => { 
+                e.preventDefault(); 
+                handleDistributeLoot(selectedDetail); 
+              }} 
+              className="bg-slate-950 p-4 rounded-xl border border-slate-700"
+            >
               <div className="flex gap-2 mb-4 bg-slate-900 p-1 rounded-lg">
                 <button type="button" onClick={() => setTransactionMode('give')} className={`flex-1 py-1 rounded-md text-xs font-bold ${transactionMode === 'give' ? 'bg-blue-600 text-white' : 'text-slate-500'}`}>DONNER</button>
                 <button type="button" onClick={() => { setTransactionMode('sell'); setCustomPrice(selectedDetail.cost?.quantity || 0); }} className={`flex-1 py-1 rounded-md text-xs font-bold ${transactionMode === 'sell' ? 'bg-yellow-600 text-white' : 'text-slate-500'}`}>VENDRE</button>

@@ -227,16 +227,54 @@ export default function Play() {
     if (campaign?.in_combat && !isMyTurn) return alert("Ce n'est pas votre tour !");
     if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà agi ce tour !");
 
-    const healingDice = item.properties?.healing_dice || "1d4+1";
-    const [countStr, rest] = healingDice.split('d');
-    const [faceStr, bonusStr] = rest.split('+');
-    const count = parseInt(countStr) || 1;
-    const face = parseInt(faceStr) || 4;
-    const bonus = parseInt(bonusStr) || 0;
+    let formula = "2d4+2"; // Potion basique par défaut
+    const nameLower = item.name.toLowerCase();
+    const descLower = item.description?.join(" ").toLowerCase() || "";
+
+    // 1. Détection intelligente de la formule de dés selon les règles D&D 5e
+    if (item.properties?.healing_dice) {
+      formula = item.properties.healing_dice;
+    } else if (descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/)) {
+      // Cherche explicitement une formule de dés dans le texte (ex: "8d4 + 8")
+      const match = descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/);
+      formula = match[0].replace(/\s+/g, '');
+    } else if (nameLower.includes("suprême") || nameLower.includes("supreme")) {
+      formula = "10d4+20";
+    } else if (nameLower.includes("supérieure") || nameLower.includes("superior")) {
+      formula = "8d4+8";
+    } else if (nameLower.includes("majeure") || nameLower.includes("greater")) {
+      formula = "4d4+4";
+    } else if (descLower.match(/(\d+)\s*(pv|hit\s*points|points\s*de\s*vie)/)) {
+      // En dernier recours, s'il s'agit d'un soin fixe spécial (ex: "rend 10 pv")
+      const flatMatch = descLower.match(/(\d+)\s*(pv|hit\s*points|points\s*de\s*vie)/);
+      formula = `0d1+${flatMatch[1]}`; // Astuce pour rouler 0 dé + la valeur fixe
+    }
+
+    // 2. Lancement physique (virtuel) des dés à partir de la formule (ex: "8d4+8")
+    const [countStr, rest] = formula.split('d');
+    const count = parseInt(countStr) || 0;
+    let face = 4, bonus = 0;
+    
+    if (rest) {
+      if (rest.includes('+')) {
+        const parts = rest.split('+');
+        face = parseInt(parts[0]) || 4;
+        bonus = parseInt(parts[1]) || 0;
+      } else if (rest.includes('-')) {
+        const parts = rest.split('-');
+        face = parseInt(parts[0]) || 4;
+        bonus = -(parseInt(parts[1]) || 0);
+      } else {
+        face = parseInt(rest) || 4;
+      }
+    }
 
     let healAmount = bonus;
-    for (let i = 0; i < count; i++) healAmount += Math.floor(Math.random() * face) + 1;
+    for (let i = 0; i < count; i++) {
+      healAmount += Math.floor(Math.random() * face) + 1; // Lance chaque dé un par un
+    }
 
+    // 3. Application du soin au personnage
     const newHp = Math.min(hp?.max || 10, (hp?.current || 0) + healAmount);
     
     heal(healAmount);
@@ -247,8 +285,10 @@ export default function Play() {
       await supabase.from('characters').update({ hp: { max: hp?.max || 10, current: newHp }, inventory: newInventory }).eq('id', id);
     }
 
-    let logMsg = `🧪 ${name} utilise [${item.name}] et récupère ${healAmount} PV !`;
+    // Note : On ajoute la formule dans le log pour voir les dés lancés !
+    let logMsg = `🧪 ${name} boit [${item.name}] et récupère ${healAmount} PV ! (Jet: ${formula})`;
 
+    // 4. Fin du tour automatique
     if (campaign?.in_combat && campaign.combat_state) {
       const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
       const nextActor = campaign.combat_state.combatants[nextIndex];

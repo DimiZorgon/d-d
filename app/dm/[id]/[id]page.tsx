@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 
-
 import DMTimeline from "../../components/dm/DMTimeline";
 import DMSidebarNav from "../../components/dm/DMSidebarNav";
 import DMSidebarLogs from "../../components/dm/DMSidebarLogs";
@@ -28,7 +27,6 @@ export default function DMDashboard() {
   const [activeTab, setActiveTab] = useState<DMTab>("campaign");
   const [loading, setLoading] = useState(true);
 
-  // État d'ouverture des menus latéraux (Fermés sur mobile, ouverts sur PC)
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
 
@@ -48,7 +46,6 @@ export default function DMDashboard() {
   const [isActionPending, setIsActionPending] = useState(false);
 
   useEffect(() => {
-    // Sur grand écran, on ouvre les menus par défaut
     if (window.innerWidth > 768) {
       setIsNavOpen(true);
       setLogsOpen(true);
@@ -57,7 +54,17 @@ export default function DMDashboard() {
 
   useEffect(() => {
     const fetchCamp = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return router.push("/login");
+
       const { data: c } = await supabase.from("campaigns").select("*").eq("id", id).single();
+      
+      if (c && c.user_id !== user.id) {
+        alert("🛑 Accès refusé : Vous n'êtes pas le Maître du Donjon de cette table !");
+        router.push("/dashboard");
+        return;
+      }
+
       if (c) setCampaign(c);
       const { data: chars } = await supabase.from("characters").select("*").eq("campaign_id", id);
       if (chars) setCharacters(chars);
@@ -65,6 +72,7 @@ export default function DMDashboard() {
       if (lgs) setLogs(lgs);
       setLoading(false);
     };
+
     fetchCamp();
 
     const campChannel = supabase.channel(`camp-${id}`)
@@ -88,7 +96,7 @@ export default function DMDashboard() {
       supabase.removeChannel(charChannel);
       supabase.removeChannel(logChannel);
     };
-  }, [id]);
+  }, [id, router]);
 
   const toggleCombat = async () => {
     setIsActionPending(true);
@@ -104,7 +112,8 @@ export default function DMDashboard() {
       const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
       combatState = { combatants: allCombatants, turn_index: 0 };
     } else {
-      combatState = { combatants: [], turn_index: 0 };
+      const survivingMonsters = combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0);
+      combatState = { combatants: survivingMonsters, turn_index: 0 };
     }
 
     await supabase.from("campaigns").update({ in_combat: inCombat, combat_state: combatState }).eq("id", id);
@@ -129,7 +138,6 @@ export default function DMDashboard() {
   };
 
   const handleSpawnMonster = async (monsterInfo: any) => {
-    if (!campaign?.in_combat) return alert("Lancez le combat d'abord !");
     setIsActionPending(true);
     const { data: mData } = await supabase.from('monsters').select('*').eq('index', monsterInfo.index).single();
     if (!mData) { setIsActionPending(false); return; }
@@ -145,12 +153,13 @@ export default function DMDashboard() {
       hp: mData.hit_points,
       max_hp: mData.hit_points,
       ac: mData.armor_class?.[0]?.value || 10,
-      size: mData.size || 'Moyen'
+      size: mData.size || 'Moyen',
+      actions: mData.actions
     };
 
-    const newCombatants = [...(campaign.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
-    await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, combatants: newCombatants } }).eq('id', id);
-    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👹 ${newMonster.name} rejoint le combat ! (Init: ${init})` });
+    const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
+    await supabase.from('campaigns').update({ combat_state: { ...campaign?.combat_state, combatants: newCombatants } }).eq('id', id);
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👹 Le MD a préparé [${newMonster.name}].` });
     setSelectedDetail(null);
     setIsActionPending(false);
   };
@@ -222,10 +231,22 @@ export default function DMDashboard() {
   };
 
   const handleAddXP = async (charId: string, currentXp: number, name: string) => {
-    const amt = parseInt(window.prompt("Combien d'XP ajouter ?") || "0");
-    if (!amt) return;
-    await updateCharacterStat(charId, { xp: currentXp + amt });
-    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `✨ Le MD a accordé ${amt} XP à ${name}.` });
+    const amt = parseInt(window.prompt("Combien d'XP ajouter (ou retirer avec -) ?") || "0");
+    if (!amt || isNaN(amt)) return;
+    await updateCharacterStat(charId, { xp: Math.max(0, currentXp + amt) });
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `✨ Le MD a ${amt > 0 ? 'accordé' : 'retiré'} ${Math.abs(amt)} XP à ${name}.` });
+  };
+
+  // 🔴 NOUVELLE FONCTION : Distribuer de l'Or
+  const handleAddGold = async (charId: string, currentCurrency: any, name: string) => {
+    const amt = parseInt(window.prompt("Combien de Pièces d'Or (PO) donner (ou retirer avec -) ?") || "0");
+    if (!amt || isNaN(amt)) return;
+    
+    const safeCurrency = currentCurrency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 };
+    const newPo = Math.max(0, (safeCurrency.po || 0) + amt);
+    
+    await updateCharacterStat(charId, { currency: { ...safeCurrency, po: newPo } });
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `💰 Le MD a ${amt > 0 ? 'donné' : 'retiré'} ${Math.abs(amt)} PO à ${name}.` });
   };
 
   const togglePlayerAbsence = async (charId: string, currentStatus: boolean) => {
@@ -239,7 +260,7 @@ export default function DMDashboard() {
     const confirmDelete = window.confirm(`Voulez-vous vraiment expulser ${charName} de la campagne ? Cette action est irréversible.`);
     if (!confirmDelete) return;
 
-    await supabase.from('characters').delete().eq('id', charId);
+    await supabase.from('characters').update({ campaign_id: null }).eq('id', charId);
     setCharacters(prev => prev.filter(c => c.id !== charId));
     setActiveTab("campaign");
     await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👑 MD a expulsé ${charName} de la campagne.` });
@@ -254,6 +275,108 @@ export default function DMDashboard() {
     setIsActionPending(false);
   };
 
+  const nextTurn = async () => {
+    if (!campaign?.combat_state || campaign.combat_state.combatants.length === 0) return;
+    setIsActionPending(true);
+    const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
+    const nextActor = campaign.combat_state.combatants[nextIndex];
+    const newState = { ...campaign.combat_state, turn_index: nextIndex };
+    await supabase.from("campaigns").update({ combat_state: newState }).eq("id", id);
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🔔 Au tour de ${nextActor.name}.` });
+    setIsActionPending(false);
+  };
+
+  const updateMonsterHp = async (monsterId: string, delta: number) => {
+    if (!campaign?.combat_state) return;
+    const newCombatants = campaign.combat_state.combatants.map((c: any) => 
+      c.id === monsterId ? { ...c, hp: Math.max(0, Math.min(c.max_hp, c.hp + delta)) } : c
+    );
+    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: newCombatants } }).eq("id", id);
+  };
+
+  const removeMonster = async (monsterId: string) => {
+    if (!campaign?.combat_state) return;
+    const newCombatants = campaign.combat_state.combatants.filter((c: any) => c.id !== monsterId);
+    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: newCombatants } }).eq("id", id);
+  };
+
+  const handleMonsterAttack = async (action: any, monster: any) => {
+    if (!dmTargetId) return alert("Veuillez cibler un joueur dans la timeline (en cliquant dessus) d'abord !");
+    
+    const target = characters.find(c => c.id === dmTargetId);
+    if (!target) return alert("Cible introuvable.");
+
+    setIsActionPending(true);
+    
+    const attackBonus = action.attack_bonus || 0;
+    const attackRoll = Math.floor(Math.random() * 20) + 1;
+    const totalHit = attackRoll + attackBonus;
+    const targetAC = target.armorClass || 10;
+
+    let logMsg = `👹 ${monster.name} attaque ${target.name} avec [${action.name}] (Jet: ${attackRoll} + ${attackBonus} = ${totalHit}). `;
+    
+    const combatants = [...campaign.combat_state.combatants];
+    
+    if (attackRoll === 20 || totalHit >= targetAC) {
+      let dmgString = "1d6";
+      
+      if (action.damage && action.damage.length > 0 && action.damage[0].damage_dice) {
+          dmgString = action.damage[0].damage_dice;
+      } else if (action.desc) {
+          const match = action.desc.match(/(\d+)d(\d+)(\s*[\+\-]\s*\d+)?/);
+          if (match) dmgString = match[0].replace(/\s+/g, '');
+      }
+
+      let damage = 0;
+      const [countStr, rest] = dmgString.split('d');
+      const count = parseInt(countStr) || 1;
+      let face = 6, bonus = 0;
+      
+      if (rest) {
+        if (rest.includes('+')) {
+          const parts = rest.split('+');
+          face = parseInt(parts[0]) || 6;
+          bonus = parseInt(parts[1]) || 0;
+        } else if (rest.includes('-')) {
+          const parts = rest.split('-');
+          face = parseInt(parts[0]) || 6;
+          bonus = -(parseInt(parts[1]) || 0);
+        } else {
+          face = parseInt(rest) || 6;
+        }
+      }
+
+      const diceCount = attackRoll === 20 ? count * 2 : count;
+      for(let i=0; i<diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+      damage = Math.max(0, damage + bonus);
+
+      logMsg += attackRoll === 20 ? `🎯 CRITIQUE ! Dégâts: ${damage} 🩸.` : `🩸 Touché ! Dégâts: ${damage}.`;
+
+      const currentHp = target.hp?.current || 0;
+      const newHp = Math.max(0, currentHp - damage);
+      
+      await supabase.from('characters').update({ hp: { ...target.hp, current: newHp } }).eq('id', target.id);
+      setCharacters(prev => prev.map(c => c.id === target.id ? { ...c, hp: { ...c.hp, current: newHp } } : c));
+      
+      const targetIndex = combatants.findIndex((c: any) => c.id === target.id);
+      if (targetIndex !== -1) combatants[targetIndex].hp = newHp;
+      
+    } else {
+      logMsg += `🛡️ Raté ! (CA de ${target.name} : ${targetAC}).`;
+    }
+
+    const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
+    const nextActor = combatants[nextIndex];
+    const newState = { turn_index: nextIndex, combatants: combatants };
+    
+    logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
+
+    await supabase.from('campaigns').update({ combat_state: newState }).eq('id', id);
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: logMsg });
+    
+    setIsActionPending(false);
+  };
+
   if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white font-black text-2xl">Chargement de la campagne...</div>;
 
   const activeChar = characters.find(c => c.id === activeTab);
@@ -261,7 +384,6 @@ export default function DMDashboard() {
   return (
     <main className="min-h-screen bg-slate-950 text-slate-200 flex h-screen overflow-hidden font-sans relative">
       
-      {/* NAVEGATION GAUCHE (Rétractable) */}
       <div className={`fixed inset-y-0 left-0 z-50 transform transition-transform duration-300 ${isNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <DMSidebarNav
           campaign={campaign} activeTab={activeTab} setActiveTab={setActiveTab}
@@ -269,11 +391,8 @@ export default function DMDashboard() {
         />
       </div>
 
-      {/* ZONE CENTRALE */}
-      {/* On pousse la zone centrale à l'aide de marges (ml-64 et mr-80) si les panneaux sont ouverts */}
       <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col h-full relative transition-all duration-300 ${isNavOpen ? 'md:ml-64 ml-0' : 'ml-0'} ${logsOpen ? 'md:mr-80 mr-0' : 'mr-0'}`}>
         
-        {/* EN-TÊTE DE LA ZONE CENTRALE (Boutons de rétractation) */}
         <header className="flex justify-between items-center mb-6 bg-slate-900/50 p-2 rounded-xl backdrop-blur-sm border border-slate-800 shadow-lg">
           <button onClick={() => setIsNavOpen(!isNavOpen)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-4 py-2 rounded-lg font-bold transition-colors flex items-center gap-2">
             ☰ {isNavOpen ? "Cacher Menu" : "Afficher Menu"}
@@ -285,7 +404,15 @@ export default function DMDashboard() {
         </header>
 
         {campaign?.in_combat && (
-          <DMTimeline campaign={campaign} id={id} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} />
+          <DMTimeline 
+          campaign={campaign} 
+          dmTargetId={dmTargetId} 
+          setDmTargetId={setDmTargetId} 
+          nextTurn={nextTurn}
+          updateMonsterHp={updateMonsterHp}
+          removeMonster={removeMonster}
+          handleMonsterAttack={handleMonsterAttack}
+        />
         )}
 
         <DMItemDetailModal
@@ -325,7 +452,7 @@ export default function DMDashboard() {
         {activeChar && (
           <TabPlayer
             activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence}
-            removePlayer={removePlayer} handleAddXP={handleAddXP}
+            removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddGold={handleAddGold}
             updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem}
           />
         )}
@@ -335,7 +462,6 @@ export default function DMDashboard() {
         )}
       </section>
 
-      {/* JOURNAL LATÉRAL DU MD (Rétractable) */}
       <div className={`fixed inset-y-0 right-0 z-50 h-full transform transition-transform duration-300 w-full md:w-80 ${logsOpen ? 'translate-x-0' : 'translate-x-full'}`}>
         <DMSidebarLogs
           logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog}

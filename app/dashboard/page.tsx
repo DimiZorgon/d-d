@@ -4,10 +4,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { useCharacterStore } from "../../lib/characterStore";
+import SettingsModal from "../components/dashboard/SettingsModal"; // 🔴 Importation du nouveau composant
 
 export default function Dashboard() {
   const [characters, setCharacters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false); // 🔴 Gestion de la modale
+
   const router = useRouter();
   const { loadCharacter } = useCharacterStore();
 
@@ -23,6 +27,8 @@ export default function Dashboard() {
         router.push("/login");
         return;
       }
+      
+      setUserId(user.id);
 
       const { data, error } = await supabase
         .from("characters")
@@ -68,7 +74,6 @@ export default function Dashboard() {
     }
   };
 
-  // 🔴 NOUVELLE FONCTION : Permet de se désolidariser d'une campagne fantôme ou terminée
   const handleLeaveCampaign = async (charId: string) => {
     const confirmLeave = window.confirm("Voulez-vous vraiment quitter la campagne actuelle ? Vous devrez redemander le code au MD pour revenir.");
     if (!confirmLeave) return;
@@ -82,7 +87,7 @@ export default function Dashboard() {
       if (error) throw error;
       
       alert("Vous avez quitté la campagne et êtes de retour à l'Auberge.");
-      fetchCharacters(); // Rafraîchit l'affichage
+      fetchCharacters(); 
     } catch (error: any) {
       alert("Erreur en quittant la campagne : " + error.message);
     }
@@ -118,16 +123,31 @@ export default function Dashboard() {
 
   return (
     <main className="min-h-screen bg-slate-900 p-8">
+      {/* 🔴 La Modale des Paramètres */}
+      <SettingsModal 
+        isOpen={isSettingsOpen} 
+        onClose={() => setIsSettingsOpen(false)} 
+        userId={userId} 
+        fetchCharacters={fetchCharacters} 
+      />
+
       <div className="max-w-5xl mx-auto">
         
-        <header className="flex justify-between items-center mb-12 border-b border-slate-700 pb-4">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 border-b border-slate-700 pb-4 gap-4">
           <h1 className="text-3xl font-black text-white">Sélection du Héros</h1>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-3 items-center">
             <button onClick={() => router.push("/dm")} className="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-lg transition-colors font-bold shadow-lg">
-              🏰 Ecran du Maître (MD)
+              🏰 Maîtriser une table
             </button>
-            <button onClick={handleLogout} className="text-slate-400 hover:text-red-400 transition-colors ml-4">
-              Se déconnecter
+            <div className="h-8 w-px bg-slate-700 hidden md:block mx-2"></div>
+            
+            {/* 🔴 Le nouveau bouton Paramètres */}
+            <button onClick={() => setIsSettingsOpen(true)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg transition-colors font-bold flex items-center gap-2 border border-slate-700">
+              ⚙️ Paramètres
+            </button>
+            
+            <button onClick={handleLogout} className="text-slate-400 hover:text-red-400 font-bold transition-colors ml-2">
+              Déconnexion
             </button>
           </div>
         </header>
@@ -136,7 +156,7 @@ export default function Dashboard() {
           
           <button 
             onClick={() => router.push("/builder")}
-            className="h-48 border-2 border-dashed border-slate-600 hover:border-amber-500 bg-slate-800/50 hover:bg-slate-800 rounded-xl flex flex-col items-center justify-center text-slate-400 hover:text-amber-500 transition-all group"
+            className="h-48 border-2 border-dashed border-slate-600 hover:border-amber-500 bg-slate-800/50 hover:bg-slate-800 rounded-xl flex flex-col items-center justify-center text-slate-400 hover:text-amber-500 transition-all group shadow-lg"
           >
             <span className="text-5xl mb-2 group-hover:scale-110 transition-transform">+</span>
             <span className="font-bold">Nouveau Personnage</span>
@@ -156,19 +176,18 @@ export default function Dashboard() {
                 <div className="flex-1 truncate">
                   <h2 className="text-xl font-bold text-red-500 mb-1 truncate">{char.name}</h2>
                   <p className="text-slate-300 font-medium text-sm">{char.race} • {char.class}</p>
-                  <p className="text-slate-500 text-xs mt-1">Niveau {char.level}</p>
+                  <p className="text-slate-500 text-xs mt-1 font-bold">Niveau {char.level}</p>
                 </div>
               </div>
               
               <div className="flex gap-2 mt-2">
                 <button 
                   onClick={() => handlePlay(char)}
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition-colors"
+                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition-colors shadow"
                 >
                   Jouer
                 </button>
 
-                {/* 🔴 MODIFICATION : Le bouton permet de quitter si on est déjà en campagne */}
                 {char.campaign_id ? (
                   <button 
                     onClick={() => handleLeaveCampaign(char.id)}

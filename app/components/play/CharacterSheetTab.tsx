@@ -175,7 +175,7 @@ export default function CharacterSheetTab({
                     <span onClick={() => setSelectedDetail(item)} className={`cursor-pointer hover:underline text-sm ${item.isEquipped ? 'text-red-400 font-bold' : 'text-slate-300'}`}>{item.name}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    {item.properties?.healing_dice && (
+                    {(item.properties?.healing_dice || item.name.toLowerCase().includes("potion") || item.description?.join(" ").toLowerCase().includes("soin") || item.description?.join(" ").toLowerCase().includes("guéri")) && (
                       <button 
                         onClick={() => handleUseItem(item)} 
                         disabled={campaign?.in_combat && hasAttacked}

@@ -5,6 +5,7 @@ export default function TabPlayer({
   togglePlayerAbsence,
   removePlayer,
   handleAddXP,
+  handleAddCurrency,
   updateCharacterStat,
   removePlayerItem
 }: any) {
@@ -30,16 +31,36 @@ export default function TabPlayer({
           </div>
         </div>
         
-        <div className="text-right">
-          <p className="text-xs text-slate-500 uppercase font-black mb-1">Expérience</p>
-          <div className="flex items-center gap-3">
-            <span className="text-3xl font-mono font-bold text-blue-400">{activeChar.xp}</span>
-            <button 
-              onClick={() => handleAddXP(activeChar.id, activeChar.xp, activeChar.name)} 
-              className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-2 rounded-lg transition-colors shadow-lg"
-            >
-              + DONNER XP
-            </button>
+        {/*  XP + OR */}
+        <div className="flex gap-6 text-right">
+          <div>
+            <p className="text-xs text-slate-500 uppercase font-black mb-1">Expérience</p>
+            <div className="flex items-center gap-2">
+              <span className="text-3xl font-mono font-bold text-blue-400">{activeChar.xp}</span>
+              <button 
+                onClick={() => handleAddXP(activeChar.id, activeChar.xp, activeChar.name)} 
+                className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold px-2 py-1.5 rounded-lg transition-colors shadow-lg"
+              >
+                + XP
+              </button>
+            </div>
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 uppercase font-black mb-1">Bourse du joueur</p>
+            <div className="flex bg-slate-950 p-2 rounded-lg border border-slate-800 gap-3">
+              {(['pc', 'pa', 'pe', 'po', 'pp'] as const).map(coin => (
+                <div key={coin} className="flex flex-col items-center">
+                  <span className={`text-[10px] font-black uppercase ${coin==='po'?'text-yellow-400':coin==='pp'?'text-slate-100':coin==='pa'?'text-slate-300':coin==='pe'?'text-blue-200':'text-orange-400'}`}>{coin}</span>
+                  <span className="font-mono text-sm text-white mb-1">{activeChar.currency?.[coin] || 0}</span>
+                  <button 
+                    onClick={() => handleAddCurrency(activeChar.id, activeChar.currency, activeChar.name, coin)} 
+                    className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-0.5 rounded border border-slate-600"
+                  >
+                    ±
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </header>
