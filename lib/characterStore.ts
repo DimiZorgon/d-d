@@ -11,7 +11,7 @@ export interface InventoryItem {
 
 export interface Spell {
   id: string; name: string; level: number; description: string[];
-  range: string; casting_time: string; damage?: any;
+  range: string; casting_time: string; damage?: any; properties?: any;
 }
 
 export interface Currency { pc: number; pa: number; pe: number; po: number; pp: number; }
@@ -19,7 +19,7 @@ export interface Currency { pc: number; pa: number; pe: number; po: number; pp: 
 interface CharacterState {
   id?: string;
   campaign_id?: string;
-  name: string; level: number; race: string; class: string; xp: number; currency: Currency;
+  name: string; level: number; race: string; class: string; xp: number; currency: Currency; avatarUrl?: string;
   hp: { current: number; max: number; }; hitDice: { current: number; max: number; type: number; }; 
   stats: { str: number; dex: number; con: number; int: number; wis: number; cha: number; };
   spellSlots: Record<number, { current: number; max: number }>;
@@ -42,7 +42,7 @@ interface CharacterState {
 }
 
 export const useCharacterStore = create<CharacterState>((set, get) => ({
-  name: "Héros", level: 1, race: "Humain", class: "Wizard", xp: 0,
+  name: "Héros", level: 1, race: "Humain", class: "Wizard", xp: 0, avatarUrl: "",
   currency: { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 },
   hp: { current: 12, max: 12 }, hitDice: { current: 1, max: 1, type: 10 },
   stats: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },

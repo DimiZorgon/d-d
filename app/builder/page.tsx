@@ -179,7 +179,7 @@ export default function CharacterBuilder() {
                       {avatarUrl ? (
                         <img src={avatarUrl} alt="Avatar Preview" className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-slate-500 text-xs text-center border-dashed border">Pas<br/>d'image</span>
+                        <span className="text-slate-500 text-xs text-center border-dashed border">Pas<br/>d&apos;image</span>
                       )}
                     </div>
                     <input 

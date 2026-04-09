@@ -1,0 +1,71 @@
+import React from "react";
+
+export default function SearchTab({
+  activeTab,
+  characterClass,
+  handleSearch,
+  searchTerm,
+  setSearchTerm,
+  isSearching,
+  spellLevelFilter,
+  setSpellLevelFilter,
+  searchResults,
+  setSelectedDetail,
+}: any) {
+  return (
+    <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
+      <h2 className={`text-2xl font-bold mb-2 ${activeTab === 'compendium' ? 'text-amber-500' : 'text-purple-500'}`}>
+        {activeTab === 'compendium' ? "L'Armurerie" : `Bibliothèque (${characterClass})`}
+      </h2>
+      <form onSubmit={handleSearch} className="flex flex-col gap-2 mb-8 mt-4">
+        <div className="flex gap-2">
+          <input 
+            type="text" 
+            placeholder="Rechercher..." 
+            value={searchTerm} 
+            onChange={(e) => setSearchTerm(e.target.value)} 
+            className="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-4 py-3 focus:outline-none text-slate-200" 
+          />
+          <button type="submit" disabled={isSearching} className="px-6 py-3 rounded-lg font-bold bg-blue-600 hover:bg-blue-700 text-white transition-colors">
+            {isSearching ? '...' : 'Chercher'}
+          </button>
+        </div>
+        
+        {activeTab === 'grimoire' && (
+          <div className="flex gap-2 mt-2">
+            <select 
+              value={spellLevelFilter} 
+              onChange={e => setSpellLevelFilter(e.target.value)} 
+              className="bg-slate-900 border border-slate-700 rounded p-2 text-sm text-slate-300 focus:outline-none"
+            >
+              <option value="all">Tous niveaux</option>
+              {[0,1,2,3,4,5,6,7,8,9].map(lvl => (
+                <option key={lvl} value={lvl}>{lvl === 0 ? 'Tour de magie (0)' : `Niveau ${lvl}`}</option>
+              ))}
+            </select>
+          </div>
+        )}
+      </form>
+      <div className="flex flex-col gap-4">
+        {searchResults.length === 0 && searchTerm && !isSearching && (
+          <p className="text-slate-400 text-center">Aucun résultat trouvé.</p>
+        )}
+        {searchResults.map((res: any) => (
+          <div 
+            key={res.id} 
+            className="bg-slate-700 p-4 rounded-lg border border-slate-600 flex justify-between items-center cursor-pointer hover:border-slate-400 transition-colors" 
+            onClick={() => setSelectedDetail(res)}
+          >
+            <div>
+              <h3 className="text-lg font-bold text-white">{res.name}</h3>
+              <div className="text-xs font-mono text-slate-300 mt-1">
+                {activeTab === 'compendium' ? `Poids: ${res.weight || 0} lb` : `Niveau: ${res.level} | ${res.casting_time}`}
+              </div>
+            </div>
+            <span className="text-slate-400 text-sm">ℹ️ Détails</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
