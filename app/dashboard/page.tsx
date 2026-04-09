@@ -38,13 +38,11 @@ export default function Dashboard() {
     }
   };
 
-  // LA SEULE FONCTION NÉCESSAIRE POUR REJOINDRE
   const handleJoinCampaign = async (charId: string) => {
     const code = window.prompt("Entrez le code de la campagne (6 lettres) fourni par votre MD :");
     if (!code) return;
 
     try {
-      // 1. Chercher la campagne (on force les majuscules pour éviter les erreurs de frappe)
       const { data: campData, error: campErr } = await supabase
         .from("campaigns")
         .select("id, name")
@@ -56,7 +54,6 @@ export default function Dashboard() {
         return;
       }
 
-      // 2. Lier le personnage à cette campagne
       const { error: updateErr } = await supabase
         .from("characters")
         .update({ campaign_id: campData.id })
@@ -65,13 +62,33 @@ export default function Dashboard() {
       if (updateErr) throw updateErr;
 
       alert(`✅ Félicitations ! Vous avez rejoint la campagne : ${campData.name}`);
-      fetchCharacters(); // On rafraîchit la liste pour faire apparaître le "✓ En campagne"
+      fetchCharacters(); 
     } catch (error: any) {
       alert("Erreur lors de la jonction : " + error.message);
     }
   };
 
-const handlePlay = (char: any) => {
+  // 🔴 NOUVELLE FONCTION : Permet de se désolidariser d'une campagne fantôme ou terminée
+  const handleLeaveCampaign = async (charId: string) => {
+    const confirmLeave = window.confirm("Voulez-vous vraiment quitter la campagne actuelle ? Vous devrez redemander le code au MD pour revenir.");
+    if (!confirmLeave) return;
+
+    try {
+      const { error } = await supabase
+        .from("characters")
+        .update({ campaign_id: null })
+        .eq("id", charId);
+
+      if (error) throw error;
+      
+      alert("Vous avez quitté la campagne et êtes de retour à l'Auberge.");
+      fetchCharacters(); // Rafraîchit l'affichage
+    } catch (error: any) {
+      alert("Erreur en quittant la campagne : " + error.message);
+    }
+  };
+
+  const handlePlay = (char: any) => {
     loadCharacter({
       id: char.id,
       campaign_id: char.campaign_id,
@@ -151,14 +168,23 @@ const handlePlay = (char: any) => {
                   Jouer
                 </button>
 
-                {/* BOUTON REJOINDRE : Change d'aspect si le joueur est déjà dans une campagne */}
-                <button 
-                  onClick={() => !char.campaign_id && handleJoinCampaign(char.id)}
-                  disabled={!!char.campaign_id}
-                  className={`flex-1 font-bold py-2 rounded-lg transition-colors border text-sm ${char.campaign_id ? 'bg-purple-900/30 text-purple-400 border-purple-800 cursor-default' : 'bg-slate-700 hover:bg-slate-600 text-white border-slate-600'}`}
-                >
-                  {char.campaign_id ? '✓ En Campagne' : 'Rejoindre MD'}
-                </button>
+                {/* 🔴 MODIFICATION : Le bouton permet de quitter si on est déjà en campagne */}
+                {char.campaign_id ? (
+                  <button 
+                    onClick={() => handleLeaveCampaign(char.id)}
+                    className="flex-1 font-bold py-2 rounded-lg transition-colors border text-sm bg-purple-900/30 hover:bg-red-900/40 text-purple-400 hover:text-red-400 border-purple-800 hover:border-red-800"
+                    title="Cliquer pour quitter la campagne"
+                  >
+                    ✓ En Campagne
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => handleJoinCampaign(char.id)}
+                    className="flex-1 font-bold py-2 rounded-lg transition-colors border text-sm bg-slate-700 hover:bg-slate-600 text-white border-slate-600"
+                  >
+                    Rejoindre MD
+                  </button>
+                )}
               </div>
             </div>
           ))}

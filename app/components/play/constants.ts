@@ -15,4 +15,4 @@ export const XP_THRESHOLDS = [
   85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000
 ];
 
-export type Tab = 'fiche' | 'competences' | 'compendium' | 'grimoire' | 'stash';
+export type Tab = 'fiche' | 'competences' | 'compendium' | 'grimoire' | 'stash' | 'map' | string;

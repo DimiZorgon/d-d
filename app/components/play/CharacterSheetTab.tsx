@@ -49,7 +49,6 @@ export default function CharacterSheetTab({
                 ></div>
               </div>
             </div>
-
           </div>
         </div>
 
@@ -70,61 +69,59 @@ export default function CharacterSheetTab({
 
       <section className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
         
-        {/* POINTS DE VIE */}
-        <div className="bg-slate-700 p-6 rounded-lg flex flex-col justify-center border border-slate-600 shadow-inner">
-          <h2 className="text-xl font-bold text-slate-300 mb-2">Points de Vie</h2>
-          <p className={`text-5xl font-mono font-black ${(hp?.current || 0) <= (hp?.max || 1)/4 ? 'text-red-500 animate-pulse' : 'text-green-400'}`}>
-            {hp?.current || 0} <span className="text-2xl text-slate-500">/ {hp?.max || 0}</span>
-          </p>
-          <p className="text-[10px] text-slate-500 uppercase mt-4 tracking-widest font-bold italic">
-            Utilisez les repos pour récupérer
-          </p>
+        {/* POINTS DE VIE (Version Compacte) */}
+        <div className="bg-slate-700 p-4 rounded-lg flex justify-between items-center border border-slate-600 shadow-inner">
+          <div>
+            <h2 className="text-lg font-bold text-slate-300 mb-1">Points de Vie</h2>
+            <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">
+              État de santé
+            </p>
+          </div>
+          <div className="text-right">
+            <p className={`text-4xl font-mono font-black ${(hp?.current || 0) <= (hp?.max || 1)/4 ? 'text-red-500 animate-pulse' : 'text-green-400'}`}>
+              {hp?.current || 0} <span className="text-xl text-slate-500">/ {hp?.max || 0}</span>
+            </p>
+          </div>
         </div>
 
-        {/* REPOS */}
-        <div className="bg-slate-700 p-4 rounded-lg flex flex-col justify-between border border-amber-700/30 shadow-lg">
-          <div className="flex justify-between items-start mb-4">
-            <h2 className="text-xl font-bold text-amber-500">Repos</h2>
-            <div className="text-right">
-              <p className="text-sm text-slate-400">Dés de vie (d{hitDice?.type || 8})</p>
-              <p className="text-xl font-mono text-amber-400">{hitDice?.current || 0} <span className="text-sm text-slate-400">/ {hitDice?.max || 0}</span></p>
-            </div>
-          </div>
-          
-          <div className="flex gap-2 w-full">
+        {/* REPOS (Version Compacte & Informative) */}
+        <div className="flex gap-2 w-full">
+            {/* BOUTON REPOS COURT */}
             <button 
-              disabled={campaign?.in_combat} 
+              disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0} 
               onClick={async () => { 
                 if((hitDice?.current || 0) > 0) { 
                   const h = Math.max(1, rollDice(hitDice?.type || 8) + calculateModifier(safeStats.con)); 
                   const newHpValue = Math.min(hp?.max || 10, (hp?.current || 0) + h);
+                  const newHitDiceValue = Math.max(0, (hitDice?.current || 1) - 1);
 
                   shortRest(h); 
                   
                   if (id) {
                     await supabase.from('characters').update({ 
-                      hp: { max: hp?.max || 10, current: newHpValue } 
+                      hp: { max: hp?.max || 10, current: newHpValue }, 
+                      hit_dice: { max: hitDice?.max || 1, current: newHitDiceValue, type: hitDice?.type || 8 }
                     }).eq('id', id);
-
-                    if (campaign?.in_combat && campaign.combat_state) {
-                      const newState = { ...campaign.combat_state };
-                      newState.combatants = newState.combatants.map((c: any) => c.id === id ? { ...c, hp: newHpValue } : c);
-                      await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
-                    }
                   }
                   
-                  if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `⛺ ${name} prend un Repos Court et récupère ${h} PV.` });
+                  if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `⛺ ${name} prend un Repos Court (1h) et récupère ${h} PV.` });
                 } 
               }} 
-              className="flex-1 py-3 bg-amber-700 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black text-sm text-white shadow-lg transition-all active:scale-95"
+              className="flex-1 flex flex-col items-center justify-center py-2 px-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg shadow-lg transition-all active:scale-95 border border-amber-500/30"
             >
-              REPOS COURT
+              <span className="font-black text-sm">REPOS COURT</span>
+              <span className="text-[10px] text-amber-200 font-bold mb-1">1 heure</span>
+              <div className="bg-black/30 px-2 py-0.5 rounded text-xs font-mono text-amber-100">
+                Dés : {hitDice?.current || 0}/{hitDice?.max || 1} (d{hitDice?.type || 8})
+              </div>
             </button>
 
+            {/* BOUTON REPOS LONG */}
             <button 
               disabled={campaign?.in_combat} 
               onClick={async () => { 
                 const maxHp = hp?.max || 10;
+                const maxHitDice = hitDice?.max || 1;
                 
                 const restoredSlots = { ...spellSlots };
                 Object.keys(restoredSlots).forEach((lvl) => restoredSlots[Number(lvl)].current = restoredSlots[Number(lvl)].max);
@@ -134,25 +131,22 @@ export default function CharacterSheetTab({
                 if (id) {
                   await supabase.from('characters').update({ 
                     hp: { max: maxHp, current: maxHp }, 
+                    hit_dice: { max: maxHitDice, current: maxHitDice, type: hitDice?.type || 8 }, 
                     spell_slots: restoredSlots 
                   }).eq('id', id);
-
-                  if (campaign?.in_combat && campaign.combat_state) {
-                    const newState = { ...campaign.combat_state };
-                    newState.combatants = newState.combatants.map((c: any) => c.id === id ? { ...c, hp: maxHp } : c);
-                    await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
-                  }
                 }
                 
-                if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `🏕️ ${name} prend un Repos Long. Santé et Sorts restaurés !` });
+                if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `🏕️ ${name} prend un Repos Long (8h). Santé, Dés de vie et Sorts restaurés !` });
               }} 
-              className="flex-1 py-3 bg-indigo-700 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black text-sm text-white shadow-lg transition-all active:scale-95"
+              className="flex-1 flex flex-col items-center justify-center py-2 px-1 bg-indigo-700 hover:bg-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg shadow-lg transition-all active:scale-95 border border-indigo-500/30"
             >
-              REPOS LONG
+              <span className="font-black text-sm">REPOS LONG</span>
+              <span className="text-[10px] text-indigo-200 font-bold mb-1">8 heures</span>
+              <div className="bg-black/30 px-2 py-0.5 rounded text-xs font-mono text-indigo-100">
+                Restauration totale
+              </div>
             </button>
           </div>
-        </div>
-        
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useCharacterStore } from "../../lib/characterStore";
-import { calculateModifier, RollCondition, rollD20Condition } from "../../lib/dndMath";
+import { calculateModifier, RollCondition, rollD20Condition, calculateProficiencyBonus, calculateMaxSpellSlots } from "../../lib/dndMath";
 import { supabase } from "../../lib/supabaseClient";
 
 import { Tab, XP_THRESHOLDS } from "../components/play/constants";
@@ -13,12 +13,14 @@ import SkillsTab from "../components/play/SkillsTab";
 import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
+import MapTab from "../components/play/MapTab";
+import LevelUpModal from "../components/play/LevelUpModal"; // 🔴 La nouvelle modale
 
 export default function Play() {
   const { 
     id, campaign_id, name, level, hp, stats, inventory, xp, 
     class: characterClass,
-    heal, addDiceLog, setLevel,
+    heal, addDiceLog, setLevel, applyLevelUp,
     addItem, removeItem, addSpell, loadCharacter
   } = useCharacterStore();
   
@@ -32,31 +34,56 @@ export default function Play() {
   const [selectedDetail, setSelectedDetail] = useState<any>(null);
   const [campaignLogs, setCampaignLogs] = useState<any[]>([]);
   const [playerMessage, setPlayerMessage] = useState("");
-  const [spellLevelFilter, setSpellLevelFilter] = useState("all");
-  
   const [targetId, setTargetId] = useState<string | null>(null);
-  const [hasAttacked, setHasAttacked] = useState(false);
+  const [spellLevelFilter, setSpellLevelFilter] = useState("all");
   const [isActionPending, setIsActionPending] = useState(false);
+
+  // État d'ouverture du journal latéral (Fermé sur mobile, ouvert sur PC par défaut)
   const [logsOpen, setLogsOpen] = useState(false);
 
+  useEffect(() => {
+    if (window.innerWidth > 768) {
+      setLogsOpen(true);
+    }
+  }, []);
+
+  // État de combat
+  const [hasAttacked, setHasAttacked] = useState(false);
+
+  // État de montée de niveau
+  const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
+
+  // Variables calculées
+  const totalWeight = inventory.reduce((sum: any, item: any) => sum + (item.weight || 0), 0);
+  const proficiencyBonus = calculateProficiencyBonus(level || 1);
+  const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+
+  // 1. Réinitialisation de l'attaque à chaque tour
   useEffect(() => {
     setHasAttacked(false);
   }, [campaign?.combat_state?.turn_index]);
 
+  // 2. Synchronisation du Personnage (Supabase)
   useEffect(() => {
     if (!id) return;
     const charChannel = supabase.channel(`char-${id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'characters', filter: `id=eq.${id}` },
         (payload) => {
           loadCharacter({
-            hp: payload.new.hp, currency: payload.new.currency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 },
-            xp: payload.new.xp, inventory: payload.new.inventory || [], spells: payload.new.spells || [],
+            hp: payload.new.hp, 
+            currency: payload.new.currency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 },
+            xp: payload.new.xp, 
+            inventory: payload.new.inventory || [], 
+            spells: payload.new.spells || [],
+            hitDice: payload.new.hit_dice, 
+            spellSlots: payload.new.spell_slots 
           });
         }
       ).subscribe();
     return () => { supabase.removeChannel(charChannel); };
   }, [id, loadCharacter]);
 
+  // 3. Synchronisation de la Campagne (Supabase)
   useEffect(() => {
     if (!campaign_id) return;
     supabase.from('campaigns').select('*').eq('id', campaign_id).single().then(({data}) => setCampaign(data));
@@ -73,9 +100,9 @@ export default function Play() {
     return () => { supabase.removeChannel(campChannel); };
   }, [campaign_id]);
 
+  // 4. Détection de la Montée de Niveau
   useEffect(() => {
     if (!id || xp === undefined || level === undefined) return;
-    
     let expectedLevel = 1;
     for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
       if (xp >= XP_THRESHOLDS[i]) {
@@ -83,78 +110,72 @@ export default function Play() {
         break;
       }
     }
-
-    if (expectedLevel > level) {
-      alert(`🎉 FÉLICITATIONS ! Vous avez atteint le Niveau ${expectedLevel} !`);
-      setLevel(expectedLevel);
-      supabase.from('characters').update({ level: expectedLevel }).eq('id', id).then();
-      
-      if (campaign_id) {
-        supabase.from('campaign_logs').insert({ 
-          campaign_id, 
-          message: `🎊 INCROYABLE ! ${name} vient de passer au Niveau ${expectedLevel} !` 
-        }).then();
-      }
+    if (expectedLevel > level && !pendingLevelUp) {
+      setPendingLevelUp({ nextLevel: expectedLevel, class: characterClass, stats: safeStats });
     }
-  }, [xp, level, id, campaign_id, name, setLevel]);
-
-  const totalWeight = inventory.reduce((sum: any, item: any) => sum + (item.weight || 0), 0);
-  const proficiencyBonus = typeof level === 'number' ? Math.ceil(level / 4) + 1 : 2;
-  const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+  }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
 
   const activeCombatant = campaign?.combat_state?.combatants?.[campaign?.combat_state?.turn_index];
   const isMyTurn = campaign?.in_combat && activeCombatant?.id === id;
+
+  // --- FONCTIONS DE GESTION ---
+
+  const handleConfirmLevelUp = async (hpIncrease: number) => {
+    if (!pendingLevelUp || !id) return;
+    const newLevel = pendingLevelUp.nextLevel;
+    
+    applyLevelUp(newLevel, hpIncrease);
+
+    const newMaxSlots = calculateMaxSpellSlots(characterClass, newLevel);
+    const dbSlots: any = {};
+    Object.entries(newMaxSlots).forEach(([lvl, max]) => {
+      dbSlots[Number(lvl)] = { max, current: max };
+    });
+
+    await supabase.from('characters').update({ 
+      level: newLevel,
+      hp: { current: hp.current + hpIncrease, max: hp.max + hpIncrease },
+      spell_slots: dbSlots
+    }).eq('id', id);
+
+    if (campaign_id) {
+      await supabase.from('campaign_logs').insert({ 
+        campaign_id, 
+        message: `🎊 ${name} passe au Niveau ${newLevel} ! (+${hpIncrease} PV)` 
+      });
+    }
+    setPendingLevelUp(null);
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchTerm) return;
     setIsSearching(true);
     let query = supabase.from(activeTab === 'compendium' ? 'items' : 'spells').select('*').ilike('name', `%${searchTerm}%`);
-    
     if (activeTab === 'grimoire') {
       if (characterClass) query = query.contains('classes', JSON.stringify([characterClass]));
       if (spellLevelFilter !== "all") query = query.eq('level', parseInt(spellLevelFilter));
     }
-    
     const { data } = await query.limit(30);
     if (data) setSearchResults(data);
     setIsSearching(false);
   };
 
-  const handleAddItemFromCompendium = async (item: any) => {
-    try {
-      const res = await fetch(`https://www.dnd5eapi.co/api/equipment/${item.index}`);
-      const details = await res.json();
-      addItem({ 
-        id: item.id, name: item.name, weight: item.weight || 0, isEquipped: false,
-        equipmentCategory: details.equipment_category?.index, armorCategory: details.armor_category,
-        armorClass: details.armor_class, description: details.desc || item.description, damage: details.damage
-      });
-      addDiceLog(`🎒 ${item.name} ajouté.`);
-      setActiveTab('fiche'); setSearchResults([]); setSearchTerm(""); setSelectedDetail(null);
-    } catch (err) {}
-  };
-
-  const handleAddSpellFromGrimoire = (spell: any) => {
-    addSpell({ id: spell.id, name: spell.name, level: spell.level, description: spell.description, range: spell.range, casting_time: spell.casting_time, damage: spell.damage });
-    addDiceLog(`✨ Sort appris : ${spell.name}`);
-    setActiveTab('fiche'); setSearchResults([]); setSearchTerm(""); setSelectedDetail(null);
-  };
-
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!playerMessage.trim() || !campaign_id) return;
+    setIsActionPending(true);
     await supabase.from('campaign_logs').insert({ campaign_id: campaign_id, message: `🗣️ ${name} : ${playerMessage}` });
     setPlayerMessage("");
+    setIsActionPending(false);
   };
 
   const handleEndTurn = async () => {
-    if (!campaign?.combat_state || !campaign_id || isActionPending) return;
+    if (!campaign?.combat_state || !campaign_id) return;
     setIsActionPending(true);
     const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
     const newState = { ...campaign.combat_state, turn_index: nextIndex };
     const nextActor = newState.combatants[nextIndex];
-
     setCampaign({ ...campaign, combat_state: newState });
     await supabase.from("campaigns").update({ combat_state: newState }).eq("id", campaign_id);
     await supabase.from("campaign_logs").insert({ campaign_id, message: `🔔 Fin du tour de ${name}. C'est au tour de ${nextActor.name} !` });
@@ -166,11 +187,9 @@ export default function Play() {
     if (!isMyTurn) return alert("Ce n'est pas votre tour !");
     if (hasAttacked) return alert("Vous avez déjà attaqué ce tour ! Appuyez sur FIN DE TOUR.");
     if (!targetId) return alert("Veuillez cibler un ennemi dans la file d'initiative en haut !");
-    if (isActionPending) return;
-
-    setIsActionPending(true);
+    
     const target = campaign.combat_state.combatants.find((c: any) => c.id === targetId);
-    if (!target) { setIsActionPending(false); return alert("Cible introuvable."); }
+    if (!target) return alert("Cible introuvable.");
 
     const isFinesseOrRanged = weapon.name.toLowerCase().match(/arc|arbalète|dague|rapière|finesse/);
     const statToUse = isFinesseOrRanged ? Math.max(safeStats.str, safeStats.dex) : safeStats.str;
@@ -207,22 +226,18 @@ export default function Play() {
     }
 
     logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
-
     const newState = { turn_index: nextIndex, combatants: newCombatants };
+    
     await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
     await supabase.from('campaign_logs').insert({ campaign_id: campaign_id, message: logMsg });
-    
     setHasAttacked(true);
-    setIsActionPending(false);
   };
 
   const handleUseItem = async (item: any) => {
     if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
     if (campaign?.in_combat && !isMyTurn) return alert("Ce n'est pas votre tour !");
     if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà agi ce tour !");
-    if (isActionPending) return;
 
-    setIsActionPending(true);
     const healingDice = item.properties?.healing_dice || "1d4+1";
     const [countStr, rest] = healingDice.split('d');
     const [faceStr, bonusStr] = rest.split('+');
@@ -237,7 +252,7 @@ export default function Play() {
     
     heal(healAmount);
     removeItem(item.id);
-    const newInventory = inventory.filter((i: any) => i.id !== item.id);
+    const newInventory = inventory.filter((i:any) => i.id !== item.id);
 
     if (id) {
       await supabase.from('characters').update({ hp: { max: hp?.max || 10, current: newHp }, inventory: newInventory }).eq('id', id);
@@ -257,67 +272,84 @@ export default function Play() {
 
     if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
     else addDiceLog(logMsg);
-    
+  };
+
+  const handleAddItemFromCompendium = async (item: any) => {
+    setIsActionPending(true);
+    try {
+      const res = await fetch(`https://www.dnd5eapi.co/api/equipment/${item.index}`);
+      const details = await res.json();
+      addItem({ 
+        id: item.id, name: item.name, weight: item.weight || 0, isEquipped: false,
+        equipmentCategory: details.equipment_category?.index, armorCategory: details.armor_category,
+        armorClass: details.armor_class, description: details.desc || item.description, 
+        damage: details.damage, properties: item.properties
+      } as any);
+      addDiceLog(`🎒 ${item.name} ajouté.`);
+      setActiveTab('fiche'); setSearchResults([]); setSearchTerm(""); setSelectedDetail(null);
+    } catch (err) {}
     setIsActionPending(false);
   };
 
+  const handleAddSpellFromGrimoire = (spell: any) => {
+    addSpell({ id: spell.id, name: spell.name, level: spell.level, description: spell.description, range: spell.range, casting_time: spell.casting_time, damage: spell.damage });
+    addDiceLog(`✨ Sort appris : ${spell.name}`);
+    setActiveTab('fiche'); setSearchResults([]); setSearchTerm(""); setSelectedDetail(null);
+  };
+
   return (
-    <main className="min-h-screen bg-slate-900 text-slate-200 p-4 md:p-8 flex flex-col md:flex-row gap-8 relative overflow-x-hidden w-full max-w-[100vw]">
+    <main className="min-h-screen bg-slate-950 text-slate-200 flex h-screen overflow-hidden font-sans relative">
       
-      {/* BOUTONS FLOTTANTS MOBILE */}
-      <button 
-        onClick={() => setLogsOpen(true)} 
-        className="md:hidden fixed bottom-6 right-6 z-40 bg-blue-600 text-white p-4 rounded-full shadow-[0_0_20px_rgba(37,99,235,0.6)]"
-      >
-        💬
-      </button>
-
-      {/* OVERLAY MOBILE POUR LOGS */}
-      {logsOpen && (
-        <div className="md:hidden fixed inset-0 bg-black/60 z-40" onClick={() => setLogsOpen(false)} />
+      {pendingLevelUp && (
+        <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} />
       )}
-      
-      <ItemDetailModal 
-        selectedDetail={selectedDetail} 
-        setSelectedDetail={setSelectedDetail} 
-        activeTab={activeTab} 
-        campaign_id={campaign_id} 
-        handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} 
-        handleAddItemFromCompendium={handleAddItemFromCompendium} 
-      />
 
-      <div className="flex-1 max-w-4xl flex flex-col gap-4">
-        
-        <CombatTimeline 
-          campaign_id={campaign_id} 
-          campaign={campaign} 
-          id={id} 
-          targetId={targetId} 
-          setTargetId={setTargetId} 
-          isMyTurn={isMyTurn} 
-          handleEndTurn={handleEndTurn} 
+      {selectedDetail && (
+        <ItemDetailModal 
+          selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} 
+          activeTab={activeTab} campaign_id={campaign_id} 
+          handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} 
+          handleAddItemFromCompendium={handleAddItemFromCompendium} 
         />
+      )}
 
-        <nav className="flex gap-2 bg-slate-800 p-2 rounded-xl shadow border border-slate-700 overflow-x-auto custom-scrollbar">
-          <button onClick={() => {setActiveTab('fiche'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-colors whitespace-nowrap ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'hover:bg-slate-700 text-slate-400'}`}>📇 Fiche</button>
-          <button onClick={() => {setActiveTab('competences'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-colors whitespace-nowrap ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'hover:bg-slate-700 text-slate-400'}`}>💪🏻 Compétences</button>
-          <button onClick={() => {setActiveTab('compendium'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-colors whitespace-nowrap ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'hover:bg-slate-700 text-slate-400'}`}>🛡️ Armurerie</button>
-          <button onClick={() => {setActiveTab('grimoire'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-colors whitespace-nowrap ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'hover:bg-slate-700 text-slate-400'}`}>📖 Grimoire</button>
-          {campaign_id && <button onClick={() => {setActiveTab('stash'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-colors whitespace-nowrap ${activeTab === 'stash' ? 'bg-yellow-600 text-white' : 'hover:bg-slate-700 text-slate-400'}`}>📦 Coffre</button>}
+      {/* ZONE CENTRALE */}
+      {/* Sur pc, si le journal est ouvert on ajoute mr-80 (marge droite) pour ne pas cacher le contenu sous le panneau */}
+      <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col gap-6 custom-scrollbar relative z-10 w-full transition-all duration-300 ${logsOpen ? 'md:mr-80 mr-0' : 'mr-0'}`}>
+        
+        {/* EN-TÊTE UNIVERSEL (Toggles & Nom du joueur) */}
+        <header className="flex justify-between items-center mb-2 bg-slate-900/80 p-3 rounded-xl backdrop-blur-sm border border-slate-800 shadow-lg">
+          <h1 className="text-xl font-black text-white truncate px-2">{name}</h1>
+          <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold shadow-lg transition-colors flex items-center gap-2 text-sm md:text-base">
+            {logsOpen ? "Cacher" : "📜 Journal & Dés"}
+          </button>
+        </header>
+
+        {campaign_id && campaign?.in_combat && campaign?.combat_state?.combatants && (
+          <CombatTimeline campaign={campaign} id={id} targetId={targetId} setTargetId={setTargetId} isMyTurn={isMyTurn} handleEndTurn={handleEndTurn} />
+        )}
+
+        <nav className="flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto custom-scrollbar no-scrollbar-mobile relative z-20">
+          <button onClick={() => {setActiveTab('fiche'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'fiche' ? 'bg-blue-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Fiche</button>
+          <button onClick={() => {setActiveTab('competences'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'competences' ? 'bg-emerald-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Compétences</button>
+          <button onClick={() => {setActiveTab('compendium'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'compendium' ? 'bg-amber-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Armurerie</button>
+          <button onClick={() => {setActiveTab('grimoire'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'grimoire' ? 'bg-purple-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Grimoire</button>
+          {campaign_id && <button onClick={() => {setActiveTab('stash'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'stash' ? 'bg-yellow-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>📦 Coffre</button>}
+          {campaign_id && <button onClick={() => {setActiveTab('map'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'map' ? 'bg-red-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>🗺️ Carte</button>}
         </nav>
 
         {activeTab === 'fiche' && (
           <CharacterSheetTab 
             campaign_id={campaign_id}
-            campaign={campaign}
+            campaign={campaign} 
             id={id}
-            setSelectedDetail={setSelectedDetail}
             targetId={targetId}
+            setSelectedDetail={setSelectedDetail} 
             isMyTurn={isMyTurn}
-            hasAttacked={hasAttacked}
+            hasAttacked={hasAttacked} 
             setHasAttacked={setHasAttacked}
-            rollCondition={rollCondition}
-            setRollCondition={setRollCondition}
+            rollCondition={rollCondition} 
+            setRollCondition={setRollCondition} 
             totalWeight={totalWeight}
             handleUseItem={handleUseItem}
             handleWeaponAttack={handleWeaponAttack}
@@ -325,7 +357,12 @@ export default function Play() {
         )}
 
         {activeTab === 'competences' && (
-          <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />
+          <SkillsTab 
+            safeStats={safeStats} 
+            rollCondition={rollCondition} 
+            setRollCondition={setRollCondition} 
+            addDiceLog={addDiceLog}
+          />
         )}
 
         {activeTab === 'stash' && (
@@ -334,28 +371,35 @@ export default function Play() {
 
         {(activeTab === 'compendium' || activeTab === 'grimoire') && (
           <SearchTab 
-            activeTab={activeTab} characterClass={characterClass} handleSearch={handleSearch} 
+            activeTab={activeTab} handleSearch={handleSearch} 
             searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} 
             spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} 
             searchResults={searchResults} setSelectedDetail={setSelectedDetail} 
           />
         )}
-      </div>
 
-      <div className={`fixed inset-y-0 right-0 z-50 transform transition-transform duration-300 md:relative md:transform-none md:flex ${logsOpen ? 'translate-x-0' : 'translate-x-full md:translate-x-0'}`}>
+        {activeTab === 'map' && (
+          <MapTab campaign={campaign} playerId={id || ""} />
+        )}
+      </section>
+
+      {/* PANNEAU LATÉRAL (Journal et Dés) */}
+      <div className={`fixed inset-y-0 right-0 z-50 h-full transform transition-transform duration-300 w-full md:w-80 bg-slate-900 border-l border-slate-700 p-4 shadow-2xl ${logsOpen ? 'translate-x-0' : 'translate-x-full'}`}>
         <SidebarLogs 
           campaign_id={campaign_id} campaignLogs={campaignLogs} diceLogs={useCharacterStore(s => s.diceLogs)}
           playerMessage={playerMessage} setPlayerMessage={setPlayerMessage} 
           handleSendMessage={handleSendMessage} addDiceLog={addDiceLog} 
         />
-        <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-white text-xl ml-[-40px] bg-slate-800 p-2 rounded-l-lg border-y border-l border-purple-900/50">
+        {/* Bouton de fermeture uniquement visible sur mobile (car le bouton du header est caché derrière le panneau plein écran sur téléphone) */}
+        <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-white text-xl ml-[-40px] bg-slate-800 p-2 rounded-l-lg border-y border-l border-blue-900/50">
           ×
         </button>
       </div>
 
       {isActionPending && (
         <div className="fixed inset-0 z-[100] bg-black/20 flex items-center justify-center pointer-events-none">
-          <div className="bg-slate-900/90 text-white font-bold p-4 rounded-xl border border-slate-700 animate-pulse">
+          <div className="bg-slate-900/90 text-white font-bold px-6 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+            <div className="w-5 h-5 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
             Action en cours...
           </div>
         </div>

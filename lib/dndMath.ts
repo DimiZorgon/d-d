@@ -146,3 +146,14 @@ export function calculateMaxSpellSlots(className: string, level: number): Record
 
   return slotsTable[casterLevel] || {};
 }
+
+/**
+ * Retourne le type de dé de vie (hit die) selon la classe.
+ */
+export function getHitDieType(className: string): number {
+  const c = className.toLowerCase();
+  if (['wizard', 'sorcerer', 'magicien', 'ensorceleur'].includes(c)) return 6;
+  if (['fighter', 'paladin', 'ranger', 'guerrier', 'rôdeur'].includes(c)) return 10;
+  if (['barbarian', 'barbare'].includes(c)) return 12;
+  return 8; // Bard, Cleric, Druid, Monk, Rogue, Warlock (Valeur par défaut)
+}
