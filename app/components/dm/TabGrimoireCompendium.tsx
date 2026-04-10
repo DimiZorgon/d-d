@@ -102,22 +102,32 @@ export default function TabGrimoireCompendium({
       
       <div className="flex flex-col gap-4">
         {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-slate-400">Aucun résultat.</p>}
-        {searchResults.map((res: any) => (
-          <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-purple-500 transition-colors group">
-            <div className="flex-1">
-              <h3 className="text-lg font-bold text-slate-300 group-hover:text-white">{res.name}</h3>
-              <div className="text-xs font-mono text-slate-500 mt-1 flex gap-3">
-                {activeTab === 'compendium' ? (
-                  <><span>⚖️ {res.weight || 0} lb</span>{res.cost && <span className="text-yellow-500">💰 {res.cost.quantity} {res.cost.unit}</span>}</>
-                ) : (
-                  <span>Niveau: {res.level} | {res.casting_time}</span>
-                )}
+        {searchResults.map((res: any) => {
+          // Sécurisation de l'affichage de la description
+          let descText = "Aucune description";
+          if (Array.isArray(res.description)) {
+            descText = res.description.join(' ');
+          } else if (typeof res.description === 'string') {
+            descText = res.description;
+          }
+
+          return (
+            <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-purple-500 transition-colors group">
+              <div className="flex-1 min-w-0"> {/* Ajout de min-w-0 pour que truncate fonctionne bien */}
+                <h3 className="text-lg font-bold text-slate-300 group-hover:text-white truncate">{res.name}</h3>
+                <div className="text-xs font-mono text-slate-500 mt-1 flex gap-3">
+                  {activeTab === 'compendium' ? (
+                    <><span>⚖️ {res.weight || 0} lb</span>{res.cost && <span className="text-yellow-500">💰 {res.cost.quantity} {res.cost.unit}</span>}</>
+                  ) : (
+                    <span>Niveau: {res.level} | {res.casting_time}</span>
+                  )}
+                </div>
+                <div className="text-xs text-slate-600 mt-2 truncate">{descText}</div>
               </div>
-              <div className="text-xs text-slate-600 mt-2 line-clamp-1 italic pr-4">{res.description?.[0]}</div>
+              <span className="text-slate-500 group-hover:text-purple-400 font-black pl-4 shrink-0">➔</span>
             </div>
-            <span className="text-purple-500 font-bold text-sm shrink-0">Distribuer ➔</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import React from "react";
 
 export default function SearchTab({
   activeTab,
-  characterClass,
+  characterClass, // Reçu de la page parente
   handleSearch,
   searchTerm,
   setSearchTerm,
@@ -15,7 +15,10 @@ export default function SearchTab({
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
       <h2 className={`text-2xl font-bold mb-2 ${activeTab === 'compendium' ? 'text-amber-500' : 'text-purple-500'}`}>
-        {activeTab === 'compendium' ? "L'Armurerie" : `Bibliothèque (${characterClass})`}
+        {activeTab === 'compendium' 
+          ? "L'Armurerie" 
+          : `Bibliothèque ${characterClass ? `(${characterClass})` : '(Chargement...)'}`
+        }
       </h2>
       <form onSubmit={handleSearch} className="flex flex-col gap-2 mb-8 mt-4">
         <div className="flex gap-2">

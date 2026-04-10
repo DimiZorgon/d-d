@@ -132,21 +132,39 @@ export default function DMDashboard() {
 
   const handleDistributeLoot = async (item: any) => {
     setIsActionPending(true);
+    
+    // Le trieur intelligent
+    const isSpell = item.level !== undefined || item.school !== undefined;
+
     if (targetPlayerId === 'stash') {
       const newStash = [...(campaign?.shared_inventory || []), item];
       await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', id);
+      await supabase.from('campaign_logs').insert({ campaign_id: id, message: `📦 Le MD a placé [${item.name}] dans le coffre de groupe.` });
     } else {
       const targetChar = characters.find(c => c.id === targetPlayerId);
       if (targetChar) {
+        
+        // Gestion de l'Or (Vente)
         if (transactionMode === 'sell') {
           const gold = targetChar.currency?.po || 0;
-          if (gold < customPrice) { alert("Pas assez d'or !"); return setIsActionPending(false); }
+          if (gold < customPrice) { 
+            alert(`${targetChar.name} n'a pas assez d'or !`); 
+            return setIsActionPending(false); 
+          }
           await supabase.from('characters').update({ currency: { ...targetChar.currency, po: gold - customPrice } }).eq('id', targetChar.id);
+          await supabase.from('campaign_logs').insert({ campaign_id: id, message: `💰 ${targetChar.name} a acheté [${item.name}] pour ${customPrice} po.` });
+        } else {
+          // Gestion du Don simple
+          await supabase.from('campaign_logs').insert({ campaign_id: id, message: `🎁 Le MD a donné [${item.name}] à ${targetChar.name}.` });
         }
-        const isSpell = item.level !== undefined;
+
+        // Routage automatique (Grimoire vs Inventaire)
         const listName = isSpell ? 'spells' : 'inventory';
         const newItem = isSpell ? item : { ...item, id: Date.now().toString() };
-        await supabase.from('characters').update({ [listName]: [...(targetChar[listName] || []), newItem] }).eq('id', targetChar.id);
+        
+        await supabase.from('characters').update({ 
+          [listName]: [...(targetChar[listName] || []), newItem] 
+        }).eq('id', targetChar.id);
       }
     }
     setSelectedDetail(null);
@@ -269,7 +287,28 @@ export default function DMDashboard() {
         
         {activeTab === 'monsters' && <TabBestiary handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === 'stash' && <TabStash campaign={campaign} setSelectedDetail={setSelectedDetail} />}
-        {(activeTab === 'compendium' || activeTab === 'grimoire') && <TabGrimoireCompendium activeTab={activeTab} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
+        {(activeTab === 'compendium' || activeTab === 'grimoire') && (
+                  <TabGrimoireCompendium 
+                    activeTab={activeTab} 
+                    handleSearch={handleSearch} 
+                    searchTerm={searchTerm} 
+                    setSearchTerm={setSearchTerm} 
+                    isSearching={isSearching}
+                    searchResults={searchResults} 
+                    setSelectedDetail={setSelectedDetail} 
+                    spellLevelFilter={spellLevelFilter}
+                    setSpellLevelFilter={setSpellLevelFilter}
+                    spellClassFilter={spellClassFilter}
+                    setSpellClassFilter={setSpellClassFilter}
+                    
+                    // Sécurité anti-crash pour le bouton "Créer un objet" si tu ne l'as pas encore codé côté MD :
+                    showItemCreator={false}
+                    setShowItemCreator={() => { alert("La création d'objet personnalisé arrive bientôt !"); }}
+                    handleCreateCustomItem={(e: any) => e.preventDefault()}
+                    newItem={{}}
+                    setNewItem={() => {}}
+                  />
+                )}        
         {activeChar && <TabPlayer activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence} removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddCurrency={handleAddCurrency} updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem} />}
         {activeTab === 'map' && <MapTab campaign={campaign} id={id} />}
       </section>

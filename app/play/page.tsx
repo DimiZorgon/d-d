@@ -16,6 +16,21 @@ import SidebarLogs from "../components/play/SidebarLogs";
 import MapTab from "../components/play/MapTab";
 import LevelUpModal from "../components/play/LevelUpModal"; 
 
+const CLASS_MAP: Record<string, string> = {
+  "Guerrier": "Fighter",
+  "Mage": "Wizard",
+  "Roublard": "Rogue",
+  "Clerc": "Cleric",
+  "Rôdeur": "Ranger",
+  "Paladin": "Paladin",
+  "Barde": "Bard",
+  "Barbare": "Barbarian",
+  "Druide": "Druid",
+  "Sorcier": "Sorcerer",
+  "Moine": "Monk",
+  "Occultiste": "Warlock"
+};
+
 export default function Play() {
   const { 
     id, campaign_id, name, level, hp, stats, inventory, xp, 
@@ -47,13 +62,24 @@ export default function Play() {
   useEffect(() => { setHasAttacked(false); }, [campaign?.combat_state?.turn_index]);
 
   useEffect(() => {
-    if (!id) return;
-    const charChannel = supabase.channel(`char-${id}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'characters', filter: `id=eq.${id}` }, (payload) => {
-          loadCharacter({ hp: payload.new.hp, currency: payload.new.currency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 }, xp: payload.new.xp, inventory: payload.new.inventory || [], spells: payload.new.spells || [], hitDice: payload.new.hit_dice, spellSlots: payload.new.spell_slots });
-      }).subscribe();
-    return () => { supabase.removeChannel(charChannel); };
-  }, [id, loadCharacter]);
+    const initFetch = async () => {
+       const { data: { user } } = await supabase.auth.getUser();
+       if (!user) return;
+
+       // On récupère le dernier personnage utilisé par l'utilisateur
+       const { data: char } = await supabase.from('characters')
+         .select('*')
+         .eq('user_id', user.id)
+         .order('created_at', { ascending: false })
+         .limit(1)
+         .single();
+
+       if (char) {
+         loadCharacter(char);
+       }
+    };
+    initFetch();
+  }, [loadCharacter]);
 
   useEffect(() => {
     if (!campaign_id) return;
@@ -94,11 +120,22 @@ export default function Play() {
     e.preventDefault();
     if (!searchTerm) return;
     setIsSearching(true);
+
     let query = supabase.from(activeTab === 'compendium' ? 'items' : 'spells').select('*').ilike('name', `%${searchTerm}%`);
+    
     if (activeTab === 'grimoire') {
-      if (characterClass) query = query.contains('classes', JSON.stringify([characterClass]));
-      if (spellLevelFilter !== "all") query = query.eq('level', parseInt(spellLevelFilter));
+      // On traduit le nom français en anglais pour la base de données
+      const englishClass = CLASS_MAP[characterClass] || characterClass;
+      
+      if (englishClass) {
+        query = query.contains('classes', JSON.stringify([englishClass]));
+      }
+      
+      if (spellLevelFilter !== "all") {
+        query = query.eq('level', parseInt(spellLevelFilter));
+      }
     }
+    
     const { data } = await query.limit(30);
     if (data) setSearchResults(data);
     setIsSearching(false);
@@ -129,11 +166,29 @@ export default function Play() {
   const handleTakeFromStash = async (item: any, idx: number) => {
     if (!campaign_id) return;
     setIsActionPending(true);
+    
+    // Le trieur intelligent : est-ce un sort ou un objet ?
+    const isSpell = item.level !== undefined || item.school !== undefined;
+    
     const newStash = [...campaign.shared_inventory];
     newStash.splice(idx, 1);
-    await addItem(item); 
+    
+    // On l'envoie au bon endroit dans le Zustand store
+    if (isSpell) {
+      await addSpell(item);
+    } else {
+      await addItem(item); 
+    }
+    
     await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', campaign_id);
-    await supabase.from('campaign_logs').insert({ campaign_id, message: `📦 ${name} s'est équipé de [${item.name}] depuis le coffre.` });
+    
+    // Un message de log adapté
+    const logMsg = isSpell 
+      ? `📖 ${name} a recopié le sort [${item.name}] depuis le coffre vers son grimoire.` 
+      : `📦 ${name} a pris l'objet [${item.name}] dans le coffre.`;
+      
+    await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
+    
     setSelectedDetail(null);
     setIsActionPending(false);
   };
@@ -226,62 +281,6 @@ export default function Play() {
     addDiceLog(logMsg);
   };
 
-  const handleUseItem = async (item: any) => {
-    // 🔴 SÉCURITÉS
-    if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
-    if (campaign?.in_combat && !isMyTurn) return alert("Ce n'est pas votre tour !");
-    if (campaign?.in_combat && hasAttacked) return alert("Déjà agi !");
-
-    let formula = "2d4+2"; 
-    const descLower = item.description?.join(" ").toLowerCase() || "";
-
-    if (item.properties?.healing_dice) formula = item.properties.healing_dice;
-    else if (descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/)) formula = descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/)[0].replace(/\s+/g, '');
-
-    const [countStr, rest] = formula.split('d');
-    const count = parseInt(countStr) || 0;
-    let face = 4, bonus = 0;
-    if (rest) {
-      if (rest.includes('+')) { const parts = rest.split('+'); face = parseInt(parts[0]); bonus = parseInt(parts[1]); } 
-      else if (rest.includes('-')) { const parts = rest.split('-'); face = parseInt(parts[0]); bonus = -parseInt(parts[1]); } 
-      else { face = parseInt(rest); }
-    }
-
-    let healAmount = bonus;
-    for (let i = 0; i < count; i++) healAmount += Math.floor(Math.random() * face) + 1; 
-
-    // 🔴 MISE A JOUR ATOMIQUE INVENTAIRE ET HP (Pour éviter la désync)
-    const newHpValue = Math.min(hp?.max || 10, (hp?.current || 0) + healAmount);
-    const newInventory = inventory.filter((i:any) => i.id !== item.id);
-
-    // MaJ locale immédiate (stoppe les clignotements)
-    useCharacterStore.setState({ 
-      hp: { max: hp?.max || 10, current: newHpValue }, 
-      inventory: newInventory 
-    });
-
-    // MaJ base de données unique
-    if (id) {
-      await supabase.from('characters').update({ 
-        hp: { max: hp?.max || 10, current: newHpValue }, 
-        inventory: newInventory 
-      }).eq('id', id);
-    }
-
-    let logMsg = `🧪 ${name} boit [${item.name}] (+${healAmount} PV).`;
-    if (campaign?.in_combat && campaign.combat_state) {
-      const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
-      const newCombatants = campaign.combat_state.combatants.map((c: any) => c.id === id ? { ...c, hp: newHpValue } : c);
-      await supabase.from('campaigns').update({ combat_state: { turn_index: nextIndex, combatants: newCombatants } }).eq('id', campaign_id);
-      
-      const nextActor = campaign.combat_state.combatants[nextIndex];
-      logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
-      setHasAttacked(true);
-    }
-    
-    if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
-    else addDiceLog(logMsg);
-  };
 
   const handleAddItemFromCompendium = async (item: any) => {
     setIsActionPending(true);
@@ -331,11 +330,24 @@ export default function Play() {
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleUseItem={handleUseItem} handleWeaponAttack={handleWeaponAttack} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} />}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
-          {(activeTab === 'compendium' || activeTab === 'grimoire') && <SearchTab activeTab={activeTab} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
-          {activeTab === 'map' && <MapTab campaign={campaign} playerId={id || ""} />}
+          {(activeTab === 'compendium' || activeTab === 'grimoire') && (
+              <SearchTab 
+                activeTab={activeTab} 
+                characterClass={characterClass}
+                handleSearch={handleSearch} 
+                searchTerm={searchTerm} 
+                setSearchTerm={setSearchTerm} 
+                isSearching={isSearching} 
+                spellLevelFilter={spellLevelFilter} 
+                setSpellLevelFilter={setSpellLevelFilter} 
+                searchResults={searchResults} 
+                setSelectedDetail={setSelectedDetail} 
+              />
+            )}          
+            {activeTab === 'map' && <MapTab campaign={campaign} playerId={id || ""} />}
         </div>
       </section>
 
