@@ -26,7 +26,7 @@ export default function CharacterSheetTab({
   } = useCharacterStore();
 
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
-  const spellStats = getSpellStats();
+  const spellStats = getSpellStats(); // On le garde juste pour afficher le petit texte sur le bouton du sort
 
   const handleDeathSaveClick = async () => {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour !");
@@ -43,6 +43,7 @@ export default function CharacterSheetTab({
     }
   };
 
+  // 🔴 ÉCRAN DE COMA
   if (hp?.current <= 0) {
     return (
       <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
@@ -139,22 +140,8 @@ export default function CharacterSheetTab({
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-4 mb-6">
-        <div className="bg-slate-900 p-3 rounded-lg border border-purple-900/30 flex justify-around items-center">
-          <div className="text-center">
-            <p className="text-[10px] text-purple-400 font-bold uppercase">DD Sort</p>
-            <p className="text-xl font-black text-white">{spellStats.dc}</p>
-          </div>
-          <div className="text-center border-l border-slate-700 pl-4">
-            <p className="text-[10px] text-purple-400 font-bold uppercase">Atq Sort</p>
-            <p className="text-xl font-black text-white">+{spellStats.attack}</p>
-          </div>
-          <div className="text-center border-l border-slate-700 pl-4">
-            <p className="text-[10px] text-purple-400 font-bold uppercase">Stat</p>
-            <p className="text-sm font-black text-slate-400">{spellStats.attr}</p>
-          </div>
-        </div>
-
+      {/* RESSOURCES DE CLASSE SEULES */}
+      <div className="mb-6">
         <div className="bg-slate-900 p-3 rounded-lg border border-blue-900/30">
           <div className="flex justify-between items-center mb-1">
              <p className="text-[10px] text-blue-400 font-bold uppercase">Ressource de Classe</p>
@@ -186,9 +173,7 @@ export default function CharacterSheetTab({
         <div className="bg-slate-700 p-4 rounded-lg flex justify-between items-center border border-slate-600 shadow-inner">
           <div>
             <h2 className="text-lg font-bold text-slate-300 mb-1">Points de Vie</h2>
-            <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">
-              État de santé
-            </p>
+            <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">État de santé</p>
           </div>
           <div className="text-right">
             <p className={`text-4xl font-mono font-black ${(hp?.current || 0) <= (hp?.max || 1)/4 ? 'text-red-500 animate-pulse' : 'text-green-400'}`}>
@@ -245,9 +230,7 @@ export default function CharacterSheetTab({
                 <div className="flex justify-between items-center w-full">
                   <div className="flex items-center gap-3">
                     <button 
-                      onClick={async () => {
-                        toggleEquip(item.id);
-                      }} 
+                      onClick={async () => { toggleEquip(item.id); }} 
                       className={`w-5 h-5 flex items-center justify-center rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}
                     >
                       ⚔️
@@ -315,7 +298,6 @@ export default function CharacterSheetTab({
             {spells.map((spell: any) => {
               const isCombatLocked = campaign_id && !campaign?.in_combat && spell.level > 0;
               
-              // 🔴 NOUVEAU : Logique d'affichage des conditions de touche
               let hitCondition = null;
               if (spell.dc?.dc_type?.name) {
                 hitCondition = `🛡️ JS : ${spell.dc.dc_type.name} (DD ${spellStats.dc})`;
@@ -334,8 +316,6 @@ export default function CharacterSheetTab({
                     </div>
                     
                     <div className="flex items-center gap-2 flex-wrap justify-end">
-                      
-                      {/* 🔴 L'ÉTIQUETTE DE CONDITION DE TOUCHE */}
                       {hitCondition && (
                         <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">
                           {hitCondition}
@@ -346,18 +326,52 @@ export default function CharacterSheetTab({
                          <button onClick={async () => {
                            if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
                            if (!isMyTurn) return alert("Ce n'est pas votre tour !");
+                           if (!targetId) return alert("Veuillez cibler un ennemi !");
                            
+                           const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
+                           if (!target) return;
+
                            castSpell(spell);
+                           let logMsg = `🔥 ${name} incante [${spell.name}] sur ${target.name}. `;
+                           let combatants = [...campaign.combat_state.combatants];
+
+                           // 🔴 Si c'est une Attaque Magique
+                           if (spell.damage && !spell.dc) {
+                              const { baseRoll } = rollD20Condition(rollCondition);
+                              setRollCondition('normal');
+                              const totalHit = baseRoll + spellStats.attack;
+                              const targetAC = target.ac || 10;
+                              logMsg += `Jet : ${baseRoll} + ${spellStats.attack} = ${totalHit}. `;
+
+                              if (baseRoll === 20 || totalHit >= targetAC) {
+                                let diceCount = 1, face = 6;
+                                const dmgMatch = spell.damage?.damage_at_slot_level?.[spell.level]?.match(/(\d+)d(\d+)/) || spell.damage?.damage_at_character_level?.[level]?.match(/(\d+)d(\d+)/);
+                                if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
+                                if (baseRoll === 20) diceCount *= 2;
+                                let damage = 0;
+                                for(let i=0; i<diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+                                
+                                logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🩸 Touché ! Dégâts : ${damage}.`;
+                                
+                                if (target.is_monster) combatants = combatants.map((c:any) => c.id === targetId ? { ...c, hp: Math.max(0, c.hp - damage) } : c);
+                              } else {
+                                logMsg += `🛡️ Raté ! (CA de la cible : ${targetAC}).`;
+                              }
+                           } else if (spell.dc) {
+                             // Si c'est un Jet de Sauvegarde, on affiche juste le DD
+                             logMsg += `🛡️ La cible doit réussir un Jet de ${spell.dc.dc_type.name} (DD ${spellStats.dc}) !`;
+                           }
                            
-                           const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
-                           const nextActor = campaign.combat_state.combatants[nextIndex];
-                           const newState = { ...campaign.combat_state, turn_index: nextIndex };
+                           const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
+                           logMsg += ` 🔔 C'est à ${combatants[nextIndex].name}.`;
                            
-                           await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
-                           await supabase.from('campaign_logs').insert({ campaign_id, message: `🔥 ${name} incante ${spell.name} sur sa cible ! 🔔 C'est à ${nextActor.name}.` });
+                           await supabase.from('campaigns').update({ combat_state: { turn_index: nextIndex, combatants } }).eq('id', campaign_id);
+                           await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
                            setHasAttacked(true);
                          }} className="bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-black px-2 py-1 rounded shadow">INCANTER</button>
                       )}
+
+                      
                       {(!spell.damage || !campaign?.in_combat) && (
                         <button onClick={() => castSpell(spell)} disabled={isCombatLocked} className={`text-[10px] font-bold px-2 py-1 rounded text-white shadow ${isCombatLocked ? 'bg-slate-700 opacity-50 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-500'}`} title={isCombatLocked ? "Seulement utilisable en combat" : "Lancer"}>
                           {isCombatLocked ? '🔒' : 'Lancer'}

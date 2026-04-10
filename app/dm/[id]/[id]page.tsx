@@ -237,16 +237,16 @@ export default function DMDashboard() {
     await supabase.from('campaign_logs').insert({ campaign_id: id, message: `✨ Le MD a ${amt > 0 ? 'accordé' : 'retiré'} ${Math.abs(amt)} XP à ${name}.` });
   };
 
-  // 🔴 NOUVELLE FONCTION : Distribuer de l'Or
-  const handleAddGold = async (charId: string, currentCurrency: any, name: string) => {
-    const amt = parseInt(window.prompt("Combien de Pièces d'Or (PO) donner (ou retirer avec -) ?") || "0");
+  // Distribuer de l'Or
+  const handleAddCurrency = async (charId: string, currentCurrency: any, name: string, type: 'pc' | 'pa' | 'pe' | 'po' | 'pp') => {
+    const amt = parseInt(window.prompt(`Combien de pièces (${type.toUpperCase()}) donner (ou retirer avec -) à ${name} ?`) || "0");
     if (!amt || isNaN(amt)) return;
     
     const safeCurrency = currentCurrency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 };
-    const newPo = Math.max(0, (safeCurrency.po || 0) + amt);
+    const newValue = Math.max(0, (safeCurrency[type] || 0) + amt);
     
-    await updateCharacterStat(charId, { currency: { ...safeCurrency, po: newPo } });
-    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `💰 Le MD a ${amt > 0 ? 'donné' : 'retiré'} ${Math.abs(amt)} PO à ${name}.` });
+    await updateCharacterStat(charId, { currency: { ...safeCurrency, [type]: newValue } });
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `💰 Le MD a ${amt > 0 ? 'donné' : 'retiré'} ${Math.abs(amt)} ${type.toUpperCase()} à ${name}.` });
   };
 
   const togglePlayerAbsence = async (charId: string, currentStatus: boolean) => {
@@ -451,9 +451,13 @@ export default function DMDashboard() {
 
         {activeChar && (
           <TabPlayer
-            activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence}
-            removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddGold={handleAddGold}
-            updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem}
+            activeChar={activeChar} 
+            togglePlayerAbsence={togglePlayerAbsence}
+            removePlayer={removePlayer} 
+            handleAddXP={handleAddXP}
+            handleAddCurrency={handleAddCurrency}
+            updateCharacterStat={updateCharacterStat} 
+            removePlayerItem={removePlayerItem}
           />
         )}
 

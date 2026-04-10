@@ -1,4 +1,5 @@
 import React from "react";
+import { calculateModifier, calculateProficiencyBonus } from "../../../lib/dndMath";
 
 export default function TabPlayer({
   activeChar,
@@ -11,6 +12,18 @@ export default function TabPlayer({
 }: any) {
   if (!activeChar) return null;
 
+  // -- CALCUL DES STATS MAGIQUES POUR LE MD --
+  const profBonus = calculateProficiencyBonus(activeChar.level || 1);
+  const charClass = (activeChar.class || 'guerrier').toLowerCase();
+  
+  let spellAttr = 'int';
+  if (['clerc', 'druide', 'rôdeur', 'moine'].includes(charClass)) spellAttr = 'wis';
+  if (['paladin', 'barde', 'sorcier', 'occultiste', 'warlock'].includes(charClass)) spellAttr = 'cha';
+  
+  const spellMod = calculateModifier(activeChar.stats?.[spellAttr] || 10);
+  const spellDC = 8 + profBonus + spellMod;
+  const spellAttack = profBonus + spellMod;
+
   return (
     <div className="max-w-4xl">
       <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 border-b border-slate-800 pb-6 gap-4">
@@ -19,7 +32,19 @@ export default function TabPlayer({
             <h1 className="text-4xl font-black text-red-500">{activeChar.name}</h1>
             {activeChar.is_absent && <span className="bg-slate-700 text-slate-300 text-xs px-2 py-1 rounded font-bold uppercase tracking-widest">Absent 💤</span>}
           </div>
-          <p className="text-slate-400">{activeChar.race} • {activeChar.class} • Niveau {activeChar.level}</p>
+          <p className="text-slate-400 mb-2">{activeChar.race} • {activeChar.class} • Niveau {activeChar.level}</p>
+          
+          {/* 🔴 L'AFFICHAGE POUR LE MD DES STATS MAGIQUES */}
+          <div className="flex gap-4 mb-3">
+            <div className="bg-purple-900/30 border border-purple-800/50 px-3 py-1 rounded flex gap-3 text-sm">
+              <span className="text-purple-400 font-black">DD Sort : <span className="text-white">{spellDC}</span></span>
+              <span className="text-purple-800">|</span>
+              <span className="text-purple-400 font-black">Atq Sort : <span className="text-white">+{spellAttack}</span></span>
+            </div>
+            <div className="bg-slate-800 border border-slate-700 px-3 py-1 rounded text-sm text-slate-300 font-bold">
+              CA : <span className="text-white">{activeChar.armorClass || 10}</span>
+            </div>
+          </div>
           
           <div className="flex gap-2 mt-3">
             <button onClick={() => togglePlayerAbsence(activeChar.id, activeChar.is_absent)} className="text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-1 rounded border border-slate-700 transition-colors">
@@ -31,7 +56,7 @@ export default function TabPlayer({
           </div>
         </div>
         
-        {/*  XP + OR */}
+        {/* XP + OR */}
         <div className="flex gap-6 text-right">
           <div>
             <p className="text-xs text-slate-500 uppercase font-black mb-1">Expérience</p>
@@ -86,7 +111,7 @@ export default function TabPlayer({
                 {activeChar.inventory?.length === 0 && <p className="text-xs italic text-slate-600">Vide</p>}
                 {activeChar.inventory?.map((item: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-slate-800 px-2 py-1.5 rounded text-xs text-slate-200">
-                    <span>{item.name}</span>
+                    <span className="truncate pr-2">{item.name}</span>
                     <button onClick={() => removePlayerItem(activeChar.id, idx, 'inventory')} className="text-red-500 font-bold px-1">X</button>
                   </div>
                 ))}
@@ -98,7 +123,7 @@ export default function TabPlayer({
                 {activeChar.spells?.length === 0 && <p className="text-xs italic text-slate-600">Vide</p>}
                 {activeChar.spells?.map((spell: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-slate-800 px-2 py-1.5 rounded text-xs text-slate-200">
-                    <span>{spell.name}</span>
+                    <span className="truncate pr-2">{spell.name}</span>
                     <button onClick={() => removePlayerItem(activeChar.id, idx, 'spells')} className="text-red-500 font-bold px-1">X</button>
                   </div>
                 ))}

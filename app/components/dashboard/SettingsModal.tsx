@@ -164,7 +164,7 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
               
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Pseudo de joueur</label>
-                <input type="text" value={profile.pseudo} onChange={e => setProfile({...profile, pseudo: e.target.value})} placeholder="Ex: GamerDu77" className="w-full bg-slate-950 border border-slate-700 rounded p-3 text-white focus:border-blue-500 outline-none" />
+                <input type="text" value={profile.pseudo} onChange={e => setProfile({...profile, pseudo: e.target.value})} className="w-full bg-slate-950 border border-slate-700 rounded p-3 text-white focus:border-blue-500 outline-none" />
                 <p className="text-[10px] text-slate-500 mt-1">S'affichera à côté de vos personnages en jeu.</p>
               </div>
 

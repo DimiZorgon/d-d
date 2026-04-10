@@ -183,7 +183,7 @@ export default function CharacterBuilder() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Nom du personnage</label>
-                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 focus:outline-none focus:border-amber-500" placeholder="Ex: Drizzt Do'Urden" />
+                  <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 focus:outline-none focus:border-amber-500" />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

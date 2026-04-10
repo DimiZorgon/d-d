@@ -44,6 +44,7 @@ export default function DMDashboard() {
   const [transactionMode, setTransactionMode] = useState<'give' | 'sell'>('give');
   const [customPrice, setCustomPrice] = useState<number>(0);
   const [isActionPending, setIsActionPending] = useState(false);
+  const [selectedMonster, setSelectedMonster] = useState<any>(null);
 
   useEffect(() => {
     if (window.innerWidth > 768) {
@@ -405,14 +406,15 @@ export default function DMDashboard() {
 
         {campaign?.in_combat && (
           <DMTimeline 
-          campaign={campaign} 
-          dmTargetId={dmTargetId} 
-          setDmTargetId={setDmTargetId} 
-          nextTurn={nextTurn}
-          updateMonsterHp={updateMonsterHp}
-          removeMonster={removeMonster}
-          handleMonsterAttack={handleMonsterAttack}
-        />
+            campaign={campaign} 
+            dmTargetId={dmTargetId} 
+            setDmTargetId={setDmTargetId} 
+            nextTurn={nextTurn}
+            updateMonsterHp={updateMonsterHp}
+            removeMonster={removeMonster}
+            handleMonsterAttack={handleMonsterAttack}
+            openMonsterDetail={setSelectedMonster}
+          />
         )}
 
         <DMItemDetailModal
@@ -477,6 +479,49 @@ export default function DMDashboard() {
           <div className="bg-slate-900/90 text-white font-bold p-4 rounded-xl border border-purple-500 shadow-[0_0_20px_rgba(168,85,247,0.5)] flex items-center gap-3">
             <div className="w-5 h-5 border-4 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
             Traitement en cours...
+          </div>
+        </div>
+      )}
+      {/* MODALE DE FICHE MONSTRE POUR LE MD */}
+      {selectedMonster && (
+        <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setSelectedMonster(null)}>
+          <div className="bg-slate-900 border-2 border-red-900 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto custom-scrollbar" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setSelectedMonster(null)} className="absolute top-4 right-4 text-slate-400 hover:text-white font-black text-xl">×</button>
+            
+            <h2 className="text-3xl font-black mb-1 text-red-500">{selectedMonster.name}</h2>
+            <p className="text-slate-400 text-sm mb-4">Taille {selectedMonster.size} • CA : <span className="text-white font-bold">{selectedMonster.ac}</span> • PV : <span className="text-white font-bold">{selectedMonster.hp}/{selectedMonster.max_hp}</span></p>
+
+            <div className="grid grid-cols-6 gap-2 bg-slate-950 p-3 rounded-lg border border-slate-800 mb-6 text-center">
+               {['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].map((stat, i) => {
+                 const statVal = selectedMonster.stats?.[stat.toLowerCase()] || 10;
+                 const mod = Math.floor((statVal - 10) / 2);
+                 return (
+                   <div key={stat} className="flex flex-col">
+                     <span className="text-[10px] text-slate-500 font-bold">{stat}</span>
+                     <span className="text-white font-black">{statVal}</span>
+                     <button onClick={() => {
+                        const roll = Math.floor(Math.random() * 20) + 1;
+                        supabase.from('campaign_logs').insert({ campaign_id: id, message: `🎲 [MD] ${selectedMonster.name} fait un jet de ${stat}: ${roll} ${mod >= 0 ? '+' : ''}${mod} = ${roll+mod}` });
+                     }} className="text-xs text-blue-400 hover:text-blue-300 font-mono mt-1 cursor-pointer">{mod >= 0 ? `+${mod}` : mod}</button>
+                   </div>
+                 )
+               })}
+            </div>
+
+            <h3 className="text-xl font-bold text-amber-500 border-b border-slate-700 pb-1 mb-3">Actions</h3>
+            <div className="space-y-3 mb-6">
+              {selectedMonster.actions?.map((act: any, idx: number) => (
+                <div key={idx} className="bg-slate-800 p-3 rounded border border-slate-700">
+                  <div className="flex justify-between items-start mb-1">
+                    <span className="font-bold text-red-400 text-sm">{act.name}</span>
+                    <button onClick={() => handleMonsterAttack(act, selectedMonster)} className="bg-red-700 hover:bg-red-600 text-white text-[10px] px-2 py-1 rounded font-black shadow transition-colors">
+                      ATTAQUER LA CIBLE
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-300">{act.desc}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

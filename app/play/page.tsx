@@ -172,54 +172,71 @@ export default function Play() {
   };
 
   const handleWeaponAttack = async (weapon: any) => {
-    if (hp?.current <= 0) return alert("💀 Vous êtes inconscient et ne pouvez pas agir !");
-    if (!isMyTurn) return alert("Ce n'est pas votre tour !");
-    if (hasAttacked) return alert("Vous avez déjà attaqué ce tour ! Appuyez sur FIN DE TOUR.");
-    if (!targetId) return alert("Veuillez cibler un ennemi dans la file d'initiative en haut !");
-    
-    const target = campaign.combat_state.combatants.find((c: any) => c.id === targetId);
+    if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline (cliquez dessus) !");
+
+    const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
     if (!target) return alert("Cible introuvable.");
 
-    const isFinesseOrRanged = weapon.name.toLowerCase().match(/arc|arbalète|dague|rapière|finesse/);
-    const statToUse = isFinesseOrRanged ? Math.max(safeStats.str, safeStats.dex) : safeStats.str;
+    // 1. Calcul du bonus d'attaque
+    const propsString = JSON.stringify(weapon.properties || []).toLowerCase();
+    const isFinesse = propsString.includes("finesse");
+    const isRanged = propsString.includes("range") || weapon.weapon_range === "Ranged";
+
+    let statToUse = stats.str;
+    if (isRanged && !isFinesse) statToUse = stats.dex;
+    else if (isFinesse && stats.dex > stats.str) statToUse = stats.dex;
+
     const mod = calculateModifier(statToUse);
+    const prof = calculateProficiencyBonus(level);
+    const attackBonus = mod + prof;
 
-    const { baseRoll, logDetail } = rollD20Condition(rollCondition);
-    setRollCondition('normal');
-    const totalHit = baseRoll + mod + proficiencyBonus;
+    // 2. Lancer le dé (avec avantage/désavantage si sélectionné)
+    const { baseRoll } = rollD20Condition(rollCondition);
+    setRollCondition('normal'); // On reset l'avantage
 
-    let logMsg = `⚔️ ${name} attaque ${target.name} avec ${weapon.name} : Jet(${logDetail}) + ${mod} + ${proficiencyBonus} = ${totalHit}. `;
-    let damage = 0;
+    const totalHit = baseRoll + attackBonus;
+    const targetAC = target.ac || 10;
 
-    const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
-    const nextActor = campaign.combat_state.combatants[nextIndex];
-    const newCombatants = [...campaign.combat_state.combatants];
+    let logMsg = `⚔️ ${name} attaque ${target.name} avec [${weapon.name}]. Jet : ${baseRoll} + ${attackBonus} = ${totalHit}. `;
+    let combatants = [...campaign.combat_state.combatants];
 
-    if (baseRoll === 20 || totalHit >= target.ac) {
-      const dmgString = weapon.damage?.damage_dice || "1d4";
-      const [count, face] = dmgString.split('d').map(Number);
-      
-      let dmgRoll = 0;
-      const diceCount = baseRoll === 20 ? count * 2 : count;
-      for(let i=0; i<diceCount; i++) dmgRoll += Math.floor(Math.random() * face) + 1;
-      
-      damage = Math.max(1, dmgRoll + mod);
-      logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts: ${damage} 🩸` : `🩸 Touché ! Dégâts: ${damage}.`;
+    // 3. Résolution de l'attaque
+    if (baseRoll === 20 || totalHit >= targetAC) {
+      // Calcul des dégâts
+      let diceCount = 1, face = 6;
+      const dmgMatch = weapon.damage?.damage_dice?.match(/(\d+)d(\d+)/);
+      if (dmgMatch) {
+        diceCount = parseInt(dmgMatch[1]);
+        face = parseInt(dmgMatch[2]);
+      }
+      if (baseRoll === 20) diceCount *= 2; // Coup Critique !
 
+      let damage = 0;
+      for(let i=0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+      damage = Math.max(0, damage + mod);
+
+      logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🩸 Touché ! Dégâts : ${damage}.`;
+
+      // Retrait des PV
       if (target.is_monster) {
-        const targetIndex = newCombatants.findIndex((c: any) => c.id === targetId);
-        newCombatants[targetIndex] = { ...target, hp: Math.max(0, target.hp - damage) };
+         const newHp = Math.max(0, target.hp - damage);
+         combatants = combatants.map((c:any) => c.id === targetId ? { ...c, hp: newHp } : c);
+      } else {
+         const { data: charData } = await supabase.from('characters').select('hp').eq('id', targetId).single();
+         if (charData) await supabase.from('characters').update({ hp: { ...charData.hp, current: Math.max(0, charData.hp.current - damage) } }).eq('id', targetId);
       }
     } else {
-      logMsg += `🛡️ Raté ! (CA de la cible: ${target.ac})`;
+      logMsg += `🛡️ Raté ! (CA de la cible : ${targetAC}).`;
     }
 
-    logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
-    const newState = { turn_index: nextIndex, combatants: newCombatants };
-    
-    await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
-    await supabase.from('campaign_logs').insert({ campaign_id: campaign_id, message: logMsg });
+    // 4. Fin de tour automatisée
+    const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
+    const nextActor = combatants[nextIndex];
+    logMsg += ` 🔔 Au tour de ${nextActor.name}.`;
+
+    await supabase.from('campaigns').update({ combat_state: { turn_index: nextIndex, combatants } }).eq('id', campaign_id);
     setHasAttacked(true);
+    addDiceLog(logMsg);
   };
 
   const handleUseItem = async (item: any) => {

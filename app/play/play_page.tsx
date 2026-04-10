@@ -377,7 +377,7 @@ export default function Play() {
           {campaign_id && <button onClick={() => {setActiveTab('map'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'map' ? 'bg-red-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>🗺️ Carte</button>}
         </nav>
 
-        {/* 🔴 ZONE DE CONTENU DÉROULANTE INDÉPENDANTE */}
+        {/* ZONE DE CONTENU DÉROULANTE INDÉPENDANTE */}
         <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4">
           {activeTab === 'fiche' && (
             <CharacterSheetTab 
@@ -411,7 +411,7 @@ export default function Play() {
         </div>
       </section>
 
-      {/* 🔴 PANNEAU LATÉRAL (Journal et Dés) avec DÉCALAGE SUR PC */}
+      {/* PANNEAU LATÉRAL (Journal et Dés) */}
       <div className={`fixed inset-y-0 right-0 z-50 h-full transform transition-transform duration-300 w-full md:w-80 bg-slate-900 border border-slate-700 shadow-2xl flex flex-col md:relative md:transform-none md:my-4 md:mr-4 md:rounded-2xl md:h-[calc(100vh-2rem)] ${logsOpen ? 'translate-x-0 md:flex' : 'translate-x-full md:hidden'}`}>
         <div className="flex-1 p-4 overflow-y-auto custom-scrollbar">
           <SidebarLogs 

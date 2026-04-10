@@ -65,7 +65,6 @@ export default function Login() {
               onChange={(e) => setEmail(e.target.value)}
               required
               className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-red-500"
-              placeholder="votre@email.com"
             />
           </div>
 
@@ -78,7 +77,7 @@ export default function Login() {
               required
               minLength={6}
               className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-red-500"
-              placeholder="••••••••"
+              
             />
           </div>
 
