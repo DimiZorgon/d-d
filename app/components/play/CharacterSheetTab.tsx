@@ -3,7 +3,7 @@ import { useCharacterStore, Currency } from "../../../lib/characterStore";
 import { calculateModifier, rollD20Condition, rollDice, calculateProficiencyBonus, calculateArmorClass } from "../../../lib/dndMath";
 import { supabase } from "../../../lib/supabaseClient";
 import { XP_THRESHOLDS } from "./constants";
-
+import { RESOURCE_TO_CONDITION, CONDITIONS_DB, checkAdvantage, filterActiveConditions } from "../../../lib/conditionEngine";
 export default function CharacterSheetTab({
   campaign_id,
   campaign,
@@ -21,9 +21,10 @@ export default function CharacterSheetTab({
   const { 
     name, level, hp, hitDice, stats, inventory, spells, currency, xp, spellSlots, 
     class: characterClass, deathSaves, rollDeathSave, getSpellStats, resources, useResource, 
-    updateCurrency, shortRest, longRest, toggleEquip, removeItem, removeSpell, castSpell, addDiceLog
+    updateCurrency, shortRest, longRest, toggleEquip, removeItem, removeSpell, castSpell, addDiceLog, conditions
   } = useCharacterStore();
 
+  const [selectedCondDesc, setSelectedCondDesc] = React.useState<string | null>(null);
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const spellStats = getSpellStats();
 
@@ -50,6 +51,33 @@ export default function CharacterSheetTab({
         });
       }
     }
+  };
+
+  const handleAddCondition = async (conditionId: string) => {
+    if (!conditionId) return;
+    const def = CONDITIONS_DB[conditionId];
+    if (!def) return;
+
+    const currentRound = campaign?.combat_state?.round || 1;
+    const newCondition = { id: def.id, name: def.name, startRound: currentRound, durationRounds: def.duration };
+    
+    const currentConditions = useCharacterStore.getState().conditions || [];
+    const activeConds = filterActiveConditions(currentConditions, currentRound);
+    const updatedConditions = [...activeConds, newCondition];
+
+    useCharacterStore.setState({ conditions: updatedConditions });
+    if (id) await supabase.from('characters').update({ details: { ...useCharacterStore.getState().details, conditions: updatedConditions } }).eq('id', id);
+    addDiceLog(`⚠️ [${name}] est maintenant : ${def.name}`);
+  };
+
+  const handleRemoveCondition = async (indexToRemove: number) => {
+    const currentConditions = useCharacterStore.getState().conditions || [];
+    const conditionName = currentConditions[indexToRemove]?.name;
+    const updatedConditions = currentConditions.filter((_, idx) => idx !== indexToRemove);
+
+    useCharacterStore.setState({ conditions: updatedConditions });
+    if (id) await supabase.from('characters').update({ details: { ...useCharacterStore.getState().details, conditions: updatedConditions } }).eq('id', id);
+    addDiceLog(`✨ [${name}] n'est plus : ${conditionName}`);
   };
 
   if (hp?.current <= 0) {
@@ -136,18 +164,25 @@ export default function CharacterSheetTab({
                     let logAddon = "";
                     const currentRound = campaign?.combat_state?.round || 1;
                     
-                    if (res.id === "rage" && campaign?.in_combat) {
-                      const newCondition = { id: "rage", name: "Rage", startRound: currentRound, durationRounds: 10 };
+                    const conditionId = RESOURCE_TO_CONDITION[res.id];
+                    
+                    if (conditionId && campaign?.in_combat) {
+                      const def = CONDITIONS_DB[conditionId];
+                      const newCondition = { id: def.id, name: def.name, startRound: currentRound, durationRounds: def.duration };
+                      
                       const currentConditions = useCharacterStore.getState().conditions || [];
-                      useCharacterStore.setState({ conditions: [...currentConditions, newCondition] });
+                      // On nettoie les vieilles conditions avant d'ajouter la nouvelle
+                      const activeConds = filterActiveConditions(currentConditions, currentRound);
+                      
+                      useCharacterStore.setState({ conditions: [...activeConds, newCondition] });
                       
                       const currentDetails = useCharacterStore.getState().details || {};
                       if (id) {
                         await supabase.from('characters').update({
-                          details: { ...currentDetails, conditions: [...(currentDetails.conditions || []), newCondition] }
+                          details: { ...currentDetails, conditions: [...activeConds, newCondition] }
                         }).eq('id', id);
                       }
-                      logAddon = " (Effet actif : Avantage FOR, dégâts +2. Durée: 10 rounds)";
+                      logAddon = ` (Effet actif: ${def.name})`;
                     }
 
                     addDiceLog(`⚡ utilise : ${res.name}. ${res.description || ''}${logAddon}`);
@@ -182,6 +217,59 @@ export default function CharacterSheetTab({
               <span className="text-[10px] text-indigo-100">Restauration totale</span>
             </button>
           </div>
+      </section>
+
+      {/* SECTION ÉTATS & CONDITIONS */}
+      <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700 mb-8 relative">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-3 border-b border-slate-600 pb-2">
+          <h2 className="text-xl font-bold text-sky-400">États & Conditions</h2>
+          
+          <div className="flex gap-2">
+            <select id="conditionSelect" className="bg-slate-950 border border-slate-600 text-slate-300 text-xs rounded p-1">
+              <option value="">-- Ajouter --</option>
+              {Object.values(CONDITIONS_DB).map((c: any) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <button 
+              onClick={() => {
+                const select = document.getElementById('conditionSelect') as HTMLSelectElement;
+                handleAddCondition(select.value);
+                select.value = "";
+              }}
+              className="bg-sky-700 hover:bg-sky-600 text-white text-[10px] font-black px-2 py-1 rounded"
+            >
+              APPLIQUER
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(!conditions || conditions.length === 0) ? (
+            <span className="text-slate-500 text-sm italic">Aucune condition active.</span>
+          ) : (
+            conditions.map((cond: any, idx: number) => {
+              const def = CONDITIONS_DB[cond.id];
+              return (
+                <div 
+                  key={idx} 
+                  onClick={() => setSelectedCondDesc(selectedCondDesc === def.description ? null : def.description)}
+                  className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm shadow-sm cursor-help transition-all border ${selectedCondDesc === def.description ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-sky-900/50 text-sky-200 hover:border-sky-500'}`}
+                >
+                  <span className="font-bold">{cond.name}</span>
+                  <button onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }} className="text-slate-400 hover:text-red-400 ml-1 font-black">×</button>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Affichage de la description si une condition est cliquée */}
+        {selectedCondDesc && (
+          <div className="mt-4 p-3 bg-sky-950/40 border border-sky-800 rounded-lg text-xs text-sky-100 animate-in slide-in-from-top-1">
+            <p className="leading-relaxed">ℹ️ {selectedCondDesc}</p>
+          </div>
+        )}
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
@@ -340,9 +428,13 @@ export default function CharacterSheetTab({
               <div key={statName} className="bg-slate-700 p-2 md:p-4 rounded-lg text-center border border-slate-600">
                 <h3 className="uppercase font-bold text-slate-400 mb-1 text-xs md:text-base">{statName}</h3>
                 <button onClick={() => {
-                  const isEnraged = useCharacterStore.getState().conditions?.some((c: any) => c.id === "rage");
+                  const currentRound = campaign?.combat_state?.round || 1;
+                  const activeConds = filterActiveConditions(useCharacterStore.getState().conditions || [], currentRound);
+                  
+                  const engineCondition = checkAdvantage(activeConds, `roll.${statName}`);
+                  
                   let finalCondition = rollCondition;
-                  if (isEnraged && statName === 'str') finalCondition = 'avantage';
+                  if (rollCondition === 'normal' && engineCondition !== 'normal') finalCondition = engineCondition;
 
                   const { baseRoll, logDetail } = rollD20Condition(finalCondition);
                   addDiceLog(`${statName.toUpperCase()} : ${logDetail} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}`);

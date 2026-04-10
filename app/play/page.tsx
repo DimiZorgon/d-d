@@ -15,6 +15,7 @@ import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
 import MapTab from "../components/play/MapTab";
 import LevelUpModal from "../components/play/LevelUpModal"; 
+import { checkAdvantage, getDamageBonus, filterActiveConditions } from "../../lib/conditionEngine";
 
 const CLASS_MAP: Record<string, string> = {
   "Guerrier": "Fighter",
@@ -204,25 +205,35 @@ export default function Play() {
   };
 
   const handleWeaponAttack = async (weapon: any) => {
+    // 1. Vérifications de base
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour pour attaquer !");
     if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
     
     const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
     if (!target) return alert("Cible introuvable.");
 
+    // 2. Analyse de l'arme (Finesse, Distance, Force ou Dextérité)
     const propsString = JSON.stringify(weapon.properties || []).toLowerCase();
     const isFinesse = propsString.includes("finesse");
     const isRanged = propsString.includes("range") || weapon.weapon_range === "Ranged";
 
     let statToUse = stats.str;
-    if (isRanged && !isFinesse) statToUse = stats.dex;
-    else if (isFinesse && stats.dex > stats.str) statToUse = stats.dex;
+    let statName = "str"; 
+    if (isRanged && !isFinesse) { statToUse = stats.dex; statName = "dex"; }
+    else if (isFinesse && stats.dex > stats.str) { statToUse = stats.dex; statName = "dex"; }
 
-    // 🔴 AUTOMATISATION RAGE : Avantage forcé sur la Force
-    const isEnraged = useCharacterStore.getState().conditions?.some((c: any) => c.id === "rage");
+    // 3. 🔴 MOTEUR D'ÉTATS : Avantage sur l'attaque ?
+    const attackType = isRanged ? `attack.ranged.${statName}` : `attack.melee.${statName}`;
+    const damageType = isRanged ? `ranged.${statName}` : `melee.${statName}`;
+    
+    const currentRound = campaign?.combat_state?.round || 1;
+    const activeConds = filterActiveConditions(useCharacterStore.getState().conditions || [], currentRound);
+
+    const engineCondition = checkAdvantage(activeConds, attackType);
     let finalRollCondition = rollCondition;
-    if (isEnraged && statToUse === stats.str) finalRollCondition = 'avantage';
+    if (rollCondition === 'normal' && engineCondition !== 'normal') finalRollCondition = engineCondition;
 
+    // 4. Calcul et Jet du D20
     const mod = calculateModifier(statToUse);
     const prof = calculateProficiencyBonus(level);
     const attackBonus = mod + prof;
@@ -233,29 +244,33 @@ export default function Play() {
     const totalHit = baseRoll + attackBonus;
     const targetAC = target.ac || 10;
     let logMsg = `⚔️ ${name} attaque ${target.name} avec [${weapon.name}]. Jet: ${baseRoll}+${attackBonus}=${totalHit}. `;
+    
     let updatedCombatants = [...campaign.combat_state.combatants];
     let monsterKilled = false;
     let gainedXp = 0;
 
+    // 5. Résolution de la Touche
     if (baseRoll === 20 || totalHit >= targetAC) {
       let diceCount = 1, face = 6;
       const dmgMatch = weapon.damage?.damage_dice?.match(/(\d+)d(\d+)/);
       if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
-      if (baseRoll === 20) diceCount *= 2; 
+      if (baseRoll === 20) diceCount *= 2; // Coup Critique : on double le nombre de dés !
 
       let damage = 0;
       for(let i=0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+      
       damage = Math.max(0, damage + mod);
 
-      // 🔴 AUTOMATISATION RAGE : +2 Dégâts (Adaptable selon le niveau plus tard)
-      if (isEnraged && statToUse === stats.str) {
-        damage += 2;
-        logMsg += `(Rage +2) `;
+      // Dégâts bonus sur cette attaque ?
+      const engineBonusDamage = getDamageBonus(activeConds, damageType);
+      if (engineBonusDamage > 0) {
+        damage += engineBonusDamage;
+        logMsg += `(+${engineBonusDamage} bonus) `;
       }
 
       logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🩸 Touché ! Dégâts : ${damage}.`;
 
-      // (Le reste de ta fonction d'attaque reste identique pour la vie du monstre et l'XP...)
+      // 6. Mise à jour des PV de la cible
       updatedCombatants = updatedCombatants.map((c: any) => {
         if (c.id === targetId) {
           if (c.is_monster) {
@@ -269,6 +284,7 @@ export default function Play() {
         return c;
       });
 
+      // Si c'est un joueur qui prend les dégâts, on met à jour sa propre ligne dans la BDD
       if (!target.is_monster) {
          await supabase.from('characters').select('hp').eq('id', targetId).single().then(async ({data}) => {
            if (data) await supabase.from('characters').update({ hp: { ...data.hp, current: Math.max(0, data.hp.current - damage) } }).eq('id', targetId);
@@ -278,6 +294,7 @@ export default function Play() {
       logMsg += `🛡️ Raté ! (CA: ${targetAC}).`;
     }
 
+    // 7. Gestion de la mort et de l'XP
     if (monsterKilled) {
       updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
       logMsg += ` 💀 ${target.name} meurt ! ${name} gagne ${gainedXp} XP.`;
@@ -286,19 +303,27 @@ export default function Play() {
       await supabase.from('characters').update({ xp: newXp }).eq('id', id);
     }
 
+    // 8. Fin du combat ou Passage au tour suivant
     const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
     if (aliveMonsters.length === 0) {
       logMsg += ` 🏆 Victoire ! FIN DU COMBAT.`;
-      await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants }, in_combat: false }).eq('id', campaign_id);
+      await supabase.from('campaigns').update({ 
+        combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants }, 
+        in_combat: false 
+      }).eq('id', campaign_id);
     } else {
-      // Si la cible meurt et qu'il reste des monstres, il faut ajuster l'index du tour s'il a bougé
       const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
       let currentRound = campaign.combat_state.round || 1;
-      if (nextIndex === 0) currentRound++;
-      await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants } }).eq('id', campaign_id);
+      if (nextIndex === 0) currentRound++; // Le round augmente si on revient au premier combattant
+      
+      await supabase.from('campaigns').update({ 
+        combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants } 
+      }).eq('id', campaign_id);
+      
       logMsg += ` 🔔 C'est à ${updatedCombatants[nextIndex].name}.`;
     }
     
+    // 9. Finalisation du tour
     setHasAttacked(true);
     addDiceLog(logMsg);
   };
