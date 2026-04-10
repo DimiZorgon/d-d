@@ -3,6 +3,7 @@ import React from "react";
 export default function StashTab({
   campaign,
   setSelectedDetail,
+  handleTakeFromStash
 }: any) {
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
@@ -14,11 +15,19 @@ export default function StashTab({
           campaign.shared_inventory.map((item: any, idx: number) => (
             <div 
               key={idx} 
-              className="flex justify-between items-center bg-slate-900/50 p-3 rounded-lg border border-slate-700 hover:border-yellow-500/50 transition-colors cursor-pointer" 
-              onClick={() => setSelectedDetail(item)}
+              className="flex justify-between items-center bg-slate-900/50 p-3 rounded-lg border border-slate-700 hover:border-yellow-500/50 transition-colors" 
             >
-              <span className="font-bold text-yellow-400">{item.name}</span>
-              <span className="text-slate-400 text-sm">ℹ️ Détails</span>
+              <div className="flex items-center gap-3 truncate">
+                 <span className="font-bold text-yellow-400 truncate">{item.name}</span>
+                 <button onClick={() => setSelectedDetail(item)} className="text-[10px] shrink-0 bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded text-slate-300 transition-colors">ℹ️ Détails</button>
+              </div>
+              
+              <button 
+                onClick={() => handleTakeFromStash(item, idx)} 
+                className="bg-yellow-600 hover:bg-yellow-500 text-white font-bold text-xs px-3 py-1.5 rounded shadow shrink-0 ml-2"
+              >
+                Prendre
+              </button>
             </div>
           ))
         )}

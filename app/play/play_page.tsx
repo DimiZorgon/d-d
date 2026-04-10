@@ -41,9 +41,7 @@ export default function Play() {
   const [logsOpen, setLogsOpen] = useState(false);
 
   useEffect(() => {
-    if (window.innerWidth > 768) {
-      setLogsOpen(true);
-    }
+    if (window.innerWidth > 768) setLogsOpen(true);
   }, []);
 
   const [hasAttacked, setHasAttacked] = useState(false);
@@ -112,27 +110,16 @@ export default function Play() {
   const handleConfirmLevelUp = async (hpIncrease: number) => {
     if (!pendingLevelUp || !id) return;
     const newLevel = pendingLevelUp.nextLevel;
-    
     applyLevelUp(newLevel, hpIncrease);
-
     const newMaxSlots = calculateMaxSpellSlots(characterClass, newLevel);
     const dbSlots: any = {};
-    Object.entries(newMaxSlots).forEach(([lvl, max]) => {
-      dbSlots[Number(lvl)] = { max, current: max };
-    });
+    Object.entries(newMaxSlots).forEach(([lvl, max]) => { dbSlots[Number(lvl)] = { max, current: max }; });
 
     await supabase.from('characters').update({ 
-      level: newLevel,
-      hp: { current: hp.current + hpIncrease, max: hp.max + hpIncrease },
-      spell_slots: dbSlots
+      level: newLevel, hp: { current: hp.current + hpIncrease, max: hp.max + hpIncrease }, spell_slots: dbSlots
     }).eq('id', id);
 
-    if (campaign_id) {
-      await supabase.from('campaign_logs').insert({ 
-        campaign_id, 
-        message: `🎊 ${name} passe au Niveau ${newLevel} ! (+${hpIncrease} PV)` 
-      });
-    }
+    if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `🎊 ${name} passe au Niveau ${newLevel} ! (+${hpIncrease} PV)` });
     setPendingLevelUp(null);
   };
 
@@ -166,60 +153,112 @@ export default function Play() {
     const newState = { ...campaign.combat_state, turn_index: nextIndex };
     const nextActor = newState.combatants[nextIndex];
     setCampaign({ ...campaign, combat_state: newState });
-    await supabase.from("campaigns").update({ combat_state: newState }).eq("id", campaign_id);
+    
+    const { error } = await supabase.from("campaigns").update({ combat_state: newState }).eq("id", campaign_id);
+    if (error) alert("🚨 Erreur base de données : " + error.message);
     await supabase.from("campaign_logs").insert({ campaign_id, message: `🔔 Fin du tour de ${name}. C'est au tour de ${nextActor.name} !` });
     setIsActionPending(false);
   };
 
-  const handleWeaponAttack = async (weapon: any) => {
-    if (hp?.current <= 0) return alert("💀 Vous êtes inconscient et ne pouvez pas agir !");
-    if (!isMyTurn) return alert("Ce n'est pas votre tour !");
-    if (hasAttacked) return alert("Vous avez déjà attaqué ce tour ! Appuyez sur FIN DE TOUR.");
-    if (!targetId) return alert("Veuillez cibler un ennemi dans la file d'initiative en haut !");
+  const handleTakeFromStash = async (item: any, idx: number) => {
+    if (!campaign_id) return;
+    setIsActionPending(true);
     
-    const target = campaign.combat_state.combatants.find((c: any) => c.id === targetId);
+    // On retire l'objet du coffre
+    const newStash = [...campaign.shared_inventory];
+    newStash.splice(idx, 1);
+    
+    // On ajoute l'objet au joueur (Zustand s'occupe de sauvegarder en BDD)
+    await addItem(item); 
+    
+    // On met à jour le coffre pour la campagne
+    await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', campaign_id);
+    await supabase.from('campaign_logs').insert({ campaign_id, message: `📦 ${name} s'est équipé de [${item.name}] depuis le coffre.` });
+    
+    setSelectedDetail(null);
+    setIsActionPending(false);
+  };
+
+  // AUTO-FIN DE COMBAT AJOUTÉE
+  const handleWeaponAttack = async (weapon: any) => {
+    if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline (cliquez dessus) !");
+
+    const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
     if (!target) return alert("Cible introuvable.");
 
-    const isFinesseOrRanged = weapon.name.toLowerCase().match(/arc|arbalète|dague|rapière|finesse/);
-    const statToUse = isFinesseOrRanged ? Math.max(safeStats.str, safeStats.dex) : safeStats.str;
+    const propsString = JSON.stringify(weapon.properties || []).toLowerCase();
+    const isFinesse = propsString.includes("finesse");
+    const isRanged = propsString.includes("range") || weapon.weapon_range === "Ranged";
+
+    let statToUse = stats.str;
+    if (isRanged && !isFinesse) statToUse = stats.dex;
+    else if (isFinesse && stats.dex > stats.str) statToUse = stats.dex;
+
     const mod = calculateModifier(statToUse);
+    const prof = calculateProficiencyBonus(level);
+    const attackBonus = mod + prof;
 
-    const { baseRoll, logDetail } = rollD20Condition(rollCondition);
-    setRollCondition('normal');
-    const totalHit = baseRoll + mod + proficiencyBonus;
+    const { baseRoll } = rollD20Condition(rollCondition);
+    setRollCondition('normal'); 
 
-    let logMsg = `⚔️ ${name} attaque ${target.name} avec ${weapon.name} : Jet(${logDetail}) + ${mod} + ${proficiencyBonus} = ${totalHit}. `;
-    let damage = 0;
+    const totalHit = baseRoll + attackBonus;
+    const targetAC = target.ac || 10;
 
-    const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
-    const nextActor = campaign.combat_state.combatants[nextIndex];
-    const newCombatants = [...campaign.combat_state.combatants];
+    let logMsg = `⚔️ ${name} attaque ${target.name} avec [${weapon.name}]. Jet : ${baseRoll} + ${attackBonus} = ${totalHit}. `;
+    let updatedCombatants = [...campaign.combat_state.combatants];
 
-    if (baseRoll === 20 || totalHit >= target.ac) {
-      const dmgString = weapon.damage?.damage_dice || "1d4";
-      const [count, face] = dmgString.split('d').map(Number);
-      
-      let dmgRoll = 0;
-      const diceCount = baseRoll === 20 ? count * 2 : count;
-      for(let i=0; i<diceCount; i++) dmgRoll += Math.floor(Math.random() * face) + 1;
-      
-      damage = Math.max(1, dmgRoll + mod);
-      logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts: ${damage} 🩸` : `🩸 Touché ! Dégâts: ${damage}.`;
+    if (baseRoll === 20 || totalHit >= targetAC) {
+      let diceCount = 1, face = 6;
+      const dmgMatch = weapon.damage?.damage_dice?.match(/(\d+)d(\d+)/);
+      if (dmgMatch) {
+        diceCount = parseInt(dmgMatch[1]);
+        face = parseInt(dmgMatch[2]);
+      }
+      if (baseRoll === 20) diceCount *= 2; 
 
-      if (target.is_monster) {
-        const targetIndex = newCombatants.findIndex((c: any) => c.id === targetId);
-        newCombatants[targetIndex] = { ...target, hp: Math.max(0, target.hp - damage) };
+      let damage = 0;
+      for(let i=0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+      damage = Math.max(0, damage + mod);
+
+      logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🩸 Touché ! Dégâts : ${damage}.`;
+
+      updatedCombatants = updatedCombatants.map((c: any) => {
+        if (c.id === targetId) {
+          if (c.is_monster) return { ...c, hp: Math.max(0, c.hp - damage) };
+          else return { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
+        }
+        return c;
+      });
+
+      if (!target.is_monster) {
+         await supabase.from('characters').select('hp').eq('id', targetId).single().then(async ({data}) => {
+           if (data) await supabase.from('characters').update({ hp: { ...data.hp, current: Math.max(0, data.hp.current - damage) } }).eq('id', targetId);
+         });
       }
     } else {
-      logMsg += `🛡️ Raté ! (CA de la cible: ${target.ac})`;
+      logMsg += `🛡️ Raté ! (CA de la cible : ${targetAC}).`;
     }
 
-    logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
-    const newState = { turn_index: nextIndex, combatants: newCombatants };
+    // 🔴 VÉRIFICATION DE LA SURVIE DES MONSTRES
+    const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
     
-    await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
-    await supabase.from('campaign_logs').insert({ campaign_id: campaign_id, message: logMsg });
+    if (aliveMonsters.length === 0) {
+      logMsg += ` 🏆 Tous les ennemis sont vaincus ! FIN DU COMBAT.`;
+      const newState = { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants };
+      const { error } = await supabase.from('campaigns').update({ combat_state: newState, in_combat: false }).eq('id', campaign_id);
+      if (error) alert("🚨 Erreur BDD : " + error.message);
+    } else {
+      const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+      const nextActor = updatedCombatants[nextIndex];
+      logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
+
+      const newState = { ...campaign.combat_state, turn_index: nextIndex, combatants: updatedCombatants };
+      const { error } = await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
+      if (error) alert("🚨 Erreur d'enregistrement : " + error.message);
+    }
+    
     setHasAttacked(true);
+    addDiceLog(logMsg);
   };
 
   const handleUseItem = async (item: any) => {
@@ -227,74 +266,47 @@ export default function Play() {
     if (campaign?.in_combat && !isMyTurn) return alert("Ce n'est pas votre tour !");
     if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà agi ce tour !");
 
-    let formula = "2d4+2"; // Potion basique par défaut
+    let formula = "2d4+2"; 
     const nameLower = item.name.toLowerCase();
     const descLower = item.description?.join(" ").toLowerCase() || "";
 
-    // 1. Détection intelligente de la formule de dés selon les règles D&D 5e
-    if (item.properties?.healing_dice) {
-      formula = item.properties.healing_dice;
-    } else if (descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/)) {
-      // Cherche explicitement une formule de dés dans le texte (ex: "8d4 + 8")
-      const match = descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/);
-      formula = match[0].replace(/\s+/g, '');
-    } else if (nameLower.includes("suprême") || nameLower.includes("supreme")) {
-      formula = "10d4+20";
-    } else if (nameLower.includes("supérieure") || nameLower.includes("superior")) {
-      formula = "8d4+8";
-    } else if (nameLower.includes("majeure") || nameLower.includes("greater")) {
-      formula = "4d4+4";
-    } else if (descLower.match(/(\d+)\s*(pv|hit\s*points|points\s*de\s*vie)/)) {
-      // En dernier recours, s'il s'agit d'un soin fixe spécial (ex: "rend 10 pv")
-      const flatMatch = descLower.match(/(\d+)\s*(pv|hit\s*points|points\s*de\s*vie)/);
-      formula = `0d1+${flatMatch[1]}`; // Astuce pour rouler 0 dé + la valeur fixe
-    }
+    if (item.properties?.healing_dice) formula = item.properties.healing_dice;
+    else if (descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/)) formula = descLower.match(/(\d+)\s*d\s*(\d+)(\s*[\+\-]\s*\d+)?/)[0].replace(/\s+/g, '');
+    else if (nameLower.includes("suprême") || nameLower.includes("supreme")) formula = "10d4+20";
+    else if (nameLower.includes("supérieure") || nameLower.includes("superior")) formula = "8d4+8";
+    else if (nameLower.includes("majeure") || nameLower.includes("greater")) formula = "4d4+4";
+    else if (descLower.match(/(\d+)\s*(pv|hit\s*points|points\s*de\s*vie)/)) formula = `0d1+${descLower.match(/(\d+)\s*(pv|hit\s*points|points\s*de\s*vie)/)[1]}`; 
 
-    // 2. Lancement physique (virtuel) des dés à partir de la formule (ex: "8d4+8")
     const [countStr, rest] = formula.split('d');
     const count = parseInt(countStr) || 0;
     let face = 4, bonus = 0;
     
     if (rest) {
-      if (rest.includes('+')) {
-        const parts = rest.split('+');
-        face = parseInt(parts[0]) || 4;
-        bonus = parseInt(parts[1]) || 0;
-      } else if (rest.includes('-')) {
-        const parts = rest.split('-');
-        face = parseInt(parts[0]) || 4;
-        bonus = -(parseInt(parts[1]) || 0);
-      } else {
-        face = parseInt(rest) || 4;
-      }
+      if (rest.includes('+')) { const parts = rest.split('+'); face = parseInt(parts[0]) || 4; bonus = parseInt(parts[1]) || 0; } 
+      else if (rest.includes('-')) { const parts = rest.split('-'); face = parseInt(parts[0]) || 4; bonus = -(parseInt(parts[1]) || 0); } 
+      else { face = parseInt(rest) || 4; }
     }
 
     let healAmount = bonus;
-    for (let i = 0; i < count; i++) {
-      healAmount += Math.floor(Math.random() * face) + 1; // Lance chaque dé un par un
-    }
+    for (let i = 0; i < count; i++) healAmount += Math.floor(Math.random() * face) + 1; 
 
-    // 3. Application du soin au personnage
     const newHp = Math.min(hp?.max || 10, (hp?.current || 0) + healAmount);
-    
     heal(healAmount);
     removeItem(item.id);
     const newInventory = inventory.filter((i:any) => i.id !== item.id);
 
-    if (id) {
-      await supabase.from('characters').update({ hp: { max: hp?.max || 10, current: newHp }, inventory: newInventory }).eq('id', id);
-    }
+    if (id) await supabase.from('characters').update({ hp: { max: hp?.max || 10, current: newHp }, inventory: newInventory }).eq('id', id);
 
-    // Note : On ajoute la formule dans le log pour voir les dés lancés !
     let logMsg = `🧪 ${name} boit [${item.name}] et récupère ${healAmount} PV ! (Jet: ${formula})`;
 
-    // 4. Fin du tour automatique
     if (campaign?.in_combat && campaign.combat_state) {
       const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
       const nextActor = campaign.combat_state.combatants[nextIndex];
       const newCombatants = campaign.combat_state.combatants.map((c: any) => c.id === id ? { ...c, hp: newHp } : c);
       
-      await supabase.from('campaigns').update({ combat_state: { turn_index: nextIndex, combatants: newCombatants } }).eq('id', campaign_id);
+      const { error } = await supabase.from('campaigns').update({ combat_state: { turn_index: nextIndex, combatants: newCombatants } }).eq('id', campaign_id);
+      if (error) alert("🚨 Erreur BDD : " + error.message);
+      
       logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
       setHasAttacked(true);
     }
@@ -326,10 +338,10 @@ export default function Play() {
     setActiveTab('fiche'); setSearchResults([]); setSearchTerm(""); setSelectedDetail(null);
   };
 
+
   return (
     <main className="min-h-screen bg-slate-950 text-slate-200 flex flex-col md:flex-row h-screen overflow-hidden relative font-sans">
       
-      {/* HEADER (Uniquement sur téléphone) */}
       <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-slate-900 border-b border-blue-900/30">
         <h1 className="text-xl font-black text-white truncate">{name}</h1>
         <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-sm font-bold shadow-lg">
@@ -337,9 +349,7 @@ export default function Play() {
         </button>
       </div>
 
-      {pendingLevelUp && (
-        <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} />
-      )}
+      {pendingLevelUp && <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} />}
 
       {selectedDetail && (
         <ItemDetailModal 
@@ -352,7 +362,6 @@ export default function Play() {
 
       <section className="flex-1 p-4 md:p-8 flex flex-col gap-4 relative z-10 w-full h-full overflow-hidden">
         
-        {/* EN-TÊTE UNIVERSEL (Uniquement sur PC, ne rétrécit pas) */}
         <header className="shrink-0 hidden md:flex justify-between items-center bg-slate-900/80 p-3 rounded-xl backdrop-blur-sm border border-slate-800 shadow-lg">
           <h1 className="text-xl font-black text-white truncate px-2">{name}</h1>
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold shadow-lg transition-colors flex items-center gap-2 text-sm md:text-base">
@@ -360,14 +369,12 @@ export default function Play() {
           </button>
         </header>
 
-        {/* TIMELINE AU DESSUS DE LA NAVIGATION (Ne rétrécit pas) */}
         {campaign_id && campaign?.in_combat && campaign?.combat_state?.combatants && (
           <div className="shrink-0">
             <CombatTimeline campaign={campaign} id={id} targetId={targetId} setTargetId={setTargetId} isMyTurn={isMyTurn} handleEndTurn={handleEndTurn} />
           </div>
         )}
 
-        {/* BARRE DE NAVIGATION (Ne rétrécit pas) */}
         <nav className="shrink-0 flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto custom-scrollbar no-scrollbar-mobile relative z-20">
           <button onClick={() => {setActiveTab('fiche'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'fiche' ? 'bg-blue-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Fiche</button>
           <button onClick={() => {setActiveTab('competences'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'competences' ? 'bg-emerald-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>Compétences</button>
@@ -377,7 +384,6 @@ export default function Play() {
           {campaign_id && <button onClick={() => {setActiveTab('map'); setSearchResults([]);}} className={`px-4 py-2 rounded-lg font-bold transition-all text-sm md:text-base whitespace-nowrap flex-shrink-0 ${activeTab === 'map' ? 'bg-red-600 text-white shadow-lg scale-105' : 'hover:bg-slate-800 text-slate-400'}`}>🗺️ Carte</button>}
         </nav>
 
-        {/* ZONE DE CONTENU DÉROULANTE INDÉPENDANTE */}
         <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4">
           {activeTab === 'fiche' && (
             <CharacterSheetTab 
@@ -388,30 +394,23 @@ export default function Play() {
             />
           )}
 
-          {activeTab === 'competences' && (
-            <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />
-          )}
-
-          {activeTab === 'stash' && (
-            <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} />
-          )}
+          {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
+          
+          {/* ON PASSE LA FONCTION AU COFFRE */}
+          {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
 
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (
             <SearchTab 
-              activeTab={activeTab} handleSearch={handleSearch} 
-              searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} 
-              spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} 
+              activeTab={activeTab} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} 
+              isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} 
               searchResults={searchResults} setSelectedDetail={setSelectedDetail} 
             />
           )}
 
-          {activeTab === 'map' && (
-            <MapTab campaign={campaign} playerId={id || ""} />
-          )}
+          {activeTab === 'map' && <MapTab campaign={campaign} playerId={id || ""} />}
         </div>
       </section>
 
-      {/* PANNEAU LATÉRAL (Journal et Dés) */}
       <div className={`fixed inset-y-0 right-0 z-50 h-full transform transition-transform duration-300 w-full md:w-80 bg-slate-900 border border-slate-700 shadow-2xl flex flex-col md:relative md:transform-none md:my-4 md:mr-4 md:rounded-2xl md:h-[calc(100vh-2rem)] ${logsOpen ? 'translate-x-0 md:flex' : 'translate-x-full md:hidden'}`}>
         <div className="flex-1 p-4 overflow-y-auto custom-scrollbar">
           <SidebarLogs 
@@ -420,9 +419,7 @@ export default function Play() {
             handleSendMessage={handleSendMessage} addDiceLog={addDiceLog} 
           />
         </div>
-        <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-white text-xl ml-[-40px] bg-slate-800 p-2 rounded-l-lg border-y border-l border-blue-900/50">
-          ×
-        </button>
+        <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-white text-xl ml-[-40px] bg-slate-800 p-2 rounded-l-lg border-y border-l border-blue-900/50">×</button>
       </div>
 
       {isActionPending && (

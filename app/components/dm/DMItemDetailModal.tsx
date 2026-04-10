@@ -25,38 +25,17 @@ export default function DMItemDetailModal({
           {selectedDetail.description?.map((d: string, i: number) => <p key={i} className="mb-2">{d}</p>)}
         </div>
 
-        {selectedDetail.hit_points !== undefined && (
-          <div className="text-sm text-slate-300 mt-4 space-y-2 border-t border-slate-700 pt-4">
-            <div className="flex gap-4 font-mono text-red-400 mb-2">
-              <span>CA: {selectedDetail.armor_class?.[0]?.value || 10}</span>
-              <span>PV: {selectedDetail.hit_points}</span>
-            </div>
-            {selectedDetail.actions?.map((act: any, i: number) => (
-              <div key={i} className="bg-slate-800 p-2 rounded border border-slate-700">
-                <span className="font-bold text-white">{act.name}.</span> {act.desc}
-              </div>
-            ))}
-            <button onClick={() => handleSpawnMonster(selectedDetail)} className="w-full mt-6 bg-red-700 hover:bg-red-600 text-white font-black py-3 rounded-xl transition-colors shadow-lg">
-              👹 INVOQUER SUR LE PLATEAU
-            </button>
+        {selectedDetail.hit_points !== undefined ? (
+          <div className="border-t border-slate-700 pt-4">
+             <button onClick={() => handleSpawnMonster(selectedDetail)} className="w-full bg-red-700 hover:bg-red-600 text-white font-black py-3 rounded-lg shadow-lg transition-colors">
+               👹 AJOUTER À LA TIMELINE
+             </button>
           </div>
-        )}
-
-        {selectedDetail.hit_points === undefined && (
-          <>
-            {selectedDetail.cost && <p className="text-yellow-400 font-mono font-bold mb-4 bg-yellow-900/20 p-2 rounded w-fit border border-yellow-700/50">💰 Prix : {selectedDetail.cost.quantity} {selectedDetail.cost.unit}</p>}
-            
-            {/* 🔴 CORRECTION ICI : On empêche le rechargement (preventDefault) et on envoie les bonnes données (selectedDetail) */}
-            <form 
-              onSubmit={(e) => { 
-                e.preventDefault(); 
-                handleDistributeLoot(selectedDetail); 
-              }} 
-              className="bg-slate-950 p-4 rounded-xl border border-slate-700"
-            >
-              <div className="flex gap-2 mb-4 bg-slate-900 p-1 rounded-lg">
-                <button type="button" onClick={() => setTransactionMode('give')} className={`flex-1 py-1 rounded-md text-xs font-bold ${transactionMode === 'give' ? 'bg-blue-600 text-white' : 'text-slate-500'}`}>DONNER</button>
-                <button type="button" onClick={() => { setTransactionMode('sell'); setCustomPrice(selectedDetail.cost?.quantity || 0); }} className={`flex-1 py-1 rounded-md text-xs font-bold ${transactionMode === 'sell' ? 'bg-yellow-600 text-white' : 'text-slate-500'}`}>VENDRE</button>
+        ) : (
+          <div className="border-t border-slate-700 pt-4">
+              <div className="flex gap-2 mb-4 bg-slate-950 p-1 rounded-lg">
+                <button onClick={() => setTransactionMode('give')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'give' ? 'bg-purple-600 text-white' : 'text-slate-500'}`}>DONNER</button>
+                <button onClick={() => setTransactionMode('sell')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'sell' ? 'bg-yellow-600 text-white' : 'text-slate-500'}`}>VENDRE</button>
               </div>
 
               <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Destinataire :</label>
@@ -68,15 +47,14 @@ export default function DMItemDetailModal({
               {transactionMode === 'sell' && targetPlayerId !== 'stash' && (
                 <div className="mb-4 animate-in slide-in-from-top-2">
                   <label className="block text-[10px] font-bold text-yellow-600 uppercase mb-1">Prix de vente (po) :</label>
-                  <input type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-yellow-900/20 border border-yellow-700/50 rounded p-2 text-white font-mono" />
+                  <input type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-yellow-900/20 border border-yellow-700/50 rounded p-2 text-white font-mono focus:outline-none focus:border-yellow-500" />
                 </div>
               )}
 
-              <button type="submit" className={`w-full font-black py-3 rounded-lg transition-colors text-white ${transactionMode === 'sell' ? 'bg-yellow-600 hover:bg-yellow-500' : 'bg-blue-600 hover:bg-blue-500'}`}>
-                {transactionMode === 'sell' ? 'CONFIRMER LA VENTE' : 'DONNER LE BUTIN'}
+              <button onClick={() => handleDistributeLoot(selectedDetail)} className={`w-full font-black py-3 rounded-lg transition-colors text-white shadow-lg ${transactionMode === 'sell' ? 'bg-yellow-600 hover:bg-yellow-500' : 'bg-purple-600 hover:bg-purple-500'}`}>
+                {transactionMode === 'sell' ? `VENDRE (${customPrice} po)` : 'DONNER'}
               </button>
-            </form>
-          </>
+          </div>
         )}
       </div>
     </div>

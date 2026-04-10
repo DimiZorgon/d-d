@@ -32,12 +32,27 @@ export default function DMTimeline({
           return (
             <div 
               key={c.id} 
-              onClick={() => { setDmTargetId(c.id); if (c.is_monster && openMonsterDetail) openMonsterDetail(c); }} // 🔴 CLIC AJOUTÉ
+              onClick={() => setDmTargetId(c.id)} // 🔴 CORRECTION 1 : Le clic principal sert UNIQUEMENT à cibler
               className={`shrink-0 flex flex-col items-center p-2 rounded-xl border-2 cursor-pointer transition-all ${dmTargetId === c.id ? 'bg-red-900/40 border-red-500 scale-105' : 'bg-slate-800 border-slate-700 hover:border-slate-500'} ${isCurrentActorTurn ? 'shadow-[0_0_20px_rgba(220,38,38,0.6)] ring-2 ring-red-500 ring-offset-2 ring-offset-slate-900' : ''}`}
             >
               <div className="flex items-center gap-2 mb-1">
                 {isCurrentActorTurn && <span className="text-red-500 animate-pulse text-xs">▶</span>}
                 <span className="font-bold text-white text-sm">{c.name} {c.is_monster ? "👹" : "👤"}</span>
+                
+                {/* 🔴 CORRECTION 2 : Bouton indépendant pour ouvrir la fiche (stoppe le clic principal) */}
+                {c.is_monster && openMonsterDetail && (
+                  <button 
+                    onClick={(e) => { 
+                      e.stopPropagation(); // Empêche de changer la cible !
+                      openMonsterDetail(c); 
+                    }} 
+                    className="bg-blue-900/50 hover:bg-blue-700 text-blue-300 text-[10px] font-bold px-1.5 py-0.5 rounded border border-blue-700 transition-colors"
+                    title="Ouvrir la fiche détaillée"
+                  >
+                    🔍 Fiche
+                  </button>
+                )}
+
                 <span className="bg-slate-950 text-slate-400 text-[10px] px-1 rounded border border-slate-700">{c.initiative}</span>
               </div>
 
