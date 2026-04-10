@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { useCharacterStore } from "../../lib/characterStore";
-import SettingsModal from "../components/dashboard/SettingsModal"; // 🔴 Importation du nouveau composant
+import SettingsModal from "../components/dashboard/SettingsModal";
 
 export default function Dashboard() {
   const [characters, setCharacters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false); // 🔴 Gestion de la modale
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const router = useRouter();
   const { loadCharacter } = useCharacterStore();
@@ -33,6 +33,7 @@ export default function Dashboard() {
       const { data, error } = await supabase
         .from("characters")
         .select("*")
+        .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
       if (error) throw error;
@@ -41,6 +42,28 @@ export default function Dashboard() {
       console.error("Erreur de chargement :", error.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Supprimer un personnage
+  const handleDeleteCharacter = async (e: React.MouseEvent, charId: string, charName: string) => {
+    e.stopPropagation(); // Empêche de déclencher le clic sur la carte
+    
+    const confirm = window.confirm(`⚠️ ATTENTION ⚠️\nVoulez-vous vraiment supprimer définitivement ${charName} ?\nCette action est irréversible.`);
+    if (!confirm) return;
+
+    try {
+      const { error } = await supabase
+        .from("characters")
+        .delete()
+        .eq("id", charId);
+
+      if (error) throw error;
+
+      alert(`${charName} a quitté l'aventure définitivement.`);
+      fetchCharacters(); // Rafraîchir la liste
+    } catch (error: any) {
+      alert("Erreur lors de la suppression : " + error.message);
     }
   };
 
@@ -123,7 +146,6 @@ export default function Dashboard() {
 
   return (
     <main className="min-h-screen bg-slate-900 p-8">
-      {/* 🔴 La Modale des Paramètres */}
       <SettingsModal 
         isOpen={isSettingsOpen} 
         onClose={() => setIsSettingsOpen(false)} 
@@ -132,7 +154,6 @@ export default function Dashboard() {
       />
 
       <div className="max-w-5xl mx-auto">
-        
         <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 border-b border-slate-700 pb-4 gap-4">
           <h1 className="text-3xl font-black text-white">Sélection du Héros</h1>
           <div className="flex flex-wrap gap-3 items-center">
@@ -140,12 +161,9 @@ export default function Dashboard() {
               🏰 Maîtriser une table
             </button>
             <div className="h-8 w-px bg-slate-700 hidden md:block mx-2"></div>
-            
-            {/* 🔴 Le nouveau bouton Paramètres */}
             <button onClick={() => setIsSettingsOpen(true)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg transition-colors font-bold flex items-center gap-2 border border-slate-700">
               ⚙️ Paramètres
             </button>
-            
             <button onClick={handleLogout} className="text-slate-400 hover:text-red-400 font-bold transition-colors ml-2">
               Déconnexion
             </button>
@@ -153,7 +171,6 @@ export default function Dashboard() {
         </header>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          
           <button 
             onClick={() => router.push("/builder")}
             className="h-48 border-2 border-dashed border-slate-600 hover:border-amber-500 bg-slate-800/50 hover:bg-slate-800 rounded-xl flex flex-col items-center justify-center text-slate-400 hover:text-amber-500 transition-all group shadow-lg"
@@ -163,13 +180,23 @@ export default function Dashboard() {
           </button>
 
           {characters.map((char) => (
-            <div key={char.id} className="h-48 bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col justify-between shadow-xl hover:border-slate-500 transition-colors">
+            <div key={char.id} className="h-48 bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col justify-between shadow-xl hover:border-slate-500 transition-colors relative group">
+              
+              {/* BOUTON DE SUPPRESSION (X) */}
+              <button 
+                onClick={(e) => handleDeleteCharacter(e, char.id, char.name)}
+                className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center text-slate-600 hover:text-red-500 font-black text-xl opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                title="Supprimer ce héros"
+              >
+                ×
+              </button>
+
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-full border-2 border-slate-600 bg-slate-900 shrink-0 overflow-hidden mt-1">
+                <div className="w-12 h-12 rounded-full border-2 border-slate-600 bg-slate-900 shrink-0 overflow-hidden mt-1 shadow-inner">
                   {char.avatar_url ? (
                     <img src={char.avatar_url} alt="" className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-600 font-bold" title="Pas d'avatar">?</div>
+                    <div className="w-full h-full flex items-center justify-center text-slate-600 font-bold">?</div>
                   )}
                 </div>
 
@@ -207,9 +234,7 @@ export default function Dashboard() {
               </div>
             </div>
           ))}
-
         </div>
-
       </div>
     </main>
   );

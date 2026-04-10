@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { calculateMaxSpellSlots } from './dndMath';
+import { calculateModifier, calculateMaxSpellSlots, calculateProficiencyBonus } from './dndMath';
 import { supabase } from './supabaseClient'; 
 
 export interface InventoryItem {
@@ -24,6 +24,14 @@ interface CharacterState {
   stats: { str: number; dex: number; con: number; int: number; wis: number; cha: number; };
   spellSlots: Record<number, { current: number; max: number }>;
   diceLogs: string[]; inventory: InventoryItem[]; spells: Spell[];
+  deathSaves: { successes: number; failures: number; }; 
+  classResources: { label: string; current: number; max: number; }; 
+  conditions: string[]; 
+
+  getSpellStats: () => { dc: number; attack: number; attr: string };
+  loadCharacter: (data: Partial<CharacterState>) => void;
+  updateResource: (current: number) => Promise<void>; 
+  rollDeathSave: () => Promise<number>;
 
   setName: (name: string) => void; setLevel: (level: number) => void; setClass: (c: string) => void;
   setXP: (xp: number) => void; updateCurrency: (coinType: keyof Currency, amount: number) => void;
@@ -41,31 +49,156 @@ interface CharacterState {
   addSpell: (spell: Spell) => Promise<void>; 
   removeSpell: (id: string) => Promise<void>;
   recalculateSpellSlots: () => void;
-  loadCharacter: (data: Partial<CharacterState>) => void;
   applyLevelUp: (newLevel: number, hpIncrease: number) => void;
+  
+  [key: string]: any; 
 }
 
 export const useCharacterStore = create<CharacterState>((set, get) => ({
-  name: "Héros", level: 1, race: "Humain", class: "Wizard", xp: 0, avatarUrl: "",
+  name: "Héros", level: 1, race: "Humain", class: "Guerrier", xp: 0, avatarUrl: "",
   currency: { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 },
-  hp: { current: 12, max: 12 }, hitDice: { current: 1, max: 1, type: 10 },
+  hp: { current: 10, max: 10 }, hitDice: { current: 1, max: 1, type: 10 },
   stats: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
   spellSlots: {}, diceLogs: [], inventory: [], spells: [],
-  
+  deathSaves: { successes: 0, failures: 0 },
+  classResources: { label: "Ressource", current: 0, max: 0 },
+  conditions: [],
+
+  getSpellStats: () => {
+    const s = get();
+    const prof = calculateProficiencyBonus(s.level);
+    const c = s.class.toLowerCase();
+    
+    let attr = 'int'; 
+    if (['clerc', 'druide', 'rôdeur', 'moine'].includes(c)) attr = 'wis';
+    if (['paladin', 'barde', 'sorcier', 'occultiste', 'warlock'].includes(c)) attr = 'cha';
+    
+    const mod = calculateModifier((s.stats as any)[attr] || 10);
+    return {
+      dc: 8 + prof + mod,
+      attack: prof + mod,
+      attr: attr.toUpperCase()
+    };
+  },
+
+  loadCharacter: (data: any) => set((state) => {
+    // 🛡️ SÉCURITÉ ANTI-AMNÉSIE : Si on ne reçoit pas explicitement les variables, on GARDE l'état en mémoire !
+    const ds = data.death_saves !== undefined ? data.death_saves 
+               : data.deathSaves !== undefined ? data.deathSaves 
+               : state.deathSaves;
+               
+    const res = data.details?.classResources !== undefined ? data.details.classResources 
+                : data.classResources !== undefined ? data.classResources 
+                : state.classResources;
+                
+    const cond = data.details?.conditions !== undefined ? data.details.conditions 
+                 : data.conditions !== undefined ? data.conditions 
+                 : state.conditions;
+
+    const newHp = data.hp !== undefined ? data.hp : state.hp;
+    const newHitDice = data.hit_dice !== undefined ? data.hit_dice 
+                       : data.hitDice !== undefined ? data.hitDice 
+                       : state.hitDice;
+
+    const newState = { 
+      ...state, 
+      ...data, 
+      deathSaves: ds,
+      classResources: res,
+      conditions: cond,
+      hp: newHp,
+      hitDice: newHitDice
+    };
+    
+    const maxSlots = calculateMaxSpellSlots(newState.class || "Wizard", newState.level || 1);
+    const updatedSlots: any = {};
+    Object.entries(maxSlots).forEach(([lvl, max]) => {
+      const existingData = data.spell_slots || data.spellSlots;
+      const existing = existingData ? existingData[Number(lvl)] : state.spellSlots[Number(lvl)];
+      updatedSlots[Number(lvl)] = { max, current: existing ? existing.current : max };
+    });
+    
+    newState.spellSlots = updatedSlots;
+    return newState;
+  }),
+
+  updateResource: async (val) => {
+    const s = get();
+    const newRes = { ...s.classResources, current: val };
+    set({ classResources: newRes });
+    if (s.id) {
+       await supabase.from('characters').update({ 
+         details: { ...s.details, classResources: newRes } 
+       }).eq('id', s.id);
+    }
+  },
+
+  rollDeathSave: async () => {
+    const state = get();
+    if (state.hp.current > 0) return 0;
+    if (state.deathSaves.successes >= 3 || state.deathSaves.failures >= 3) return 0;
+
+    const roll = Math.floor(Math.random() * 20) + 1;
+    let { successes, failures } = state.deathSaves;
+    let logMsg = `🩸 Jet contre la Mort : ${roll}. `;
+    
+    if (roll === 20) {
+      logMsg += "Succès critique ! Vous reprenez connaissance avec 1 PV ! ✨";
+      const newHp = { ...state.hp, current: 1 };
+      const newDs = { successes: 0, failures: 0 };
+      set({ hp: newHp, deathSaves: newDs });
+      if (state.id) await supabase.from('characters').update({ hp: newHp, death_saves: newDs }).eq('id', state.id);
+      get().addDiceLog(logMsg);
+      return roll;
+    }
+    
+    if (roll === 1) { failures += 2; logMsg += "Échec critique ! (2 échecs) 💀"; }
+    else if (roll >= 10) { successes += 1; logMsg += "Succès ! 🟢"; }
+    else { failures += 1; logMsg += "Échec ! 🔴"; }
+
+    const newSucc = Math.min(3, successes);
+    const newFail = Math.min(3, failures);
+
+    // 3 Succès = Réveil avec 1 PV !
+    if (newSucc === 3) {
+      logMsg += " Vous vous accrochez à la vie et reprenez connaissance avec 1 PV ! ✨";
+      const newHp = { ...state.hp, current: 1 };
+      const newDs = { successes: 0, failures: 0 };
+      set({ hp: newHp, deathSaves: newDs });
+      if (state.id) await supabase.from('characters').update({ hp: newHp, death_saves: newDs }).eq('id', state.id);
+      get().addDiceLog(logMsg);
+      return roll;
+    }
+
+    if (newFail === 3) logMsg += " Vous avez succombé à vos blessures... ⚰️";
+
+    const newDs = { successes: newSucc, failures: newFail };
+    set({ deathSaves: newDs });
+
+    if (state.id) {
+      await supabase.from('characters').update({ death_saves: newDs }).eq('id', state.id);
+    }
+    get().addDiceLog(logMsg);
+    return roll;
+  },
+
   setName: (name) => set({ name }),
   setLevel: (level) => { set({ level }); get().recalculateSpellSlots(); },
   setClass: (c) => { set({ class: c }); get().recalculateSpellSlots(); },
   setXP: (xp) => set({ xp }),
   updateCurrency: (coinType, amount) => set((state) => ({ currency: { ...state.currency, [coinType]: Math.max(0, amount) } })),
   takeDamage: (amount) => set((state) => ({ hp: { ...state.hp, current: Math.max(0, state.hp.current - amount) } })),
-  heal: (amount) => set((state) => ({ hp: { ...state.hp, current: Math.min(state.hp.max, state.hp.current + amount) } })),
+  
+  heal: (amount) => set((state) => ({ 
+    hp: { ...state.hp, current: Math.min(state.hp.max, state.hp.current + amount) },
+    deathSaves: { successes: 0, failures: 0 } 
+  })),
+  
   setStat: (stat, value) => set((state) => ({ stats: { ...state.stats, [stat]: value } })),
   
-  // 🔴 SYNCHRONISATION DU JOURNAL
   addDiceLog: async (log) => {
     const state = get();
     if (state.campaign_id) {
-      // On l'envoie dans la table commune !
       await supabase.from('campaign_logs').insert({
         campaign_id: state.campaign_id,
         message: `[${state.name}] ${log}`
@@ -75,10 +208,8 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     }
   },
   
-  // SYNCHRONISATION DES REPOS 
   shortRest: async (healedAmount) => {
     const state = get();
-    // vérifier que hitDice existe bien
     if (!state.hitDice || state.hitDice.current <= 0) return;
 
     const newHp = { ...state.hp, current: Math.min(state.hp.max, state.hp.current + healedAmount) };
@@ -90,13 +221,11 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       Object.keys(newSlots).forEach((lvl) => newSlots[Number(lvl)].current = newSlots[Number(lvl)].max);
     }
 
-    set({ hp: newHp, hitDice: newHitDice, spellSlots: newSlots });
+    set({ hp: newHp, hitDice: newHitDice, spellSlots: newSlots, deathSaves: { successes: 0, failures: 0 } });
 
     if (state.id) {
       await supabase.from('characters').update({ 
-        hp: newHp, 
-        hit_dice: newHitDice, 
-        spell_slots: newSlots 
+        hp: newHp, hit_dice: newHitDice, spell_slots: newSlots, death_saves: { successes: 0, failures: 0 }
       }).eq('id', state.id);
     }
   },
@@ -106,22 +235,18 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const restoredSlots = { ...state.spellSlots };
     Object.keys(restoredSlots).forEach((lvl) => restoredSlots[Number(lvl)].current = restoredSlots[Number(lvl)].max);
     
-    // Sécurité anti-crash
     const newHp = state.hp ? { ...state.hp, current: state.hp.max } : { current: 10, max: 10 };
     const newHitDice = state.hitDice ? { ...state.hitDice, current: state.hitDice.max } : { current: 1, max: 1, type: 8 };
 
-    set({ hp: newHp, hitDice: newHitDice, spellSlots: restoredSlots });
+    set({ hp: newHp, hitDice: newHitDice, spellSlots: restoredSlots, deathSaves: { successes: 0, failures: 0 } });
 
     if (state.id) {
       await supabase.from('characters').update({ 
-        hp: newHp, 
-        hit_dice: newHitDice, 
-        spell_slots: restoredSlots 
+        hp: newHp, hit_dice: newHitDice, spell_slots: restoredSlots, death_saves: { successes: 0, failures: 0 }
       }).eq('id', state.id);
     }
   },
 
-  // SYNCHRONISATION DES SORTS
   castSpell: async (spell) => {
     const state = get();
     if (spell.level === 0) { 
@@ -145,24 +270,17 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
 
   addItem: async (item) => {
     const state = get();
-    if (state.inventory.find(i => i.id === item.id)) return; // Évite les doublons
-    
+    if (state.inventory.find(i => i.id === item.id)) return;
     const newInventory = [...state.inventory, item];
     set({ inventory: newInventory });
-    
-    if (state.id) {
-      await supabase.from('characters').update({ inventory: newInventory }).eq('id', state.id);
-    }
+    if (state.id) await supabase.from('characters').update({ inventory: newInventory }).eq('id', state.id);
   },
 
   removeItem: async (id) => {
     const state = get();
     const newInventory = state.inventory.filter((item) => item.id !== id);
     set({ inventory: newInventory });
-    
-    if (state.id) {
-      await supabase.from('characters').update({ inventory: newInventory }).eq('id', state.id);
-    }
+    if (state.id) await supabase.from('characters').update({ inventory: newInventory }).eq('id', state.id);
   },
 
   toggleEquip: async (id) => {
@@ -171,33 +289,22 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       item.id === id ? { ...item, isEquipped: !item.isEquipped } : item
     );
     set({ inventory: newInventory });
-    
-    if (state.id) {
-      await supabase.from('characters').update({ inventory: newInventory }).eq('id', state.id);
-    }
+    if (state.id) await supabase.from('characters').update({ inventory: newInventory }).eq('id', state.id);
   },
 
-  // 🔴 SYNCHRONISATION DES SORTS APPRIS
   addSpell: async (spell) => {
     const state = get();
-    if (state.spells.find(s => s.id === spell.id)) return; // Évite les doublons
-    
+    if (state.spells.find(s => s.id === spell.id)) return;
     const newSpells = [...state.spells, spell];
     set({ spells: newSpells });
-    
-    if (state.id) {
-      await supabase.from('characters').update({ spells: newSpells }).eq('id', state.id);
-    }
+    if (state.id) await supabase.from('characters').update({ spells: newSpells }).eq('id', state.id);
   },
 
   removeSpell: async (id) => {
     const state = get();
     const newSpells = state.spells.filter((spell) => spell.id !== id);
     set({ spells: newSpells });
-    
-    if (state.id) {
-      await supabase.from('characters').update({ spells: newSpells }).eq('id', state.id);
-    }
+    if (state.id) await supabase.from('characters').update({ spells: newSpells }).eq('id', state.id);
   },
   
   recalculateSpellSlots: () => set((state) => {
@@ -210,41 +317,13 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     return { spellSlots: newSlots };
   }),
 
-  loadCharacter: (data) => set((state) => {
-    // 1. On récupère hit_dice (BDD) ou hitDice (Frontend) et on met une valeur de secours
-    const safeHitDice = data.hitDice || (data as any).hit_dice || state.hitDice;
-    const safeHp = data.hp || state.hp;
-
-    const newState = { 
-      ...state, 
-      ...data, 
-      hitDice: safeHitDice, 
-      hp: safeHp 
-    };
-    
-    const maxSlots = calculateMaxSpellSlots(newState.class || "Wizard", newState.level || 1);
-    const updatedSlots: any = {};
-    Object.entries(maxSlots).forEach(([lvl, max]) => {
-      // On gère aussi spell_slots (BDD) vs spellSlots (Frontend)
-      const existingData = data.spellSlots || (data as any).spell_slots;
-      const existing = existingData ? existingData[Number(lvl)] : null;
-      updatedSlots[Number(lvl)] = { max, current: existing ? existing.current : max };
-    });
-    
-    newState.spellSlots = updatedSlots;
-    return newState;
-  }),
-
   applyLevelUp: (newLevel, hpIncrease) => set((state) => {
     const newMaxHp = state.hp.max + hpIncrease;
-    // On recalcule aussi les slots de sorts pour le nouveau niveau
     const newMaxSlots = calculateMaxSpellSlots(state.class, newLevel);
     const updatedSlots: any = {};
-    
     Object.entries(newMaxSlots).forEach(([lvl, max]) => {
       updatedSlots[Number(lvl)] = { max, current: max };
     });
-
     return {
       level: newLevel,
       hp: { current: state.hp.current + hpIncrease, max: newMaxHp },
@@ -252,5 +331,4 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     };
   }),
 
-  
 }));

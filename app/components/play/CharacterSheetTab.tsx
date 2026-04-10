@@ -21,11 +21,83 @@ export default function CharacterSheetTab({
 }: any) {
   const { 
     name, level, hp, hitDice, stats, inventory, spells, currency, xp, spellSlots, 
-    class: characterClass,
+    class: characterClass, deathSaves, rollDeathSave, getSpellStats, classResources, updateResource, 
     updateCurrency, shortRest, longRest, toggleEquip, removeItem, removeSpell, castSpell, addDiceLog
   } = useCharacterStore();
 
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+  const spellStats = getSpellStats();
+
+  const handleDeathSaveClick = async () => {
+    if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour !");
+    
+    const r = await rollDeathSave();
+    
+    if (campaign?.in_combat) {
+      setHasAttacked(true);
+      const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
+      const nextActor = campaign.combat_state.combatants[nextIndex];
+      const newState = { ...campaign.combat_state, turn_index: nextIndex };
+      await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
+      await supabase.from('campaign_logs').insert({ campaign_id, message: `🔔 Fin du tour, c'est à ${nextActor.name}.` });
+    }
+  };
+
+  if (hp?.current <= 0) {
+    return (
+      <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
+        <div className="absolute inset-0 bg-red-900/20 pointer-events-none z-0 animate-pulse"></div>
+        
+        <header className="border-b border-red-900/50 pb-4 mb-6 flex justify-between items-end relative z-10">
+          <div>
+            <h1 className="text-3xl font-bold text-red-700">{name}</h1>
+            <p className="text-slate-500 font-bold">{characterClass} - Niv {level}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-4xl font-mono font-black text-red-600">0 <span className="text-xl text-red-900">/ {hp?.max}</span></p>
+          </div>
+        </header>
+
+        <div className="relative z-10 flex flex-col items-center justify-center p-8 bg-black/60 rounded-xl border border-red-900/50 backdrop-blur-sm mt-4">
+          <h2 className="text-4xl font-black text-red-600 mb-2">INCONSCIENT</h2>
+          <p className="text-slate-400 mb-8 text-center italic">Vous êtes aux portes de la mort. Lancez un jet de sauvegarde à votre tour.</p>
+
+          <div className="flex gap-12 mb-8">
+            <div className="flex flex-col items-center gap-2">
+              <span className="text-green-500 font-bold uppercase tracking-widest text-sm">Succès</span>
+              <div className="flex gap-3">
+                {[1, 2, 3].map(i => (
+                  <div key={`succ-${i}`} className={`w-8 h-8 rounded-full border-2 transition-all ${deathSaves.successes >= i ? 'bg-green-500 border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]' : 'bg-slate-900 border-green-900'}`}></div>
+                ))}
+              </div>
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <span className="text-red-500 font-bold uppercase tracking-widest text-sm">Échecs</span>
+              <div className="flex gap-3">
+                {[1, 2, 3].map(i => (
+                  <div key={`fail-${i}`} className={`w-8 h-8 rounded-full border-2 transition-all ${deathSaves.failures >= i ? 'bg-red-500 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]' : 'bg-slate-900 border-red-900'}`}></div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {deathSaves.successes >= 3 ? (
+            <div className="bg-green-900/30 text-green-400 font-bold px-8 py-4 rounded-lg border border-green-600 animate-in zoom-in-95">STABILISÉ (Attendez d'être soigné)</div>
+          ) : deathSaves.failures >= 3 ? (
+            <div className="bg-red-950 text-red-500 font-black px-12 py-6 rounded-lg border border-red-700 text-3xl animate-in zoom-in-95">MORT</div>
+          ) : (
+            <button 
+              onClick={handleDeathSaveClick} 
+              disabled={campaign?.in_combat && hasAttacked} 
+              className={`font-black px-8 py-4 rounded-xl text-xl shadow-[0_0_20px_rgba(185,28,28,0.5)] transition-all ${campaign?.in_combat && hasAttacked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-red-700 hover:bg-red-600 text-white active:scale-95'}`}
+            >
+              {campaign?.in_combat && hasAttacked ? "FIN DE TOUR" : "🎲 LANCER LE JET DE MORT"}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
@@ -67,9 +139,50 @@ export default function CharacterSheetTab({
         </div>
       </header>
 
+      <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="bg-slate-900 p-3 rounded-lg border border-purple-900/30 flex justify-around items-center">
+          <div className="text-center">
+            <p className="text-[10px] text-purple-400 font-bold uppercase">DD Sort</p>
+            <p className="text-xl font-black text-white">{spellStats.dc}</p>
+          </div>
+          <div className="text-center border-l border-slate-700 pl-4">
+            <p className="text-[10px] text-purple-400 font-bold uppercase">Atq Sort</p>
+            <p className="text-xl font-black text-white">+{spellStats.attack}</p>
+          </div>
+          <div className="text-center border-l border-slate-700 pl-4">
+            <p className="text-[10px] text-purple-400 font-bold uppercase">Stat</p>
+            <p className="text-sm font-black text-slate-400">{spellStats.attr}</p>
+          </div>
+        </div>
+
+        <div className="bg-slate-900 p-3 rounded-lg border border-blue-900/30">
+          <div className="flex justify-between items-center mb-1">
+             <p className="text-[10px] text-blue-400 font-bold uppercase">Ressource de Classe</p>
+             <button onClick={() => {
+                const newName = window.prompt("Nom de la ressource (ex: Ki, Rage...) :", classResources.label);
+                const newMax = parseInt(window.prompt("Maximum :", classResources.max.toString()) || "0");
+                if(newName && !isNaN(newMax)) {
+                  updateResource(newMax); 
+                  useCharacterStore.setState(s => ({ classResources: { label: newName, current: newMax, max: newMax } }));
+                }
+             }} className="text-[10px] text-slate-500 hover:text-blue-400">⚙️ Éditer</button>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-bold text-slate-300">{classResources.label}</span>
+            <div className="flex items-center gap-2">
+              <input 
+                type="number" 
+                value={classResources.current} 
+                onChange={(e) => updateResource(parseInt(e.target.value))}
+                className="w-12 bg-slate-800 text-center font-bold text-lg rounded text-white border border-slate-700"
+              />
+              <span className="text-slate-500 font-bold">/ {classResources.max}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <section className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-        
-        {/* POINTS DE VIE (Version Compacte) */}
         <div className="bg-slate-700 p-4 rounded-lg flex justify-between items-center border border-slate-600 shadow-inner">
           <div>
             <h2 className="text-lg font-bold text-slate-300 mb-1">Points de Vie</h2>
@@ -84,26 +197,13 @@ export default function CharacterSheetTab({
           </div>
         </div>
 
-        {/* REPOS (Version Compacte & Informative) */}
         <div className="flex gap-2 w-full">
-            {/* BOUTON REPOS COURT */}
             <button 
               disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0} 
               onClick={async () => { 
                 if((hitDice?.current || 0) > 0) { 
                   const h = Math.max(1, rollDice(hitDice?.type || 8) + calculateModifier(safeStats.con)); 
-                  const newHpValue = Math.min(hp?.max || 10, (hp?.current || 0) + h);
-                  const newHitDiceValue = Math.max(0, (hitDice?.current || 1) - 1);
-
                   shortRest(h); 
-                  
-                  if (id) {
-                    await supabase.from('characters').update({ 
-                      hp: { max: hp?.max || 10, current: newHpValue }, 
-                      hit_dice: { max: hitDice?.max || 1, current: newHitDiceValue, type: hitDice?.type || 8 }
-                    }).eq('id', id);
-                  }
-                  
                   if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `⛺ ${name} prend un Repos Court (1h) et récupère ${h} PV.` });
                 } 
               }} 
@@ -116,26 +216,10 @@ export default function CharacterSheetTab({
               </div>
             </button>
 
-            {/* BOUTON REPOS LONG */}
             <button 
               disabled={campaign?.in_combat} 
               onClick={async () => { 
-                const maxHp = hp?.max || 10;
-                const maxHitDice = hitDice?.max || 1;
-                
-                const restoredSlots = { ...spellSlots };
-                Object.keys(restoredSlots).forEach((lvl) => restoredSlots[Number(lvl)].current = restoredSlots[Number(lvl)].max);
-
                 longRest(); 
-                
-                if (id) {
-                  await supabase.from('characters').update({ 
-                    hp: { max: maxHp, current: maxHp }, 
-                    hit_dice: { max: maxHitDice, current: maxHitDice, type: hitDice?.type || 8 }, 
-                    spell_slots: restoredSlots 
-                  }).eq('id', id);
-                }
-                
                 if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `🏕️ ${name} prend un Repos Long (8h). Santé, Dés de vie et Sorts restaurés !` });
               }} 
               className="flex-1 flex flex-col items-center justify-center py-2 px-1 bg-indigo-700 hover:bg-indigo-600 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg shadow-lg transition-all active:scale-95 border border-indigo-500/30"
@@ -163,10 +247,6 @@ export default function CharacterSheetTab({
                     <button 
                       onClick={async () => {
                         toggleEquip(item.id);
-                        const updatedInv = inventory.map((i: any) => i.id === item.id ? { ...i, isEquipped: !i.isEquipped } : i);
-                        if (id) {
-                          await supabase.from('characters').update({ inventory: updatedInv }).eq('id', id);
-                        }
                       }} 
                       className={`w-5 h-5 flex items-center justify-center rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}
                     >
@@ -199,10 +279,6 @@ export default function CharacterSheetTab({
                         const confirm = window.confirm(`Voulez-vous vraiment jeter [${item.name}] ?`);
                         if (!confirm) return;
                         removeItem(item.id);
-                        const updatedInv = inventory.filter((i: any) => i.id !== item.id);
-                        if (id) {
-                          await supabase.from('characters').update({ inventory: updatedInv }).eq('id', id);
-                        }
                         addDiceLog(`🗑️ Vous avez jeté [${item.name}].`);
                       }} 
                       className="text-slate-500 hover:text-red-500 font-bold px-2"
@@ -238,6 +314,17 @@ export default function CharacterSheetTab({
           <div className="flex flex-col gap-2">
             {spells.map((spell: any) => {
               const isCombatLocked = campaign_id && !campaign?.in_combat && spell.level > 0;
+              
+              // 🔴 NOUVEAU : Logique d'affichage des conditions de touche
+              let hitCondition = null;
+              if (spell.dc?.dc_type?.name) {
+                hitCondition = `🛡️ JS : ${spell.dc.dc_type.name} (DD ${spellStats.dc})`;
+              } else if (spell.damage && !spell.dc) {
+                hitCondition = `🎯 Atq : +${spellStats.attack}`;
+              } else if (spell.heal_at_slot_level || (spell.description && spell.description.join(" ").toLowerCase().includes("soigne"))) {
+                hitCondition = `💚 Soin`;
+              }
+
               return (
                 <div key={spell.id} className="flex flex-col p-2 rounded border bg-slate-800 border-slate-600">
                   <div className="flex justify-between items-center w-full">
@@ -245,7 +332,16 @@ export default function CharacterSheetTab({
                       <span className="bg-purple-900/50 text-purple-300 text-[10px] px-1.5 py-0.5 rounded font-bold">L{spell.level}</span>
                       <span onClick={() => setSelectedDetail(spell)} className="cursor-pointer hover:underline text-sm text-slate-300 hover:text-purple-400 font-bold">{spell.name}</span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    
+                    <div className="flex items-center gap-2 flex-wrap justify-end">
+                      
+                      {/* 🔴 L'ÉTIQUETTE DE CONDITION DE TOUCHE */}
+                      {hitCondition && (
+                        <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">
+                          {hitCondition}
+                        </span>
+                      )}
+
                       {spell.damage && campaign?.in_combat && targetId && !isCombatLocked && (
                          <button onClick={async () => {
                            if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
@@ -272,12 +368,8 @@ export default function CharacterSheetTab({
                           const confirm = window.confirm(`Voulez-vous vraiment oublier le sort [${spell.name}] ?`);
                           if (!confirm) return;
                           removeSpell(spell.id);
-                          const updatedSpells = spells.filter((s: any) => s.id !== spell.id);
-                          if (id) {
-                            await supabase.from('characters').update({ spells: updatedSpells }).eq('id', id);
-                          }
                         }} 
-                        className="text-slate-500 hover:text-red-500 font-bold px-1"
+                        className="text-slate-500 hover:text-red-500 font-bold px-1 ml-1"
                       >
                         ×
                       </button>
