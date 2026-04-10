@@ -166,11 +166,29 @@ export default function Play() {
   const handleTakeFromStash = async (item: any, idx: number) => {
     if (!campaign_id) return;
     setIsActionPending(true);
+    
+    // Le trieur intelligent : est-ce un sort ou un objet ?
+    const isSpell = item.level !== undefined || item.school !== undefined;
+    
     const newStash = [...campaign.shared_inventory];
     newStash.splice(idx, 1);
-    await addItem(item); 
+    
+    // On l'envoie au bon endroit dans le Zustand store
+    if (isSpell) {
+      await addSpell(item);
+    } else {
+      await addItem(item); 
+    }
+    
     await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', campaign_id);
-    await supabase.from('campaign_logs').insert({ campaign_id, message: `📦 ${name} s'est équipé de [${item.name}] depuis le coffre.` });
+    
+    // Un message de log adapté
+    const logMsg = isSpell 
+      ? `📖 ${name} a recopié le sort [${item.name}] depuis le coffre vers son grimoire.` 
+      : `📦 ${name} a pris l'objet [${item.name}] dans le coffre.`;
+      
+    await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
+    
     setSelectedDetail(null);
     setIsActionPending(false);
   };

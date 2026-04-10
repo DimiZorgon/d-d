@@ -29,9 +29,26 @@ export default function CharacterSheetTab({
 
   const handleDeathSaveClick = async () => {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour !");
-    await rollDeathSave();
+      await rollDeathSave();
+    
     if (campaign?.in_combat) {
       setHasAttacked(true);
+      
+      if (campaign?.combat_state?.combatants) {
+        const combatants = campaign.combat_state.combatants;
+        const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
+        
+        // On met à jour la timeline du combat pour passer au suivant
+        await supabase.from('campaigns').update({ 
+          combat_state: { ...campaign.combat_state, turn_index: nextIndex } 
+        }).eq('id', campaign_id);
+        
+        // On prévient tout le monde dans le journal
+        await supabase.from('campaign_logs').insert({ 
+          campaign_id, 
+          message: `🔔 Fin du tour. C'est à ${combatants[nextIndex].name}.` 
+        });
+      }
     }
   };
 
@@ -114,9 +131,26 @@ export default function CharacterSheetTab({
               <div className="flex items-center gap-3">
                 <span className="text-white font-mono text-xl">{res.current} <span className="text-slate-500 text-sm">/ {res.max}</span></span>
                 <button 
-                  onClick={() => {
+                  onClick={async () => {
                     useResource(res.id);
-                    addDiceLog(`⚡ utilise : ${res.name}.`);
+                    let logAddon = "";
+                    const currentRound = campaign?.combat_state?.round || 1;
+                    
+                    if (res.id === "rage" && campaign?.in_combat) {
+                      const newCondition = { id: "rage", name: "Rage", startRound: currentRound, durationRounds: 10 };
+                      const currentConditions = useCharacterStore.getState().conditions || [];
+                      useCharacterStore.setState({ conditions: [...currentConditions, newCondition] });
+                      
+                      const currentDetails = useCharacterStore.getState().details || {};
+                      if (id) {
+                        await supabase.from('characters').update({
+                          details: { ...currentDetails, conditions: [...(currentDetails.conditions || []), newCondition] }
+                        }).eq('id', id);
+                      }
+                      logAddon = " (Effet actif : Avantage FOR, dégâts +2. Durée: 10 rounds)";
+                    }
+
+                    addDiceLog(`⚡ utilise : ${res.name}. ${res.description || ''}${logAddon}`);
                   }}
                   disabled={res.current <= 0 || (campaign?.in_combat && !isMyTurn)}
                   className={`text-[10px] font-black px-3 py-1.5 rounded shadow transition-all ${res.current <= 0 ? 'bg-slate-800 text-slate-600 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}
@@ -175,7 +209,6 @@ export default function CharacterSheetTab({
           <h2 className="text-xl font-bold text-purple-400 border-b border-slate-600 pb-2 mb-4">Sorts</h2>
           <div className="flex flex-col gap-2">
             {spells.map((spell: any) => {
-              // 🔴 VÉRIFICATION : Est-ce que ce sort fait des dégâts (et doit donc être restreint au combat) ?
               const isCombatLocked = campaign_id && !campaign?.in_combat && !!spell.damage;
               
               let hitCondition = null;
@@ -298,12 +331,6 @@ export default function CharacterSheetTab({
           </div>
         </section>
       </div>
-
-      <section className="mb-4 flex justify-center gap-2">
-        <button onClick={() => setRollCondition('desavantage')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'desavantage' ? 'bg-red-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Désavantage</button>
-        <button onClick={() => setRollCondition('normal')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'normal' ? 'bg-slate-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Normal</button>
-        <button onClick={() => setRollCondition('avantage')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'avantage' ? 'bg-green-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Avantage</button>
-      </section>
       
       <section>
         <div className="grid grid-cols-3 gap-2 md:gap-4">
@@ -313,8 +340,12 @@ export default function CharacterSheetTab({
               <div key={statName} className="bg-slate-700 p-2 md:p-4 rounded-lg text-center border border-slate-600">
                 <h3 className="uppercase font-bold text-slate-400 mb-1 text-xs md:text-base">{statName}</h3>
                 <button onClick={() => {
-                  const { baseRoll } = rollD20Condition(rollCondition);
-                  addDiceLog(`${statName.toUpperCase()} : ${baseRoll} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}`);
+                  const isEnraged = useCharacterStore.getState().conditions?.some((c: any) => c.id === "rage");
+                  let finalCondition = rollCondition;
+                  if (isEnraged && statName === 'str') finalCondition = 'avantage';
+
+                  const { baseRoll, logDetail } = rollD20Condition(finalCondition);
+                  addDiceLog(`${statName.toUpperCase()} : ${logDetail} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}`);
                   setRollCondition('normal');
                 }} className="text-2xl md:text-4xl font-black text-slate-100 mb-2 hover:text-blue-400 cursor-pointer">{modifier >= 0 ? `+${modifier}` : modifier}</button>
               </div>

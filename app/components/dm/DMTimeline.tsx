@@ -24,6 +24,13 @@ export default function DMTimeline({
         </div>
       )}
       
+      {campaign.in_combat && (
+        <div className="flex flex-col shrink-0 bg-slate-950 px-3 py-1 rounded border border-slate-700 items-center justify-center">
+           <span className="text-[10px] font-bold text-slate-500 uppercase">Round</span>
+           <span className="text-xl font-black text-white">{campaign.combat_state.round || 1}</span>
+        </div>
+      )}
+      
       <span className="text-red-500 font-black shrink-0">Initiative :</span>
       
       <div className="flex gap-4 items-center">
@@ -32,14 +39,14 @@ export default function DMTimeline({
           return (
             <div 
               key={c.id} 
-              onClick={() => setDmTargetId(c.id)} // 🔴 CORRECTION 1 : Le clic principal sert UNIQUEMENT à cibler
+              onClick={() => setDmTargetId(c.id)} 
               className={`shrink-0 flex flex-col items-center p-2 rounded-xl border-2 cursor-pointer transition-all ${dmTargetId === c.id ? 'bg-red-900/40 border-red-500 scale-105' : 'bg-slate-800 border-slate-700 hover:border-slate-500'} ${isCurrentActorTurn ? 'shadow-[0_0_20px_rgba(220,38,38,0.6)] ring-2 ring-red-500 ring-offset-2 ring-offset-slate-900' : ''}`}
             >
               <div className="flex items-center gap-2 mb-1">
                 {isCurrentActorTurn && <span className="text-red-500 animate-pulse text-xs">▶</span>}
                 <span className="font-bold text-white text-sm">{c.name} {c.is_monster ? "👹" : "👤"}</span>
                 
-                {/* 🔴 CORRECTION 2 : Bouton indépendant pour ouvrir la fiche (stoppe le clic principal) */}
+                {/* Bouton indépendant pour ouvrir la fiche (stoppe le clic principal) */}
                 {c.is_monster && openMonsterDetail && (
                   <button 
                     onClick={(e) => { 

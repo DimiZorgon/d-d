@@ -10,6 +10,9 @@ export default function DMSidebarNav({
   return (
     <nav className={`h-full w-full md:w-64 bg-slate-900 border-r border-purple-900/30 p-4 flex flex-col gap-2 overflow-y-auto ${campaign?.in_combat ? 'pt-28' : ''}`}>
       <h2 className="text-xs font-black text-purple-500 uppercase tracking-widest mb-4">Maîtrise</h2>
+      <a href="/dashboard" className="text-center px-4 py-3 mb-4 rounded-lg font-black bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors shadow-lg">
+        🏠 Retour à l'Auberge
+      </a>
       <button onClick={() => setActiveTab("campaign")} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "campaign" ? "bg-purple-600 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>🏰 Table de Jeu</button>
       <button onClick={() => { setActiveTab("monsters"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "monsters" ? "bg-red-800 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>🐉 Bestiaire</button>
       <button onClick={() => { setActiveTab("compendium"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "compendium" ? "bg-amber-600 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>🛡️ Armurerie</button>

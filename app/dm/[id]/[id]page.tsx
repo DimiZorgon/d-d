@@ -109,44 +109,68 @@ export default function DMDashboard() {
 
   const handleSpawnMonster = async (monsterInfo: any) => {
     setIsActionPending(true);
-    const { data: mData } = await supabase.from('monsters').select('*').eq('index', monsterInfo.index).single();
-    if (!mData) return setIsActionPending(false);
+    
+    const mData = monsterInfo;
+    
+    // Calcul de l'initiative
+    const dexScore = mData.stats?.dex || mData.dexterity || 10;
+    const dexMod = Math.floor((dexScore - 10) / 2);
     
     const newMonster = { 
       ...mData,
       id: `monster-${Date.now()}`, 
       name: mData.name, 
-      initiative: Math.floor(Math.random() * 20) + 1 + Math.floor(((mData.stats?.dex || 10) - 10) / 2), 
+      initiative: Math.floor(Math.random() * 20) + 1 + dexMod, 
       is_monster: true, 
       hp: mData.hit_points, 
       max_hp: mData.hit_points, 
-      ac: mData.armor_class?.[0]?.value || 10, 
+      ac: Array.isArray(mData.armor_class) ? mData.armor_class[0]?.value : (mData.ac || 10), 
       actions: mData.actions, 
       stats: mData.stats 
     };
+    
     const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
     await supabase.from('campaigns').update({ combat_state: { ...campaign?.combat_state, combatants: newCombatants } }).eq('id', id);
+    
     setSelectedDetail(null);
     setIsActionPending(false);
   };
 
   const handleDistributeLoot = async (item: any) => {
     setIsActionPending(true);
+    
+    // Le trieur intelligent
+    const isSpell = item.level !== undefined || item.school !== undefined;
+
     if (targetPlayerId === 'stash') {
       const newStash = [...(campaign?.shared_inventory || []), item];
       await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', id);
+      await supabase.from('campaign_logs').insert({ campaign_id: id, message: `📦 Le MD a placé [${item.name}] dans le coffre de groupe.` });
     } else {
       const targetChar = characters.find(c => c.id === targetPlayerId);
       if (targetChar) {
+        
+        // Gestion de l'Or (Vente)
         if (transactionMode === 'sell') {
           const gold = targetChar.currency?.po || 0;
-          if (gold < customPrice) { alert("Pas assez d'or !"); return setIsActionPending(false); }
+          if (gold < customPrice) { 
+            alert(`${targetChar.name} n'a pas assez d'or !`); 
+            return setIsActionPending(false); 
+          }
           await supabase.from('characters').update({ currency: { ...targetChar.currency, po: gold - customPrice } }).eq('id', targetChar.id);
+          await supabase.from('campaign_logs').insert({ campaign_id: id, message: `💰 ${targetChar.name} a acheté [${item.name}] pour ${customPrice} po.` });
+        } else {
+          // Gestion du Don simple
+          await supabase.from('campaign_logs').insert({ campaign_id: id, message: `🎁 Le MD a donné [${item.name}] à ${targetChar.name}.` });
         }
-        const isSpell = item.level !== undefined;
+
+        // Routage automatique (Grimoire vs Inventaire)
         const listName = isSpell ? 'spells' : 'inventory';
         const newItem = isSpell ? item : { ...item, id: Date.now().toString() };
-        await supabase.from('characters').update({ [listName]: [...(targetChar[listName] || []), newItem] }).eq('id', targetChar.id);
+        
+        await supabase.from('characters').update({ 
+          [listName]: [...(targetChar[listName] || []), newItem] 
+        }).eq('id', targetChar.id);
       }
     }
     setSelectedDetail(null);

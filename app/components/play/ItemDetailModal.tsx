@@ -15,17 +15,13 @@ export default function ItemDetailModal({
   if (!selectedDetail) return null;
 
   const isSpell = selectedDetail.level !== undefined;
-  
-  // -- CALCUL DES STATS MAGIQUES --
   const spellStats = getSpellStats();
 
-  // -- CALCUL DES STATS D'ARMES --
   let weaponHitBonus = null;
   let isWeapon = false;
 
   if (!isSpell && selectedDetail.damage) {
     isWeapon = true;
-    // On vérifie si c'est une arme de Finesse ou à Distance via les propriétés du JSON de l'API
     const propsString = JSON.stringify(selectedDetail.properties || []).toLowerCase();
     const isFinesse = propsString.includes("finesse");
     const isRanged = propsString.includes("range") || selectedDetail.weapon_range === "Ranged";
@@ -38,78 +34,62 @@ export default function ItemDetailModal({
       if (stats.dex > stats.str) { statToUse = stats.dex; statName = "DEX"; }
     }
     
-    const mod = calculateModifier(statToUse);
-    const profBonus = calculateProficiencyBonus(level || 1);
-    const totalHit = mod + profBonus; // On suppose que le héros maîtrise son arme
-    weaponHitBonus = { total: totalHit >= 0 ? `+${totalHit}` : totalHit, statName };
+    weaponHitBonus = calculateModifier(statToUse) + calculateProficiencyBonus(level);
   }
 
   return (
     <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setSelectedDetail(null)}>
-      <div className="bg-slate-900 border-2 border-slate-600 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative" onClick={e => e.stopPropagation()}>
-        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 text-slate-400 hover:text-white font-black text-xl">×</button>
+      <div className={`bg-slate-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isSpell ? 'border-purple-600' : 'border-amber-600'}`} onClick={e => e.stopPropagation()}>
+        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-slate-800 text-slate-400 hover:text-white rounded-full hover:bg-red-600 transition-colors">×</button>
         
-        <h2 className={`text-3xl font-black mb-2 pr-6 ${isSpell ? 'text-purple-500' : 'text-amber-500'}`}>
-          {selectedDetail.name}
-        </h2>
-        
-        {/* EN-TÊTE SORT */}
-        {isSpell && (
-          <div className="flex flex-wrap gap-2 text-xs font-mono text-purple-300 mb-4 bg-purple-900/30 p-2 rounded border border-purple-800/50">
-            <span>Niv {selectedDetail.level}</span> • <span>{selectedDetail.casting_time}</span> • <span>{selectedDetail.range}</span>
-          </div>
-        )}
+        <div className="mb-4 pr-8">
+          <h2 className="text-2xl font-black text-white">{selectedDetail.name}</h2>
+          <p className="text-slate-400 font-mono text-xs mt-1">
+            {isSpell 
+              ? `Niveau ${selectedDetail.level} - ${selectedDetail.school?.name || selectedDetail.school}` 
+              : selectedDetail.equipment_category?.name || "Équipement"
+            }
+          </p>
+        </div>
 
-        {/* EN-TÊTE OBJET/ARME */}
-        {!isSpell && selectedDetail.weight !== undefined && (
-          <div className="flex flex-wrap gap-2 text-xs font-mono text-amber-300 mb-4 bg-amber-900/30 p-2 rounded border border-amber-800/50">
-            <span>Poids: {selectedDetail.weight} lb</span>
+        {isSpell ? (
+          <div className="flex gap-4 mb-4 bg-slate-950 p-3 rounded-lg border border-slate-800">
+            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Incantation</span><span className="text-sm font-bold text-white">{selectedDetail.casting_time}</span></div>
+            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Portée</span><span className="text-sm font-bold text-white">{selectedDetail.range}</span></div>
+            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Durée</span><span className="text-sm font-bold text-white">{selectedDetail.duration}</span></div>
           </div>
-        )}
-
-        {/* 🔴 NOUVEAU BLOC : LES STATISTIQUES DE COMBAT */}
-        {(isSpell || isWeapon) && (
-          <div className="flex gap-4 mb-4">
-            {isSpell ? (
-              <>
-                <div className="flex-1 bg-purple-950/50 p-2 rounded border border-purple-800 text-center">
-                  <p className="text-[10px] text-purple-400 uppercase font-black">DD Sauvegarde</p>
-                  <p className="text-xl font-bold text-white">{spellStats.dc}</p>
-                  {selectedDetail.dc?.dc_type?.name && <p className="text-[10px] text-slate-400">Jet de {selectedDetail.dc.dc_type.name}</p>}
-                </div>
-                <div className="flex-1 bg-purple-950/50 p-2 rounded border border-purple-800 text-center">
-                  <p className="text-[10px] text-purple-400 uppercase font-black">Atq Magique</p>
-                  <p className="text-xl font-bold text-white">+{spellStats.attack}</p>
-                  <p className="text-[10px] text-slate-400">Basé sur {spellStats.attr}</p>
-                </div>
-              </>
-            ) : (
+        ) : (
+          <div className="flex gap-2 mb-4">
+            {isWeapon && (
               <>
                 <div className="flex-1 bg-amber-950/50 p-2 rounded border border-amber-800 text-center">
-                  <p className="text-[10px] text-amber-500 uppercase font-black">Toucher (Attaque)</p>
-                  <p className="text-xl font-bold text-white">{weaponHitBonus?.total}</p>
-                  <p className="text-[10px] text-slate-400">({weaponHitBonus?.statName} + Maîtrise)</p>
+                  <p className="text-[10px] text-amber-500 uppercase font-black">Toucher</p>
+                  <p className="text-xl font-bold text-white">+{weaponHitBonus}</p>
                 </div>
                 <div className="flex-1 bg-amber-950/50 p-2 rounded border border-amber-800 text-center">
                   <p className="text-[10px] text-amber-500 uppercase font-black">Dégâts</p>
                   <p className="text-xl font-bold text-white">{selectedDetail.damage?.damage_dice || "?"}</p>
-                  <p className="text-[10px] text-slate-400">{selectedDetail.damage?.damage_type?.name || "Physique"}</p>
                 </div>
               </>
             )}
           </div>
         )}
 
-        <div className="text-slate-300 text-sm max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 mt-4">
-          {selectedDetail.description?.map((desc: string, i: number) => <p key={i}>{desc}</p>)}
+        {/* 🔴 LECTURE SÉCURISÉE DE LA DESCRIPTION (Array ou String) */}
+        <div className="text-slate-300 text-sm max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 mt-4 bg-slate-800/30 p-3 rounded-lg border border-slate-700/50">
+          {Array.isArray(selectedDetail.description) 
+            ? selectedDetail.description.map((desc: string, i: number) => <p key={i}>{desc}</p>)
+            : typeof selectedDetail.description === 'string' 
+              ? <p>{selectedDetail.description}</p>
+              : <p className="italic text-slate-500">Aucune description disponible.</p>}
         </div>
         
         {(activeTab === 'compendium' || activeTab === 'grimoire') && (
           campaign_id ? (
-            <p className="mt-6 text-center text-slate-400 text-sm font-bold bg-slate-800 p-3 rounded-xl border border-slate-700">🔒 Seul le Maître du Donjon peut vous distribuer cet élément.</p>
+            <p className="mt-6 text-center text-slate-400 text-sm font-bold bg-slate-800 p-3 rounded-xl border border-slate-700">🔒 Le Maître du Donjon doit vous donner cet objet.</p>
           ) : (
-            <button onClick={() => isSpell ? handleAddSpellFromGrimoire(selectedDetail) : handleAddItemFromCompendium(selectedDetail)} className="mt-6 w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-lg transition-colors">
-              {isSpell ? "📝 Préparer ce sort" : "🎒 Ajouter au sac"}
+            <button onClick={() => isSpell ? handleAddSpellFromGrimoire(selectedDetail) : handleAddItemFromCompendium(selectedDetail)} className="mt-6 w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-xl transition-transform active:scale-95 shadow-[0_0_20px_rgba(37,99,235,0.4)]">
+              {isSpell ? "📖 COPIER DANS LE GRIMOIRE" : "📥 AJOUTER À L'INVENTAIRE"}
             </button>
           )
         )}

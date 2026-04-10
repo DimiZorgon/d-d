@@ -27,7 +27,17 @@ interface CharacterState {
   diceLogs: string[]; inventory: InventoryItem[]; spells: Spell[];
   deathSaves: { successes: number; failures: number; }; 
   resources: ClassResource[];
-  conditions: string[]; 
+  conditions: ActiveCondition[];
+  
+  details: { 
+    background?: string; 
+    alignment?: string; 
+    speed?: number; 
+    languages?: string[]; 
+    proficiencies?: string[]; 
+    savingThrows?: string[]; 
+    [key: string]: any; 
+  };
 
   getSpellStats: () => { dc: number; attack: number; attr: string };
   loadCharacter: (data: Partial<CharacterState>) => void;
@@ -55,6 +65,14 @@ interface CharacterState {
   [key: string]: any; 
 }
 
+export interface ActiveCondition {
+  id: string;
+  name: string;
+  source?: string;
+  startRound: number;
+  durationRounds: number | null;
+}
+
 export const useCharacterStore = create<CharacterState>((set, get) => ({
   name: "Héros", level: 1, race: "Humain", class: "Guerrier", xp: 0, avatarUrl: "",
   currency: { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 },
@@ -64,6 +82,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   deathSaves: { successes: 0, failures: 0 },
   resources: [],
   conditions: [],
+  details: { speed: 30, languages: [], proficiencies: [], savingThrows: [] },
 
   getSpellStats: () => {
     const s = get();
@@ -96,7 +115,6 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
                        : data.hitDice !== undefined ? data.hitDice 
                        : state.hitDice;
 
-    // Génération et fusion automatique des ressources selon le niveau et la classe
     const newLevel = data.level !== undefined ? data.level : state.level;
     const newClass = data.class !== undefined ? data.class : state.class;
     const newStats = data.stats || state.stats;
@@ -116,7 +134,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       conditions: cond,
       hp: newHp,
       hitDice: newHitDice,
-      resources: mergedResources 
+      resources: mergedResources
     };
     
     const maxSlots = calculateMaxSpellSlots(newState.class || "Wizard", newState.level || 1);
@@ -131,7 +149,6 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     return newState;
   }),
 
-  // 🔴 La nouvelle fonction qui permet de dépenser un point de KI, de Rage, etc.
   useResource: async (id) => {
     const state = get();
     const res = state.resources.find(r => r.id === id);
@@ -229,7 +246,6 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       Object.keys(newSlots).forEach((lvl) => newSlots[Number(lvl)].current = newSlots[Number(lvl)].max);
     }
 
-    // 🔴 Recharge uniquement les ressources qui récupèrent au repos court !
     const newResources = state.resources.map(r => r.recharge === 'short' ? { ...r, current: r.max } : r);
 
     set({ hp: newHp, hitDice: newHitDice, spellSlots: newSlots, deathSaves: { successes: 0, failures: 0 }, resources: newResources });
@@ -249,7 +265,6 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const newHp = state.hp ? { ...state.hp, current: state.hp.max } : { current: 10, max: 10 };
     const newHitDice = state.hitDice ? { ...state.hitDice, current: state.hitDice.max } : { current: 1, max: 1, type: 8 };
 
-    // 🔴 Recharge de toutes les ressources !
     const newResources = state.resources.map(r => ({ ...r, current: r.max }));
 
     set({ hp: newHp, hitDice: newHitDice, spellSlots: restoredSlots, deathSaves: { successes: 0, failures: 0 }, resources: newResources });

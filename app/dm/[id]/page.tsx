@@ -78,20 +78,21 @@ export default function DMDashboard() {
   const toggleCombat = async () => {
     setIsActionPending(true);
     const inCombat = !campaign?.in_combat;
-    let combatState = campaign?.combat_state || { combatants: [], turn_index: 0 };
+    let combatState = campaign?.combat_state || { combatants: [], turn_index: 0, round: 1 }; // 🔴 Init Round
+    
     if (inCombat) {
       const playerCombatants = characters.filter(c => !c.is_absent).map(c => ({ 
           id: c.id, name: c.name, initiative: Math.floor(Math.random() * 20) + 1 + Math.floor(((c.stats?.dex || 10) - 10) / 2), is_monster: false, 
           hp: c.hp?.current || 0, max_hp: c.hp?.max || 0, ac: c.armorClass || 10 
       }));
       const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
-      combatState = { combatants: allCombatants, turn_index: 0 };
+      combatState = { combatants: allCombatants, turn_index: 0, round: 1 }; // 🔴 Round 1 au début
     } else {
       const survivingMonsters = combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0);
-      combatState = { combatants: survivingMonsters, turn_index: 0 };
+      combatState = { combatants: survivingMonsters, turn_index: 0, round: 1 };
     }
     await supabase.from("campaigns").update({ in_combat: inCombat, combat_state: combatState }).eq("id", id);
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 Le MD a ${inCombat ? 'LANCÉ LE COMBAT ⚔️' : 'TERMINÉ LE COMBAT 🕊️'}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 Le MD a ${inCombat ? 'LANCÉ LE COMBAT (Round 1) ⚔️' : 'TERMINÉ LE COMBAT 🕊️'}` });
     setIsActionPending(false);
   };
 
@@ -109,23 +110,29 @@ export default function DMDashboard() {
 
   const handleSpawnMonster = async (monsterInfo: any) => {
     setIsActionPending(true);
-    const { data: mData } = await supabase.from('monsters').select('*').eq('index', monsterInfo.index).single();
-    if (!mData) return setIsActionPending(false);
+    
+    const mData = monsterInfo;
+    
+    // Calcul de l'initiative
+    const dexScore = mData.stats?.dex || mData.dexterity || 10;
+    const dexMod = Math.floor((dexScore - 10) / 2);
     
     const newMonster = { 
       ...mData,
       id: `monster-${Date.now()}`, 
       name: mData.name, 
-      initiative: Math.floor(Math.random() * 20) + 1 + Math.floor(((mData.stats?.dex || 10) - 10) / 2), 
+      initiative: Math.floor(Math.random() * 20) + 1 + dexMod, 
       is_monster: true, 
       hp: mData.hit_points, 
       max_hp: mData.hit_points, 
-      ac: mData.armor_class?.[0]?.value || 10, 
+      ac: Array.isArray(mData.armor_class) ? mData.armor_class[0]?.value : (mData.ac || 10), 
       actions: mData.actions, 
       stats: mData.stats 
     };
+    
     const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
     await supabase.from('campaigns').update({ combat_state: { ...campaign?.combat_state, combatants: newCombatants } }).eq('id', id);
+    
     setSelectedDetail(null);
     setIsActionPending(false);
   };
@@ -200,8 +207,19 @@ export default function DMDashboard() {
 
   const nextTurn = async () => {
     if (!campaign?.combat_state?.combatants?.length) return;
-    const nextIdx = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
-    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, turn_index: nextIdx } }).eq("id", id);
+    const combatants = campaign.combat_state.combatants;
+    const nextIdx = (campaign.combat_state.turn_index + 1) % combatants.length;
+    
+    let currentRound = campaign.combat_state.round || 1;
+    if (nextIdx === 0) currentRound++;
+
+    await supabase.from("campaigns").update({ 
+      combat_state: { ...campaign.combat_state, turn_index: nextIdx, round: currentRound } 
+    }).eq("id", id);
+    
+    if (nextIdx === 0) {
+      await supabase.from('campaign_logs').insert({ campaign_id: id, message: `🔔 -- DÉBUT DU ROUND ${currentRound} --` });
+    }
   };
 
   const handleSendLog = async (e: React.FormEvent) => {
