@@ -21,7 +21,7 @@ export default function CharacterSheetTab({
 }: any) {
   const { 
     name, level, hp, hitDice, stats, inventory, spells, currency, xp, spellSlots, 
-    class: characterClass, deathSaves, rollDeathSave, getSpellStats, classResources, updateResource, 
+    class: characterClass, deathSaves, rollDeathSave, getSpellStats, resources, updateResource, 
     updateCurrency, shortRest, longRest, toggleEquip, removeItem, removeSpell, castSpell, addDiceLog
   } = useCharacterStore();
 
@@ -129,25 +129,31 @@ export default function CharacterSheetTab({
         </div>
       </header>
 
-      <div className="mb-6">
-        <div className="bg-slate-900 p-3 rounded-lg border border-blue-900/30">
-          <div className="flex justify-between items-center mb-1">
-             <p className="text-[10px] text-blue-400 font-bold uppercase">Ressource de Classe</p>
-             <button onClick={() => {
-                const newName = window.prompt("Nom de la ressource (ex: Ki, Rage...) :", classResources.label);
-                const newMax = parseInt(window.prompt("Maximum :", classResources.max.toString()) || "0");
-                if(newName && !isNaN(newMax)) { updateResource(newMax); useCharacterStore.setState(s => ({ classResources: { label: newName, current: newMax, max: newMax } })); }
-             }} className="text-[10px] text-slate-500 hover:text-blue-400">⚙️ Éditer</button>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-slate-300">{classResources.label}</span>
-            <div className="flex items-center gap-2">
-              <input type="number" value={classResources.current} onChange={(e) => updateResource(parseInt(e.target.value))} className="w-12 bg-slate-800 text-center font-bold text-lg rounded text-white border border-slate-700" />
-              <span className="text-slate-500 font-bold">/ {classResources.max}</span>
+      {resources && resources.length > 0 && (
+        <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-3">
+          {resources.map((res: any) => (
+            <div key={res.id} className="bg-slate-900 p-3 rounded-lg border border-blue-900/30 flex justify-between items-center">
+              <div>
+                 <p className="text-[10px] text-blue-400 font-bold uppercase mb-1">Recharge : Repos {res.recharge === 'short' ? 'Court/Long' : 'Long'}</p>
+                 <span className="text-sm font-bold text-slate-300">{res.name}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-white font-mono text-xl">{res.current} <span className="text-slate-500 text-sm">/ {res.max}</span></span>
+                <button 
+                  onClick={() => {
+                    useCharacterStore.getState().useResource(res.id);
+                    addDiceLog(`⚡ ${name} utilise : ${res.name}.`);
+                  }}
+                  disabled={res.current <= 0 || campaign?.in_combat}
+                  className={`text-[10px] font-black px-3 py-1.5 rounded shadow transition-all ${res.current <= 0 ? 'bg-slate-800 text-slate-600 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}
+                >
+                  UTILISER
+                </button>
+              </div>
             </div>
-          </div>
+          ))}
         </div>
-      </div>
+      )}
 
       <section className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-slate-700 p-4 rounded-lg flex justify-between items-center border border-slate-600 shadow-inner">
@@ -216,7 +222,7 @@ export default function CharacterSheetTab({
                     {item.isEquipped && item.damage && campaign?.in_combat && (
                       <button onClick={() => handleWeaponAttack(item)} disabled={hasAttacked} className={`text-[10px] font-black px-2 py-1 rounded shadow ${hasAttacked ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'bg-red-600 hover:bg-red-500 text-white animate-pulse'}`}>{hasAttacked ? "ATTENTE" : "ATTAQUER"}</button>
                     )}
-                    <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) { removeItem(item.id); addDiceLog(`🗑️ Vous avez jeté [${item.name}].`); } }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
+                    <button onClick={async () => { if (window.confirm(`Oublier [${item.name}] ?`)) { removeItem(item.id); addDiceLog(`🗑️ Vous avez jeté [${item.name}].`); } }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
                   </div>
                 </div>
                 {item.damage?.damage_dice && <div className="ml-8 mt-1 text-[10px] text-slate-500">Dégâts: {item.damage.damage_dice}</div>}
@@ -258,7 +264,6 @@ export default function CharacterSheetTab({
                     <div className="flex items-center gap-2 flex-wrap justify-end">
                       {hitCondition && <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">{hitCondition}</span>}
 
-                      {/* 🔴 CORRECTION ATTAQUE MAGIQUE : AUTO-XP ET NETTOYAGE */}
                       {spell.damage && campaign?.in_combat && targetId && !isCombatLocked && (
                          <button onClick={async () => {
                            if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
@@ -318,7 +323,9 @@ export default function CharacterSheetTab({
                            if (monsterKilled) {
                              updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
                              logMsg += ` 💀 ${target.name} meurt ! ${name} gagne ${gainedXp} XP.`;
-                             await supabase.from('characters').update({ xp: xp + gainedXp }).eq('id', id);
+                             const newXp = (xp || 0) + gainedXp;
+                             useCharacterStore.setState({ xp: newXp }); // MaJ Locale
+                             await supabase.from('characters').update({ xp: newXp }).eq('id', id); // MaJ DB
                            }
 
                            const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
@@ -351,11 +358,11 @@ export default function CharacterSheetTab({
         </section>
       </div>
 
-      {/* <section className="mb-4 flex justify-center gap-2">
-        <button onClick={() => setRollCondition('desavantage')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'desavantage' ? 'bg-red-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Désavantage</button> 
+      <section className="mb-4 flex justify-center gap-2">
+        <button onClick={() => setRollCondition('desavantage')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'desavantage' ? 'bg-red-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Désavantage</button>
         <button onClick={() => setRollCondition('normal')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'normal' ? 'bg-slate-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Normal</button>
         <button onClick={() => setRollCondition('avantage')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'avantage' ? 'bg-green-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Avantage</button>
-      </section>*/}
+      </section>
       
       <section>
         <div className="grid grid-cols-3 gap-2 md:gap-4">

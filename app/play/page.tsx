@@ -138,9 +138,11 @@ export default function Play() {
     setIsActionPending(false);
   };
 
-  // AUTO-XP ET NETTOYAGE
   const handleWeaponAttack = async (weapon: any) => {
+    // 🔴 SÉCURITÉ ANTI-TRICHE
+    if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour pour attaquer !");
     if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
+    
     const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
     if (!target) return alert("Cible introuvable.");
 
@@ -200,11 +202,14 @@ export default function Play() {
       logMsg += `🛡️ Raté ! (CA: ${targetAC}).`;
     }
 
-    // Filtre les monstres morts et donne l'XP
+    // 🔴 MISE A JOUR XP ATOMIQUE
     if (monsterKilled) {
       updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
       logMsg += ` 💀 ${target.name} meurt ! ${name} gagne ${gainedXp} XP.`;
-      await supabase.from('characters').update({ xp: xp + gainedXp }).eq('id', id);
+      
+      const newXp = (xp || 0) + gainedXp;
+      useCharacterStore.setState({ xp: newXp }); // MaJ locale instantanée
+      await supabase.from('characters').update({ xp: newXp }).eq('id', id); // MaJ Base de données
     }
 
     const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
@@ -222,6 +227,7 @@ export default function Play() {
   };
 
   const handleUseItem = async (item: any) => {
+    // 🔴 SÉCURITÉS
     if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
     if (campaign?.in_combat && !isMyTurn) return alert("Ce n'est pas votre tour !");
     if (campaign?.in_combat && hasAttacked) return alert("Déjà agi !");
@@ -244,20 +250,35 @@ export default function Play() {
     let healAmount = bonus;
     for (let i = 0; i < count; i++) healAmount += Math.floor(Math.random() * face) + 1; 
 
-    const newHp = Math.min(hp?.max || 10, (hp?.current || 0) + healAmount);
-    heal(healAmount);
-    removeItem(item.id);
+    // 🔴 MISE A JOUR ATOMIQUE INVENTAIRE ET HP (Pour éviter la désync)
+    const newHpValue = Math.min(hp?.max || 10, (hp?.current || 0) + healAmount);
     const newInventory = inventory.filter((i:any) => i.id !== item.id);
 
-    if (id) await supabase.from('characters').update({ hp: { max: hp?.max || 10, current: newHp }, inventory: newInventory }).eq('id', id);
+    // MaJ locale immédiate (stoppe les clignotements)
+    useCharacterStore.setState({ 
+      hp: { max: hp?.max || 10, current: newHpValue }, 
+      inventory: newInventory 
+    });
+
+    // MaJ base de données unique
+    if (id) {
+      await supabase.from('characters').update({ 
+        hp: { max: hp?.max || 10, current: newHpValue }, 
+        inventory: newInventory 
+      }).eq('id', id);
+    }
 
     let logMsg = `🧪 ${name} boit [${item.name}] (+${healAmount} PV).`;
     if (campaign?.in_combat && campaign.combat_state) {
       const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
-      const newCombatants = campaign.combat_state.combatants.map((c: any) => c.id === id ? { ...c, hp: newHp } : c);
+      const newCombatants = campaign.combat_state.combatants.map((c: any) => c.id === id ? { ...c, hp: newHpValue } : c);
       await supabase.from('campaigns').update({ combat_state: { turn_index: nextIndex, combatants: newCombatants } }).eq('id', campaign_id);
+      
+      const nextActor = campaign.combat_state.combatants[nextIndex];
+      logMsg += ` 🔔 Fin du tour, c'est à ${nextActor.name}.`;
       setHasAttacked(true);
     }
+    
     if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
     else addDiceLog(logMsg);
   };

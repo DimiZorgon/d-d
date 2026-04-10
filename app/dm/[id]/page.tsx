@@ -40,7 +40,6 @@ export default function DMDashboard() {
   
   const [targetPlayerId, setTargetPlayerId] = useState<string>("stash");
   const [dmTargetId, setDmTargetId] = useState<string | null>(null);
-  // NOTE: On supprime selectedMonster car on utilise désormais selectedDetail pour tout !
 
   const [spellLevelFilter, setSpellLevelFilter] = useState("all");
   const [spellClassFilter, setSpellClassFilter] = useState("all");
@@ -87,8 +86,12 @@ export default function DMDashboard() {
       }));
       const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
       combatState = { combatants: allCombatants, turn_index: 0 };
+    } else {
+      const survivingMonsters = combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0);
+      combatState = { combatants: survivingMonsters, turn_index: 0 };
     }
     await supabase.from("campaigns").update({ in_combat: inCombat, combat_state: combatState }).eq("id", id);
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 Le MD a ${inCombat ? 'LANCÉ LE COMBAT ⚔️' : 'TERMINÉ LE COMBAT 🕊️'}` });
     setIsActionPending(false);
   };
 
@@ -97,6 +100,8 @@ export default function DMDashboard() {
     if (!searchTerm) return;
     setIsSearching(true);
     let query = supabase.from(activeTab === "compendium" ? "items" : (activeTab === "grimoire" ? "spells" : "monsters")).select("*").ilike("name", `%${searchTerm}%`);
+    if (activeTab === 'grimoire' && spellLevelFilter !== "all") query = query.eq('level', parseInt(spellLevelFilter));
+    if (activeTab === 'grimoire' && spellClassFilter !== "all") query = query.contains('classes', JSON.stringify([spellClassFilter]));
     const { data } = await query.limit(30);
     if (data) setSearchResults(data);
     setIsSearching(false);
@@ -107,7 +112,6 @@ export default function DMDashboard() {
     const { data: mData } = await supabase.from('monsters').select('*').eq('index', monsterInfo.index).single();
     if (!mData) return setIsActionPending(false);
     
-    //  On importe TOUTES les données du monstre (...mData) pour la fiche détaillée
     const newMonster = { 
       ...mData,
       id: `monster-${Date.now()}`, 
@@ -158,13 +162,22 @@ export default function DMDashboard() {
   };
 
   const handleAddXP = async (charId: string, xp: number, name: string) => {
-    const amt = parseInt(window.prompt("XP ?") || "0");
-    if (amt) await updateCharacterStat(charId, { xp: xp + amt });
+    const amt = parseInt(window.prompt(`XP à ajouter à ${name} ?`) || "0");
+    if (amt) await updateCharacterStat(charId, { xp: (xp || 0) + amt });
   };
 
   const handleAddCurrency = async (charId: string, cur: any, name: string, coin: string) => {
     const amt = parseInt(window.prompt(`Nombre de ${coin.toUpperCase()} ?`) || "0");
     if (amt) await updateCharacterStat(charId, { currency: { ...cur, [coin]: (cur[coin] || 0) + amt } });
+  };
+
+  const togglePlayerAbsence = async (charId: string, currentStatus: boolean) => {
+    await updateCharacterStat(charId, { is_absent: !currentStatus });
+  };
+
+  const removePlayer = async (charId: string) => {
+    if (!window.confirm("Expulser ce joueur ?")) return;
+    await supabase.from('characters').update({ campaign_id: null }).eq('id', charId);
   };
 
   const nextTurn = async () => {
@@ -173,11 +186,16 @@ export default function DMDashboard() {
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, turn_index: nextIdx } }).eq("id", id);
   };
 
+  const handleSendLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dmMessage.trim()) return;
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👑 MD : ${dmMessage}` });
+    setDmMessage("");
+  };
+
   const updateMonsterHp = async (mid: string, d: number) => {
     let newCombats = campaign.combat_state.combatants.map((c: any) => c.id === mid ? { ...c, hp: Math.max(0, Math.min(c.max_hp, c.hp + d)) } : c);
-    // Si les PV tombent à 0 via le MD, on retire le monstre.
     newCombats = newCombats.filter((c: any) => !c.is_monster || c.hp > 0);
-    
     const alive = newCombats.filter((c: any) => c.is_monster && c.hp > 0).length;
     await supabase.from("campaigns").update({ in_combat: alive > 0, combat_state: { ...campaign.combat_state, combatants: newCombats, turn_index: alive > 0 ? campaign.combat_state.turn_index : 0 } }).eq("id", id);
   };
@@ -188,32 +206,44 @@ export default function DMDashboard() {
     await supabase.from("campaigns").update({ in_combat: alive > 0, combat_state: { ...campaign.combat_state, combatants: newCombats, turn_index: alive > 0 ? campaign.combat_state.turn_index : 0 } }).eq("id", id);
   };
 
-  const handleMonsterAttack = async (act: any, monster: any) => {
+  const handleMonsterAttack = async (action: any, monster: any) => {
     if (!dmTargetId) return alert("Ciblez un joueur !");
+    
+    // 🔴 SÉCURITÉ : Vérification du tour pour le MD
+    if (campaign?.in_combat && campaign.combat_state) {
+      const currentActor = campaign.combat_state.combatants[campaign.combat_state.turn_index];
+      if (currentActor?.id !== monster.id) {
+        if (!window.confirm(`⚠️ Ce n'est pas le tour de ${monster.name} ! Voulez-vous vraiment attaquer hors-tour ?`)) return;
+      }
+    }
+
     const target = characters.find(c => c.id === dmTargetId) || campaign.combat_state.combatants.find((c:any) => c.id === dmTargetId);
     if (!target) return;
     const roll = Math.floor(Math.random() * 20) + 1;
-    const total = roll + (act.attack_bonus || 0);
+    const total = roll + (action.attack_bonus || 0);
     const targetAC = target.armorClass || target.ac || 10;
+    
     let updatedCombatants = [...campaign.combat_state.combatants];
+    let logMsg = `👹 ${monster.name} attaque ${target.name} avec [${action.name}]. Jet: ${roll}+${action.attack_bonus || 0}=${total}. `;
+    
     if (roll === 20 || total >= targetAC) {
       const dmg = Math.floor(Math.random() * 8) + 4;
+      logMsg += `🩸 Touché ! Dégâts: ${dmg}. `;
       if (target.is_monster) { 
-          updatedCombatants = updatedCombatants.map((c:any) => c.id === target.id ? { ...c, hp: Math.max(0, c.hp - dmg) } : c); 
-      } 
-      else { 
+        updatedCombatants = updatedCombatants.map((c:any) => c.id === target.id ? { ...c, hp: Math.max(0, c.hp - dmg) } : c); 
+      } else { 
         const newHp = Math.max(0, (target.hp?.current || 0) - dmg);
         await supabase.from('characters').update({ hp: { ...target.hp, current: newHp } }).eq('id', target.id);
         updatedCombatants = updatedCombatants.map((c:any) => c.id === target.id ? { ...c, hp: newHp } : c);
       }
-    }
-    
-    // Si un monstre tue un autre monstre
+    } else { logMsg += `🛡️ Raté ! (CA: ${targetAC}).`; }
+
     updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
+    const alive = updatedCombatants.filter((c:any) => c.is_monster).length;
     
-    const alive = updatedCombatants.filter((c:any) => c.is_monster && c.hp > 0).length;
     const nextIdx = (campaign.combat_state.turn_index + 1) % (updatedCombatants.length || 1);
     await supabase.from('campaigns').update({ in_combat: alive > 0, combat_state: { turn_index: alive > 0 ? nextIdx : 0, combatants: updatedCombatants } }).eq('id', id);
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: logMsg });
   };
 
   if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Chargement...</div>;
@@ -231,24 +261,21 @@ export default function DMDashboard() {
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-purple-900/50 text-purple-300 px-4 py-2 rounded-lg font-bold">📜 Journal</button>
         </header>
 
-        {/* On utilise bien setSelectedDetail pour ouvrir la grande modale */}
         {campaign?.in_combat && <DMTimeline campaign={campaign} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={setSelectedDetail} />}
         
-        {/* Ajout de handleMonsterAttack à la modale */}
         <DMItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} handleSpawnMonster={handleSpawnMonster} handleDistributeLoot={handleDistributeLoot} transactionMode={transactionMode} setTransactionMode={setTransactionMode} customPrice={customPrice} setCustomPrice={setCustomPrice} targetPlayerId={targetPlayerId} setTargetPlayerId={setTargetPlayerId} characters={characters} handleMonsterAttack={handleMonsterAttack} />
 
-        {/* removeMonster n'était pas envoyé */}
         {activeTab === 'campaign' && <TabCampaign campaign={campaign} toggleCombat={toggleCombat} characters={characters} removeMonster={removeMonster} />}
         
         {activeTab === 'monsters' && <TabBestiary handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === 'stash' && <TabStash campaign={campaign} setSelectedDetail={setSelectedDetail} />}
         {(activeTab === 'compendium' || activeTab === 'grimoire') && <TabGrimoireCompendium activeTab={activeTab} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
-        {activeChar && <TabPlayer activeChar={activeChar} togglePlayerAbsence={() => {}} removePlayer={() => {}} handleAddXP={handleAddXP} handleAddCurrency={handleAddCurrency} updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem} />}
+        {activeChar && <TabPlayer activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence} removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddCurrency={handleAddCurrency} updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem} />}
         {activeTab === 'map' && <MapTab campaign={campaign} id={id} />}
       </section>
 
       <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 ${logsOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-        <DMSidebarLogs logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={() => {}} />
+        <DMSidebarLogs logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog} />
       </div>
     </main>
   );
