@@ -179,14 +179,24 @@ export default function DMDashboard() {
 
   const handleSearch = async (e: React.FormEvent, table: string) => {
     e.preventDefault();
-    if (!searchTerm.trim()) return;
+    
+    const hasSearchText = searchTerm.trim() !== "";
+    const hasLevelFilter = spellLevelFilter !== "" && spellLevelFilter !== "all";
+    const hasClassFilter = spellClassFilter !== "" && spellClassFilter !== "all";
+
+    if (!hasSearchText && !hasLevelFilter && !hasClassFilter) return;
+    
     setIsSearching(true);
-    let query = supabase.from(table).select("*").ilike('name', `%${searchTerm}%`);
+    let query = supabase.from(table).select("*");
+    
+    if (hasSearchText) query = query.ilike('name', `%${searchTerm}%`);
+
     if (table === 'spells') {
-      if (spellLevelFilter) query = query.eq('level', parseInt(spellLevelFilter));
-      if (spellClassFilter) query = query.contains('classes', `[{"name": "${spellClassFilter}"}]`);
+      if (hasLevelFilter) query = query.eq('level', parseInt(spellLevelFilter));
+      if (hasClassFilter) query = query.filter('classes', 'cs', `["${spellClassFilter}"]`);
     }
-    const { data } = await query.limit(20);
+    
+    const { data } = await query.limit(50);
     setSearchResults(data || []);
     setIsSearching(false);
   };
