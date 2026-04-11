@@ -1,5 +1,7 @@
 import React from "react";
 
+import { CONDITIONS_DB } from "../../../lib/conditionEngine";
+
 export default function DMItemDetailModal({
   selectedDetail,
   setSelectedDetail,
@@ -12,14 +14,15 @@ export default function DMItemDetailModal({
   targetPlayerId,
   setTargetPlayerId,
   characters,
-  handleMonsterAttack
+  handleMonsterAttack,
+  handleAddConditionToCombatant,
+  handleRemoveConditionFromCombatant
 }: any) {
   if (!selectedDetail) return null;
 
   const isMonster = selectedDetail.hit_points !== undefined || selectedDetail.is_monster || selectedDetail.challenge_rating !== undefined;
   const inTimeline = selectedDetail.initiative !== undefined; 
 
-  // Sécurités anti-crash
   const formatList = (arr: any) => {
     if (!arr || !Array.isArray(arr) || arr.length === 0) return "Aucun";
     if (typeof arr[0] === "string") return arr.join(", ");
@@ -27,7 +30,6 @@ export default function DMItemDetailModal({
     return "Aucun";
   };
 
-  const safeArray = (arr: any) => Array.isArray(arr) ? arr : [];
   const hasItems = (arr: any) => Array.isArray(arr) && arr.length > 0;
 
   return (
@@ -43,13 +45,12 @@ export default function DMItemDetailModal({
               
               <div className="border-y-2 border-red-900/50 py-3 mb-4 space-y-1 text-slate-300">
                 <p><strong className="text-red-400">Classe d'Armure (CA) :</strong> {Array.isArray(selectedDetail.armor_class) ? selectedDetail.armor_class[0]?.value : selectedDetail.ac || 10}</p>
-                <p><strong className="text-red-400">Points de Vie :</strong> {selectedDetail.hit_points || selectedDetail.max_hp} {selectedDetail.hit_dice ? `(${selectedDetail.hit_dice})` : ''}</p>
+                <p><strong className="text-red-400">Points de Vie :</strong> {selectedDetail.hp !== undefined ? selectedDetail.hp : selectedDetail.hit_points} {selectedDetail.hit_dice ? `(${selectedDetail.hit_dice})` : ''}</p>
                 <p><strong className="text-red-400">Vitesse :</strong> {Object.entries(selectedDetail.speed || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
               </div>
 
               <div className="grid grid-cols-6 gap-2 mb-4 bg-slate-950 p-3 rounded-lg border border-red-900/30 text-center">
                 {['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].map(stat => {
-                  // Recherche la stat (ex: 'str' ou 'strength')
                   const val = selectedDetail.stats?.[stat.toLowerCase()] || selectedDetail[stat.toLowerCase()] || 10;
                   const mod = Math.floor((val - 10) / 2);
                   return (
@@ -106,14 +107,51 @@ export default function DMItemDetailModal({
                 </div>
               )}
 
-              {hasItems(selectedDetail.legendary_actions) && (
-                <div className="mb-4">
-                  <h3 className="text-xl font-bold border-b border-red-900/50 pb-1 mb-2 text-amber-500">Actions Légendaires</h3>
-                  {selectedDetail.legendary_actions.map((act: any, idx: number) => (
-                    <p key={idx} className="text-sm text-slate-300 mb-2"><strong className="text-slate-100">{act.name}.</strong> {act.desc}</p>
-                  ))}
+              {inTimeline && (
+                <div className="mt-6 border-t border-red-900/30 pt-4">
+                  <h3 className="text-sm font-black text-red-400 uppercase mb-3">États & Altérations</h3>
+                  
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {(!selectedDetail.active_conditions || selectedDetail.active_conditions.length === 0) ? (
+                      <p className="text-xs text-slate-500 italic">Sain et sauf (aucune condition).</p>
+                    ) : (
+                      selectedDetail.active_conditions.map((cond: any, idx: number) => (
+                        <div key={idx} className="flex items-center gap-1 bg-red-950 border border-red-500 text-red-200 px-2 py-1 rounded text-[10px] font-bold">
+                          {cond.name}
+                          <button 
+                            onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)}
+                            className="hover:text-white ml-1"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <select id="dmConditionSelect" className="flex-1 bg-slate-950 border border-slate-700 text-slate-300 text-xs rounded p-2 focus:outline-none focus:border-red-500">
+                      <option value="">-- Infliger un état --</option>
+                      {Object.values(CONDITIONS_DB).map((c: any) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                    <button 
+                      onClick={() => {
+                        const select = document.getElementById('dmConditionSelect') as HTMLSelectElement;
+                        if (select.value) {
+                          handleAddConditionToCombatant(selectedDetail.id, select.value);
+                          select.value = "";
+                        }
+                      }}
+                      className="bg-red-700 hover:bg-red-600 text-white text-[10px] font-black px-3 py-1 rounded transition-colors"
+                    >
+                      OK
+                    </button>
+                  </div>
                 </div>
               )}
+
             </div>
 
             {!inTimeline && (
@@ -128,7 +166,6 @@ export default function DMItemDetailModal({
           <>
             <h2 className="text-3xl font-black mb-2 text-purple-500 pr-6">{selectedDetail.name}</h2>
             
-            {/* LECTURE SÉCURISÉE DE LA DESCRIPTION POUR LE MD */}
             {selectedDetail.description && (
               <div className="text-slate-300 text-sm max-h-[30vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 my-4 bg-slate-950 p-4 rounded-lg border border-slate-800 flex-1">
                 {Array.isArray(selectedDetail.description) 
@@ -139,29 +176,66 @@ export default function DMItemDetailModal({
               </div>
             )}
 
-            <div className="border-t border-slate-700 pt-4 shrink-0">
-                <div className="flex gap-2 mb-4 bg-slate-950 p-1 rounded-lg">
-                  <button onClick={() => setTransactionMode('give')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'give' ? 'bg-purple-600 text-white' : 'text-slate-500'}`}>DONNER</button>
-                  <button onClick={() => setTransactionMode('sell')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'sell' ? 'bg-yellow-600 text-white' : 'text-slate-500'}`}>VENDRE</button>
-                </div>
-
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Destinataire :</label>
-                <select value={targetPlayerId} onChange={e => setTargetPlayerId(e.target.value)} className="w-full bg-slate-800 border border-slate-600 rounded p-2 mb-3 text-sm text-white">
-                  <option value="stash">📦 Coffre de Groupe</option>
-                  {characters.map((c: any) => <option key={c.id} value={c.id}>👤 {c.name}</option>)}
-                </select>
-
-                {transactionMode === 'sell' && targetPlayerId !== 'stash' && (
-                  <div className="mb-4 animate-in slide-in-from-top-2">
-                    <label className="block text-[10px] font-bold text-yellow-600 uppercase mb-1">Prix de vente (po) :</label>
-                    <input type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-yellow-900/20 border border-yellow-700/50 rounded p-2 text-white font-mono focus:outline-none focus:border-yellow-500" />
+            {inTimeline && (
+                <div className="mt-4 border-t border-purple-900/30 pt-4 mb-4">
+                  <h3 className="text-sm font-black text-purple-400 uppercase mb-3">États du Joueur</h3>
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {(!selectedDetail.active_conditions || selectedDetail.active_conditions.length === 0) ? (
+                      <p className="text-xs text-slate-500 italic">Aucune condition.</p>
+                    ) : (
+                      selectedDetail.active_conditions.map((cond: any, idx: number) => (
+                        <div key={idx} className="flex items-center gap-1 bg-purple-950 border border-purple-500 text-purple-200 px-2 py-1 rounded text-[10px] font-bold">
+                          {cond.name}
+                          <button onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)} className="hover:text-white ml-1">×</button>
+                        </div>
+                      ))
+                    )}
                   </div>
-                )}
+                  <div className="flex gap-2">
+                    <select id="dmPlayerConditionSelect" className="flex-1 bg-slate-950 border border-slate-700 text-slate-300 text-xs rounded p-2 focus:outline-none focus:border-purple-500">
+                      <option value="">-- Infliger un état --</option>
+                      {Object.values(CONDITIONS_DB).map((c: any) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                    <button 
+                      onClick={() => {
+                        const select = document.getElementById('dmPlayerConditionSelect') as HTMLSelectElement;
+                        if (select.value) { handleAddConditionToCombatant(selectedDetail.id, select.value); select.value = ""; }
+                      }}
+                      className="bg-purple-700 hover:bg-purple-600 text-white text-[10px] font-black px-3 py-1 rounded transition-colors"
+                    >
+                      OK
+                    </button>
+                  </div>
+                </div>
+            )}
 
-                <button onClick={() => handleDistributeLoot(selectedDetail)} className={`w-full font-black py-3 rounded-lg transition-colors text-white shadow-lg ${transactionMode === 'sell' ? 'bg-yellow-600 hover:bg-yellow-500' : 'bg-purple-600 hover:bg-purple-500'}`}>
-                  {transactionMode === 'sell' ? `VENDRE (${customPrice} po)` : 'DONNER'}
-                </button>
-            </div>
+            {!inTimeline && (
+              <div className="border-t border-slate-700 pt-4 shrink-0">
+                  <div className="flex gap-2 mb-4 bg-slate-950 p-1 rounded-lg">
+                    <button onClick={() => setTransactionMode('give')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'give' ? 'bg-purple-600 text-white' : 'text-slate-500'}`}>DONNER</button>
+                    <button onClick={() => setTransactionMode('sell')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'sell' ? 'bg-yellow-600 text-white' : 'text-slate-500'}`}>VENDRE</button>
+                  </div>
+
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Destinataire :</label>
+                  <select value={targetPlayerId} onChange={e => setTargetPlayerId(e.target.value)} className="w-full bg-slate-800 border border-slate-600 rounded p-2 mb-3 text-sm text-white">
+                    <option value="stash">📦 Coffre de Groupe</option>
+                    {characters.map((c: any) => <option key={c.id} value={c.id}>👤 {c.name}</option>)}
+                  </select>
+
+                  {transactionMode === 'sell' && targetPlayerId !== 'stash' && (
+                    <div className="mb-4 animate-in slide-in-from-top-2">
+                      <label className="block text-[10px] font-bold text-yellow-600 uppercase mb-1">Prix de vente (po) :</label>
+                      <input type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-yellow-900/20 border border-yellow-700/50 rounded p-2 text-white font-mono focus:outline-none focus:border-yellow-500" />
+                    </div>
+                  )}
+
+                  <button onClick={() => handleDistributeLoot(selectedDetail)} className={`w-full font-black py-3 rounded-lg transition-colors text-white shadow-lg ${transactionMode === 'sell' ? 'bg-yellow-600 hover:bg-yellow-500' : 'bg-purple-600 hover:bg-purple-500'}`}>
+                    {transactionMode === 'sell' ? `VENDRE (${customPrice} po)` : 'DONNER'}
+                  </button>
+              </div>
+            )}
           </>
         )}
       </div>

@@ -72,10 +72,19 @@ export default function TabPlayer({
             <div className="flex items-center justify-between lg:justify-end gap-3 mb-1">
               <span className="text-3xl font-mono font-bold text-blue-400">{currentXp}</span>
               <button 
-                onClick={() => handleAddXP(activeChar.id, currentXp, activeChar.name)} 
+                onClick={() => {
+                  // Prompt the DM for the XP amount
+                  const amountStr = prompt("Combien d'XP à ajouter/retirer ? (Ex: 50 ou -10)");
+                  if (amountStr) {
+                    const amount = parseInt(amountStr);
+                    if (!isNaN(amount)) {
+                       handleAddXP(activeChar.id, amount);
+                    }
+                  }
+                }} 
                 className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold px-2 py-1.5 rounded-lg transition-colors shadow-lg shrink-0"
               >
-                + XP
+                ± XP
               </button>
             </div>
             
@@ -100,7 +109,17 @@ export default function TabPlayer({
                   <span className={`text-[10px] font-black uppercase ${coin==='po'?'text-yellow-400':coin==='pp'?'text-slate-100':coin==='pa'?'text-slate-300':coin==='pe'?'text-blue-200':'text-orange-400'}`}>{coin}</span>
                   <span className="font-mono text-sm text-white mb-1">{activeChar.currency?.[coin] || 0}</span>
                   <button 
-                    onClick={() => handleAddCurrency(activeChar.id, activeChar.currency, activeChar.name, coin)} 
+                    onClick={() => {
+                       // Prompt the DM for the coin amount
+                       const amountStr = prompt(`Combien de ${coin.toUpperCase()} à ajouter/retirer ?`);
+                       if (amountStr) {
+                         const amount = parseInt(amountStr);
+                         if (!isNaN(amount)) {
+                            // Call handleAddCurrency with correct arguments: id, coinType, amount
+                            handleAddCurrency(activeChar.id, coin, amount);
+                         }
+                       }
+                    }} 
                     className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-0.5 rounded border border-slate-600"
                   >
                     ±
@@ -112,22 +131,28 @@ export default function TabPlayer({
         </div>
       </header>
       
-      {/* Reste du code inchangé (PV, Inventaire, Grimoire) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
-          <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-slate-200">❤️ Points de Vie</h3>
-          <div className="flex items-center justify-between bg-slate-950 p-4 rounded-xl border border-slate-800 mb-4">
-            <button onClick={() => updateCharacterStat(activeChar.id, { hp: { ...activeChar.hp, current: Math.max(0, activeChar.hp.current - 1) } })} className="w-12 h-12 bg-red-900/40 text-red-500 rounded-lg text-2xl font-black active:scale-95 transition-transform">-</button>
-            <div className="text-center">
-              <span className="text-4xl font-mono font-black text-white">{activeChar.hp?.current || 0}</span>
-              <span className="text-slate-600 text-xl ml-2">/ {activeChar.hp?.max || 0}</span>
+      <div className="flex flex-col gap-3">
+              <div className="flex justify-between items-center bg-slate-900 p-3 rounded-xl border border-red-900/50">
+                <span className="text-sm font-bold text-red-500">PV Actuels</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => updateCharacterStat(activeChar.id, 'hp.current', Math.max(0, (activeChar.hp?.current || 0) - 1))} className="bg-slate-800 text-red-500 font-black px-3 py-1 rounded hover:bg-slate-700">-</button>
+                  <span className="text-2xl font-black text-white w-12 text-center">{activeChar.hp?.current || 0}</span>
+                  <button onClick={() => updateCharacterStat(activeChar.id, 'hp.current', (activeChar.hp?.current || 0) + 1)} className="bg-slate-800 text-green-500 font-black px-3 py-1 rounded hover:bg-slate-700">+</button>
+                </div>
+              </div>
+              
+              <div className="flex justify-between items-center bg-slate-900 p-3 rounded-xl border border-slate-700">
+                <span className="text-sm font-bold text-slate-400">PV Max</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => updateCharacterStat(activeChar.id, 'hp.max', Math.max(1, (activeChar.hp?.max || 1) - 1))} className="bg-slate-800 text-red-500 font-black px-2 py-1 rounded hover:bg-slate-700">-</button>
+                  <span className="font-mono text-slate-300 w-8 text-center">{activeChar.hp?.max || 1}</span>
+                  <button onClick={() => updateCharacterStat(activeChar.id, 'hp.max', (activeChar.hp?.max || 1) + 1)} className="bg-slate-800 text-green-500 font-black px-2 py-1 rounded hover:bg-slate-700">+</button>
+                </div>
+              </div>
             </div>
-            <button onClick={() => updateCharacterStat(activeChar.id, { hp: { ...activeChar.hp, current: Math.min(activeChar.hp.max, activeChar.hp.current + 1) } })} className="w-12 h-12 bg-green-900/40 text-green-500 rounded-lg text-2xl font-black active:scale-95 transition-transform">+</button>
-          </div>
-        </div>
         
         {activeChar.resources && activeChar.resources.length > 0 && (
-          <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl md:col-span-2 mb-8">
+          <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl md:col-span-2 mb-8 mt-6">
             <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-slate-200">⚡ Ressources de Classe</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {activeChar.resources.map((res: any, idx: number) => (
@@ -136,8 +161,9 @@ export default function TabPlayer({
                   <div className="flex items-center gap-2">
                     <button 
                       onClick={async () => {
+                        // The entire resources array needs to be sent to updateCharacterStat, not just the field string
                         const newRes = activeChar.resources.map((r:any) => r.id === res.id ? { ...r, current: Math.max(0, r.current - 1) } : r);
-                        await updateCharacterStat(activeChar.id, { resources: newRes });
+                        await updateCharacterStat(activeChar.id, 'resources', newRes);
                       }} 
                       className="w-6 h-6 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded flex items-center justify-center font-bold"
                     >-</button>
@@ -145,7 +171,7 @@ export default function TabPlayer({
                     <button 
                       onClick={async () => {
                         const newRes = activeChar.resources.map((r:any) => r.id === res.id ? { ...r, current: Math.min(r.max, r.current + 1) } : r);
-                        await updateCharacterStat(activeChar.id, { resources: newRes });
+                        await updateCharacterStat(activeChar.id, 'resources', newRes);
                       }} 
                       className="w-6 h-6 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded flex items-center justify-center font-bold"
                     >+</button>
@@ -156,7 +182,7 @@ export default function TabPlayer({
           </div>
         )}
 
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl md:col-span-2">
+        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl md:col-span-2 mt-6">
           <div className="flex flex-col md:flex-row gap-8">
             <div className="flex-1">
               <h3 className="text-sm font-bold text-amber-500 mb-3 uppercase border-b border-amber-900/30 pb-2">Sac à dos</h3>
@@ -165,7 +191,7 @@ export default function TabPlayer({
                 {activeChar.inventory?.map((item: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-slate-800 px-3 py-2 rounded-lg text-xs text-slate-200 border border-slate-700">
                     <span className="truncate pr-2 font-bold">{item.name}</span>
-                    <button onClick={() => removePlayerItem(activeChar.id, idx, 'inventory')} className="text-red-500 hover:text-red-400 font-bold px-2 text-lg leading-none">×</button>
+                    <button onClick={() => removePlayerItem(activeChar.id, item.id)} className="text-red-500 hover:text-red-400 font-bold px-2 text-lg leading-none">×</button>
                   </div>
                 ))}
               </div>
@@ -177,14 +203,14 @@ export default function TabPlayer({
                 {activeChar.spells?.map((spell: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-slate-800 px-3 py-2 rounded-lg text-xs text-slate-200 border border-slate-700">
                     <span className="truncate pr-2 font-bold">{spell.name}</span>
-                    <button onClick={() => removePlayerItem(activeChar.id, idx, 'spells')} className="text-red-500 hover:text-red-400 font-bold px-2 text-lg leading-none">×</button>
+                    <button onClick={() => removePlayerItem(activeChar.id, spell.id)} className="text-red-500 hover:text-red-400 font-bold px-2 text-lg leading-none">×</button>
                   </div>
                 ))}
               </div>
             </div>
           </div>
         </div>
-      </div>
+      
     </div>
   );
 }

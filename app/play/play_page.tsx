@@ -15,6 +15,7 @@ import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
 import MapTab from "../components/play/MapTab";
 import LevelUpModal from "../components/play/LevelUpModal"; 
+import { checkAdvantage, getDamageBonus, filterActiveConditions } from "../../lib/conditionEngine";
 
 const CLASS_MAP: Record<string, string> = {
   "Guerrier": "Fighter",
@@ -153,13 +154,23 @@ export default function Play() {
   const handleEndTurn = async () => {
     if (!campaign?.combat_state || !campaign_id) return;
     setIsActionPending(true);
-    const nextIndex = (campaign.combat_state.turn_index + 1) % campaign.combat_state.combatants.length;
-    const newState = { ...campaign.combat_state, turn_index: nextIndex };
+    const combatants = campaign.combat_state.combatants;
+    const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
+    
+    let currentRound = campaign.combat_state.round || 1;
+    if (nextIndex === 0) currentRound++;
+
+    const newState = { ...campaign.combat_state, turn_index: nextIndex, round: currentRound };
     const nextActor = newState.combatants[nextIndex];
     setCampaign({ ...campaign, combat_state: newState });
-    const { error } = await supabase.from("campaigns").update({ combat_state: newState }).eq("id", campaign_id);
-    if (error) alert("🚨 Erreur BDD : " + error.message);
-    await supabase.from("campaign_logs").insert({ campaign_id, message: `🔔 Fin du tour de ${name}. C'est à ${nextActor.name} !` });
+    
+    await supabase.from("campaigns").update({ combat_state: newState }).eq("id", campaign_id);
+    
+    if (nextIndex === 0) {
+      await supabase.from("campaign_logs").insert({ campaign_id, message: `🔔 -- DÉBUT DU ROUND ${currentRound} -- C'est à ${nextActor.name}.` });
+    } else {
+      await supabase.from("campaign_logs").insert({ campaign_id, message: `🔔 Fin du tour de ${name}. C'est à ${nextActor.name} !` });
+    }
     setIsActionPending(false);
   };
 
@@ -194,8 +205,8 @@ export default function Play() {
   };
 
   const handleWeaponAttack = async (weapon: any) => {
-    // 🔴 SÉCURITÉ ANTI-TRICHE
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour pour attaquer !");
+    if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà fait une action d'attaque ce tour-ci !");
     if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
     
     const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
@@ -206,19 +217,31 @@ export default function Play() {
     const isRanged = propsString.includes("range") || weapon.weapon_range === "Ranged";
 
     let statToUse = stats.str;
-    if (isRanged && !isFinesse) statToUse = stats.dex;
-    else if (isFinesse && stats.dex > stats.str) statToUse = stats.dex;
+    let statName = "str"; 
+    if (isRanged && !isFinesse) { statToUse = stats.dex; statName = "dex"; }
+    else if (isFinesse && stats.dex > stats.str) { statToUse = stats.dex; statName = "dex"; }
+
+    const attackType = isRanged ? `attack.ranged.${statName}` : `attack.melee.${statName}`;
+    const damageType = isRanged ? `ranged.${statName}` : `melee.${statName}`;
+    
+    const currentRound = campaign?.combat_state?.round || 1;
+    const activeConds = filterActiveConditions(useCharacterStore.getState().conditions || [], currentRound);
+
+    const engineCondition = checkAdvantage(activeConds, attackType);
+    let finalRollCondition = rollCondition;
+    if (rollCondition === 'normal' && engineCondition !== 'normal') finalRollCondition = engineCondition;
 
     const mod = calculateModifier(statToUse);
     const prof = calculateProficiencyBonus(level);
     const attackBonus = mod + prof;
 
-    const { baseRoll } = rollD20Condition(rollCondition);
+    const { baseRoll } = rollD20Condition(finalRollCondition);
     setRollCondition('normal'); 
 
     const totalHit = baseRoll + attackBonus;
     const targetAC = target.ac || 10;
     let logMsg = `⚔️ ${name} attaque ${target.name} avec [${weapon.name}]. Jet: ${baseRoll}+${attackBonus}=${totalHit}. `;
+    
     let updatedCombatants = [...campaign.combat_state.combatants];
     let monsterKilled = false;
     let gainedXp = 0;
@@ -231,7 +254,14 @@ export default function Play() {
 
       let damage = 0;
       for(let i=0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+      
       damage = Math.max(0, damage + mod);
+
+      const engineBonusDamage = getDamageBonus(activeConds, damageType);
+      if (engineBonusDamage > 0) {
+        damage += engineBonusDamage;
+        logMsg += `(+${engineBonusDamage} bonus) `;
+      }
 
       logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🩸 Touché ! Dégâts : ${damage}.`;
 
@@ -257,23 +287,31 @@ export default function Play() {
       logMsg += `🛡️ Raté ! (CA: ${targetAC}).`;
     }
 
-    // 🔴 MISE A JOUR XP ATOMIQUE
     if (monsterKilled) {
       updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
       logMsg += ` 💀 ${target.name} meurt ! ${name} gagne ${gainedXp} XP.`;
-      
       const newXp = (xp || 0) + gainedXp;
-      useCharacterStore.setState({ xp: newXp }); // MaJ locale instantanée
-      await supabase.from('characters').update({ xp: newXp }).eq('id', id); // MaJ Base de données
+      useCharacterStore.setState({ xp: newXp });
+      await supabase.from('characters').update({ xp: newXp }).eq('id', id);
     }
 
+    // PASSAGE AU TOUR SUIVANT AUTOMATIQUE POUR LE JOUEUR
     const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
     if (aliveMonsters.length === 0) {
       logMsg += ` 🏆 Victoire ! FIN DU COMBAT.`;
-      await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants }, in_combat: false }).eq('id', campaign_id);
+      await supabase.from('campaigns').update({ 
+        combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants }, 
+        in_combat: false 
+      }).eq('id', campaign_id);
     } else {
       const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
-      await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, turn_index: nextIndex, combatants: updatedCombatants } }).eq('id', campaign_id);
+      let currentRound = campaign.combat_state.round || 1;
+      if (nextIndex === 0) currentRound++;
+      
+      await supabase.from('campaigns').update({ 
+        combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants } 
+      }).eq('id', campaign_id);
+      
       logMsg += ` 🔔 C'est à ${updatedCombatants[nextIndex].name}.`;
     }
     
@@ -300,8 +338,10 @@ export default function Play() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-200 flex flex-col md:flex-row h-screen overflow-hidden relative font-sans">
-      <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-slate-900 border-b border-blue-900/30">
-        <h1 className="text-xl font-black text-white truncate">{name}</h1>
+      
+      <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-slate-900 border-b border-blue-900/30 gap-2">
+        <a href="/dashboard" className="bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded text-sm font-bold shadow transition-colors">🏠</a>
+        <h1 className="text-xl font-black text-white truncate flex-1 text-center">{name}</h1>
         <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-sm font-bold shadow-lg">{logsOpen ? "Cacher" : "📜 Journal"}</button>
       </div>
 
@@ -310,7 +350,10 @@ export default function Play() {
 
       <section className="flex-1 p-4 md:p-8 flex flex-col gap-4 relative z-10 w-full h-full overflow-hidden">
         <header className="shrink-0 hidden md:flex justify-between items-center bg-slate-900/80 p-3 rounded-xl border border-slate-800 shadow-lg">
-          <h1 className="text-xl font-black text-white truncate px-2">{name}</h1>
+          <div className="flex items-center gap-4">
+            <a href="/dashboard" className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-4 py-2 rounded-lg font-bold shadow text-sm transition-colors">🏠 Retour à l'Auberge</a>
+            <h1 className="text-xl font-black text-white truncate px-2 border-l border-slate-700 pl-4">{name}</h1>
+          </div>
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold shadow-lg text-sm">📜 Journal & Dés</button>
         </header>
 
@@ -321,10 +364,10 @@ export default function Play() {
         )}
 
         <nav className="shrink-0 flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto no-scrollbar-mobile">
-          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>Fiche</button>
-          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`}>Compétences</button>
-          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'text-slate-400'}`}>Armurerie</button>
-          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'text-slate-400'}`}>Grimoire</button>
+          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>📇 Fiche</button>
+          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`}>💪🏻 Compétences</button>
+          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'text-slate-400'}`}>🛡️ Armurerie</button>
+          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'text-slate-400'}`}>📖 Grimoire</button>
           {campaign_id && <button onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'stash' ? 'bg-yellow-600 text-white' : 'text-slate-400'}`}>📦 Coffre</button>}
           {campaign_id && <button onClick={() => setActiveTab('map')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'map' ? 'bg-red-600 text-white' : 'text-slate-400'}`}>🗺️ Carte</button>}
         </nav>

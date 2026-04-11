@@ -205,14 +205,13 @@ export default function Play() {
   };
 
   const handleWeaponAttack = async (weapon: any) => {
-    // 1. Vérifications de base
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour pour attaquer !");
+    if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà fait une action d'attaque ce tour-ci !");
     if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
     
     const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
     if (!target) return alert("Cible introuvable.");
 
-    // 2. Analyse de l'arme (Finesse, Distance, Force ou Dextérité)
     const propsString = JSON.stringify(weapon.properties || []).toLowerCase();
     const isFinesse = propsString.includes("finesse");
     const isRanged = propsString.includes("range") || weapon.weapon_range === "Ranged";
@@ -222,7 +221,6 @@ export default function Play() {
     if (isRanged && !isFinesse) { statToUse = stats.dex; statName = "dex"; }
     else if (isFinesse && stats.dex > stats.str) { statToUse = stats.dex; statName = "dex"; }
 
-    // 3. 🔴 MOTEUR D'ÉTATS : Avantage sur l'attaque ?
     const attackType = isRanged ? `attack.ranged.${statName}` : `attack.melee.${statName}`;
     const damageType = isRanged ? `ranged.${statName}` : `melee.${statName}`;
     
@@ -233,7 +231,6 @@ export default function Play() {
     let finalRollCondition = rollCondition;
     if (rollCondition === 'normal' && engineCondition !== 'normal') finalRollCondition = engineCondition;
 
-    // 4. Calcul et Jet du D20
     const mod = calculateModifier(statToUse);
     const prof = calculateProficiencyBonus(level);
     const attackBonus = mod + prof;
@@ -249,19 +246,17 @@ export default function Play() {
     let monsterKilled = false;
     let gainedXp = 0;
 
-    // 5. Résolution de la Touche
     if (baseRoll === 20 || totalHit >= targetAC) {
       let diceCount = 1, face = 6;
       const dmgMatch = weapon.damage?.damage_dice?.match(/(\d+)d(\d+)/);
       if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
-      if (baseRoll === 20) diceCount *= 2; // Coup Critique : on double le nombre de dés !
+      if (baseRoll === 20) diceCount *= 2; 
 
       let damage = 0;
       for(let i=0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
       
       damage = Math.max(0, damage + mod);
 
-      // Dégâts bonus sur cette attaque ?
       const engineBonusDamage = getDamageBonus(activeConds, damageType);
       if (engineBonusDamage > 0) {
         damage += engineBonusDamage;
@@ -270,7 +265,6 @@ export default function Play() {
 
       logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🩸 Touché ! Dégâts : ${damage}.`;
 
-      // 6. Mise à jour des PV de la cible
       updatedCombatants = updatedCombatants.map((c: any) => {
         if (c.id === targetId) {
           if (c.is_monster) {
@@ -284,7 +278,6 @@ export default function Play() {
         return c;
       });
 
-      // Si c'est un joueur qui prend les dégâts, on met à jour sa propre ligne dans la BDD
       if (!target.is_monster) {
          await supabase.from('characters').select('hp').eq('id', targetId).single().then(async ({data}) => {
            if (data) await supabase.from('characters').update({ hp: { ...data.hp, current: Math.max(0, data.hp.current - damage) } }).eq('id', targetId);
@@ -294,7 +287,6 @@ export default function Play() {
       logMsg += `🛡️ Raté ! (CA: ${targetAC}).`;
     }
 
-    // 7. Gestion de la mort et de l'XP
     if (monsterKilled) {
       updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
       logMsg += ` 💀 ${target.name} meurt ! ${name} gagne ${gainedXp} XP.`;
@@ -303,7 +295,7 @@ export default function Play() {
       await supabase.from('characters').update({ xp: newXp }).eq('id', id);
     }
 
-    // 8. Fin du combat ou Passage au tour suivant
+    // PASSAGE AU TOUR SUIVANT AUTOMATIQUE POUR LE JOUEUR
     const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
     if (aliveMonsters.length === 0) {
       logMsg += ` 🏆 Victoire ! FIN DU COMBAT.`;
@@ -314,7 +306,7 @@ export default function Play() {
     } else {
       const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
       let currentRound = campaign.combat_state.round || 1;
-      if (nextIndex === 0) currentRound++; // Le round augmente si on revient au premier combattant
+      if (nextIndex === 0) currentRound++;
       
       await supabase.from('campaigns').update({ 
         combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants } 
@@ -323,7 +315,6 @@ export default function Play() {
       logMsg += ` 🔔 C'est à ${updatedCombatants[nextIndex].name}.`;
     }
     
-    // 9. Finalisation du tour
     setHasAttacked(true);
     addDiceLog(logMsg);
   };
@@ -373,10 +364,10 @@ export default function Play() {
         )}
 
         <nav className="shrink-0 flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto no-scrollbar-mobile">
-          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>Fiche</button>
-          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`}>Compétences</button>
-          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'text-slate-400'}`}>Armurerie</button>
-          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'text-slate-400'}`}>Grimoire</button>
+          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>📇 Fiche</button>
+          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`}>💪🏻 Compétences</button>
+          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'text-slate-400'}`}>🛡️ Armurerie</button>
+          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'text-slate-400'}`}>📖 Grimoire</button>
           {campaign_id && <button onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'stash' ? 'bg-yellow-600 text-white' : 'text-slate-400'}`}>📦 Coffre</button>}
           {campaign_id && <button onClick={() => setActiveTab('map')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'map' ? 'bg-red-600 text-white' : 'text-slate-400'}`}>🗺️ Carte</button>}
         </nav>

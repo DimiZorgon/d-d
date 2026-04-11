@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import { CONDITIONS_DB } from "../../../lib/conditionEngine";
 
-import DMTimeline from "../../components/dm/DMTimeline";
 import DMSidebarNav from "../../components/dm/DMSidebarNav";
 import DMSidebarLogs from "../../components/dm/DMSidebarLogs";
 import DMItemDetailModal from "../../components/dm/DMItemDetailModal";
@@ -27,66 +27,76 @@ export default function DMDashboard() {
   const [activeTab, setActiveTab] = useState<DMTab>("campaign");
   const [loading, setLoading] = useState(true);
 
-  const [isNavOpen, setIsNavOpen] = useState(false);
+  const [isNavOpen, setIsNavOpen] = useState(false); 
   const [logsOpen, setLogsOpen] = useState(false);
 
   const [logs, setLogs] = useState<any[]>([]);
   const [dmMessage, setDmMessage] = useState("");
-
-  const [searchTerm, setSearchTerm] = useState("");
+  
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [selectedDetail, setSelectedDetail] = useState<any>(null);
+  const [searchTerm, setSearchTerm] = useState("");
   
-  const [targetPlayerId, setTargetPlayerId] = useState<string>("stash");
-  const [dmTargetId, setDmTargetId] = useState<string | null>(null);
+  const [spellLevelFilter, setSpellLevelFilter] = useState<string>("");
+  const [spellClassFilter, setSpellClassFilter] = useState<string>("");
 
-  const [spellLevelFilter, setSpellLevelFilter] = useState("all");
-  const [spellClassFilter, setSpellClassFilter] = useState("all");
-  const [transactionMode, setTransactionMode] = useState<'give' | 'sell'>('give');
-  const [customPrice, setCustomPrice] = useState<number>(0);
+  const [selectedDetail, setSelectedDetail] = useState<any>(null);
+
+  const [dmTargetId, setDmTargetId] = useState<string | null>(null);
   const [isActionPending, setIsActionPending] = useState(false);
 
-  useEffect(() => {
-    if (window.innerWidth > 768) { setIsNavOpen(true); setLogsOpen(true); }
-  }, []);
+  const [transactionMode, setTransactionMode] = useState<'give'|'sell'>('give');
+  const [customPrice, setCustomPrice] = useState(0);
+  const [targetPlayerId, setTargetPlayerId] = useState<string>('stash');
 
   useEffect(() => {
-    const fetchCamp = async () => {
+    if (!id) return;
+    const fetchAll = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return router.push("/login");
-      const { data: c } = await supabase.from("campaigns").select("*").eq("id", id).single();
-      if (c && c.user_id !== user.id) { router.push("/dashboard"); return; }
-      if (c) setCampaign(c);
+
+      const { data: camp } = await supabase.from("campaigns").select("*").eq("id", id).single();
+      if (!camp || camp.user_id !== user.id) return router.push("/dashboard");
+      setCampaign(camp);
+
       const { data: chars } = await supabase.from("characters").select("*").eq("campaign_id", id);
       if (chars) setCharacters(chars);
-      const { data: lgs } = await supabase.from("campaign_logs").select("*").eq("campaign_id", id).order("created_at", { ascending: false }).limit(30);
-      if (lgs) setLogs(lgs);
+
+      const { data: logData } = await supabase.from("campaign_logs").select("*").eq("campaign_id", id).order("created_at", { ascending: false }).limit(50);
+      if (logData) setLogs(logData.reverse());
+
       setLoading(false);
     };
-    fetchCamp();
+    fetchAll();
 
-    const campChannel = supabase.channel(`camp-${id}`).on("postgres_changes", { event: "*", schema: "public", table: "campaigns", filter: `id=eq.${id}` }, (p: any) => { if (p.new) setCampaign(p.new); }).subscribe();
-    const charChannel = supabase.channel(`chars-${id}`).on("postgres_changes", { event: "*", schema: "public", table: "characters", filter: `campaign_id=eq.${id}` }, async () => {
-        const { data } = await supabase.from("characters").select("*").eq("campaign_id", id);
-        if (data) setCharacters(data);
+    const campSub = supabase.channel(`camp_${id}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, (payload) => {
+      setCampaign(payload.new);
     }).subscribe();
-    const logChannel = supabase.channel(`logs-${id}`).on("postgres_changes", { event: "INSERT", schema: "public", table: "campaign_logs", filter: `campaign_id=eq.${id}` }, (p: any) => { setLogs(prev => [p.new, ...prev].slice(0, 30)); }).subscribe();
-    return () => { supabase.removeChannel(campChannel); supabase.removeChannel(charChannel); supabase.removeChannel(logChannel); };
+
+    const charSub = supabase.channel(`chars_${id}`).on('postgres_changes', { event: '*', schema: 'public', table: 'characters', filter: `campaign_id=eq.${id}` }, async () => {
+      const { data } = await supabase.from("characters").select("*").eq("campaign_id", id);
+      if (data) setCharacters(data);
+    }).subscribe();
+
+    const logSub = supabase.channel(`logs_${id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'campaign_logs', filter: `campaign_id=eq.${id}` }, (payload) => {
+      setLogs((prev) => [...prev, payload.new].slice(-50));
+    }).subscribe();
+
+    return () => { supabase.removeChannel(campSub); supabase.removeChannel(charSub); supabase.removeChannel(logSub); };
   }, [id, router]);
 
   const toggleCombat = async () => {
     setIsActionPending(true);
     const inCombat = !campaign?.in_combat;
-    let combatState = campaign?.combat_state || { combatants: [], turn_index: 0, round: 1 }; // 🔴 Init Round
+    let combatState = campaign?.combat_state || { combatants: [], turn_index: 0, round: 1 };
     
     if (inCombat) {
       const playerCombatants = characters.filter(c => !c.is_absent).map(c => ({ 
           id: c.id, name: c.name, initiative: Math.floor(Math.random() * 20) + 1 + Math.floor(((c.stats?.dex || 10) - 10) / 2), is_monster: false, 
-          hp: c.hp?.current || 0, max_hp: c.hp?.max || 0, ac: c.armorClass || 10 
+          hp: c.hp?.current || 0, max_hp: c.hp?.max || 0, ac: c.armorClass || 10, active_conditions: [] 
       }));
       const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
-      combatState = { combatants: allCombatants, turn_index: 0, round: 1 }; // 🔴 Round 1 au début
+      combatState = { combatants: allCombatants, turn_index: 0, round: 1 };
     } else {
       const survivingMonsters = combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0);
       combatState = { combatants: survivingMonsters, turn_index: 0, round: 1 };
@@ -96,24 +106,9 @@ export default function DMDashboard() {
     setIsActionPending(false);
   };
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchTerm) return;
-    setIsSearching(true);
-    let query = supabase.from(activeTab === "compendium" ? "items" : (activeTab === "grimoire" ? "spells" : "monsters")).select("*").ilike("name", `%${searchTerm}%`);
-    if (activeTab === 'grimoire' && spellLevelFilter !== "all") query = query.eq('level', parseInt(spellLevelFilter));
-    if (activeTab === 'grimoire' && spellClassFilter !== "all") query = query.contains('classes', JSON.stringify([spellClassFilter]));
-    const { data } = await query.limit(30);
-    if (data) setSearchResults(data);
-    setIsSearching(false);
-  };
-
   const handleSpawnMonster = async (monsterInfo: any) => {
     setIsActionPending(true);
-    
     const mData = monsterInfo;
-    
-    // Calcul de l'initiative
     const dexScore = mData.stats?.dex || mData.dexterity || 10;
     const dexMod = Math.floor((dexScore - 10) / 2);
     
@@ -127,7 +122,8 @@ export default function DMDashboard() {
       max_hp: mData.hit_points, 
       ac: Array.isArray(mData.armor_class) ? mData.armor_class[0]?.value : (mData.ac || 10), 
       actions: mData.actions, 
-      stats: mData.stats 
+      stats: mData.stats,
+      active_conditions: []
     };
     
     const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
@@ -137,72 +133,21 @@ export default function DMDashboard() {
     setIsActionPending(false);
   };
 
-  const handleDistributeLoot = async (item: any) => {
-    setIsActionPending(true);
-    
-    // Le trieur intelligent
-    const isSpell = item.level !== undefined || item.school !== undefined;
-
-    if (targetPlayerId === 'stash') {
-      const newStash = [...(campaign?.shared_inventory || []), item];
-      await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', id);
-      await supabase.from('campaign_logs').insert({ campaign_id: id, message: `📦 Le MD a placé [${item.name}] dans le coffre de groupe.` });
-    } else {
-      const targetChar = characters.find(c => c.id === targetPlayerId);
-      if (targetChar) {
-        
-        // Gestion de l'Or (Vente)
-        if (transactionMode === 'sell') {
-          const gold = targetChar.currency?.po || 0;
-          if (gold < customPrice) { 
-            alert(`${targetChar.name} n'a pas assez d'or !`); 
-            return setIsActionPending(false); 
-          }
-          await supabase.from('characters').update({ currency: { ...targetChar.currency, po: gold - customPrice } }).eq('id', targetChar.id);
-          await supabase.from('campaign_logs').insert({ campaign_id: id, message: `💰 ${targetChar.name} a acheté [${item.name}] pour ${customPrice} po.` });
-        } else {
-          // Gestion du Don simple
-          await supabase.from('campaign_logs').insert({ campaign_id: id, message: `🎁 Le MD a donné [${item.name}] à ${targetChar.name}.` });
-        }
-
-        // Routage automatique (Grimoire vs Inventaire)
-        const listName = isSpell ? 'spells' : 'inventory';
-        const newItem = isSpell ? item : { ...item, id: Date.now().toString() };
-        
-        await supabase.from('characters').update({ 
-          [listName]: [...(targetChar[listName] || []), newItem] 
-        }).eq('id', targetChar.id);
-      }
-    }
-    setSelectedDetail(null);
-    setIsActionPending(false);
+  const updateMonsterHp = async (combatantId: string, delta: number) => {
+    if (!campaign?.combat_state) return;
+    const updated = campaign.combat_state.combatants.map((c: any) => 
+      c.id === combatantId ? { ...c, hp: Math.max(0, c.hp + delta) } : c
+    );
+    setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
+    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
   };
 
-  const updateCharacterStat = async (charId: string, updates: any) => { await supabase.from('characters').update(updates).eq('id', charId); };
-  const removePlayerItem = async (charId: string, idx: number, type: 'inventory' | 'spells') => {
-    const char = characters.find(c => c.id === charId);
-    if (!char) return;
-    const newList = [...char[type]]; newList.splice(idx, 1);
-    await updateCharacterStat(charId, { [type]: newList });
-  };
-
-  const handleAddXP = async (charId: string, xp: number, name: string) => {
-    const amt = parseInt(window.prompt(`XP à ajouter à ${name} ?`) || "0");
-    if (amt) await updateCharacterStat(charId, { xp: (xp || 0) + amt });
-  };
-
-  const handleAddCurrency = async (charId: string, cur: any, name: string, coin: string) => {
-    const amt = parseInt(window.prompt(`Nombre de ${coin.toUpperCase()} ?`) || "0");
-    if (amt) await updateCharacterStat(charId, { currency: { ...cur, [coin]: (cur[coin] || 0) + amt } });
-  };
-
-  const togglePlayerAbsence = async (charId: string, currentStatus: boolean) => {
-    await updateCharacterStat(charId, { is_absent: !currentStatus });
-  };
-
-  const removePlayer = async (charId: string) => {
-    if (!window.confirm("Expulser ce joueur ?")) return;
-    await supabase.from('characters').update({ campaign_id: null }).eq('id', charId);
+  const removeMonster = async (combatantId: string) => {
+    if (!campaign?.combat_state) return;
+    const updated = campaign.combat_state.combatants.filter((c: any) => c.id !== combatantId);
+    let newIndex = campaign.combat_state.turn_index;
+    if (newIndex >= updated.length) newIndex = 0;
+    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated, turn_index: newIndex } }).eq("id", id);
   };
 
   const nextTurn = async () => {
@@ -222,118 +167,335 @@ export default function DMDashboard() {
     }
   };
 
-  const handleSendLog = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendLog = async () => {
     if (!dmMessage.trim()) return;
-    await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👑 MD : ${dmMessage}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 MD: ${dmMessage}` });
     setDmMessage("");
   };
 
-  const updateMonsterHp = async (mid: string, d: number) => {
-    let newCombats = campaign.combat_state.combatants.map((c: any) => c.id === mid ? { ...c, hp: Math.max(0, Math.min(c.max_hp, c.hp + d)) } : c);
-    newCombats = newCombats.filter((c: any) => !c.is_monster || c.hp > 0);
-    const alive = newCombats.filter((c: any) => c.is_monster && c.hp > 0).length;
-    await supabase.from("campaigns").update({ in_combat: alive > 0, combat_state: { ...campaign.combat_state, combatants: newCombats, turn_index: alive > 0 ? campaign.combat_state.turn_index : 0 } }).eq("id", id);
+  const openMonsterDetail = (combatant: any) => {
+    setSelectedDetail(combatant);
   };
 
-  const removeMonster = async (mid: string) => {
-    const newCombats = campaign.combat_state.combatants.filter((c: any) => c.id !== mid);
-    const alive = newCombats.filter((c: any) => c.is_monster && c.hp > 0).length;
-    await supabase.from("campaigns").update({ in_combat: alive > 0, combat_state: { ...campaign.combat_state, combatants: newCombats, turn_index: alive > 0 ? campaign.combat_state.turn_index : 0 } }).eq("id", id);
+  const handleSearch = async (e: React.FormEvent, table: string) => {
+    e.preventDefault();
+    if (!searchTerm.trim()) return;
+    setIsSearching(true);
+    let query = supabase.from(table).select("*").ilike('name', `%${searchTerm}%`);
+    if (table === 'spells') {
+      if (spellLevelFilter) query = query.eq('level', parseInt(spellLevelFilter));
+      if (spellClassFilter) query = query.contains('classes', `[{"name": "${spellClassFilter}"}]`);
+    }
+    const { data } = await query.limit(20);
+    setSearchResults(data || []);
+    setIsSearching(false);
+  };
+
+  const handleDistributeLoot = async (item: any) => {
+    if (targetPlayerId === 'stash') {
+      const newStash = [...(campaign.shared_inventory || []), { ...item, id: `stash-${Date.now()}` }];
+      await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', id);
+      await supabase.from('campaign_logs').insert({ campaign_id: id, message: `👑 Le MD a ajouté [${item.name}] au coffre de groupe.` });
+    } else {
+      const char = characters.find(c => c.id === targetPlayerId);
+      if (!char) return;
+      if (transactionMode === 'sell') {
+         if ((char.currency?.po || 0) < customPrice) return alert(`${char.name} n'a pas assez d'or !`);
+         const newCurrency = { ...char.currency, po: char.currency.po - customPrice };
+         const newInventory = [...(char.inventory || []), { ...item, id: `item-${Date.now()}` }];
+         await supabase.from('characters').update({ currency: newCurrency, inventory: newInventory }).eq('id', targetPlayerId);
+         await supabase.from('campaign_logs').insert({ campaign_id: id, message: `🛒 ${char.name} a acheté [${item.name}] pour ${customPrice} po.` });
+      } else {
+         const isSpell = item.level !== undefined;
+         if (isSpell) {
+            const newSpells = [...(char.spells || []), { ...item, id: `spell-${Date.now()}` }];
+            await supabase.from('characters').update({ spells: newSpells }).eq('id', targetPlayerId);
+            await supabase.from('campaign_logs').insert({ campaign_id: id, message: `📖 ${char.name} a appris le sort [${item.name}].` });
+         } else {
+            const newInventory = [...(char.inventory || []), { ...item, id: `item-${Date.now()}` }];
+            await supabase.from('characters').update({ inventory: newInventory }).eq('id', targetPlayerId);
+            await supabase.from('campaign_logs').insert({ campaign_id: id, message: `🎁 Le MD a donné [${item.name}] à ${char.name}.` });
+         }
+      }
+    }
+    setSelectedDetail(null);
   };
 
   const handleMonsterAttack = async (action: any, monster: any) => {
-    if (!dmTargetId) return alert("Ciblez un joueur !");
-    
-    // 🔴 SÉCURITÉ : Vérification du tour pour le MD
-    if (campaign?.in_combat && campaign.combat_state) {
+    // VÉRIFICATION DU TOUR 
+    if (campaign?.in_combat) {
       const currentActor = campaign.combat_state.combatants[campaign.combat_state.turn_index];
       if (currentActor?.id !== monster.id) {
-        if (!window.confirm(`⚠️ Ce n'est pas le tour de ${monster.name} ! Voulez-vous vraiment attaquer hors-tour ?`)) return;
+        return alert(`Ce n'est pas le tour de ${monster.name} !`);
       }
     }
 
-    const target = characters.find(c => c.id === dmTargetId) || campaign.combat_state.combatants.find((c:any) => c.id === dmTargetId);
+    if (!dmTargetId) return alert("Ciblez un joueur dans la timeline d'abord !");
+    const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === dmTargetId);
     if (!target) return;
-    const roll = Math.floor(Math.random() * 20) + 1;
-    const total = roll + (action.attack_bonus || 0);
-    const targetAC = target.armorClass || target.ac || 10;
-    
-    let updatedCombatants = [...campaign.combat_state.combatants];
-    let logMsg = `👹 ${monster.name} attaque ${target.name} avec [${action.name}]. Jet: ${roll}+${action.attack_bonus || 0}=${total}. `;
-    
-    if (roll === 20 || total >= targetAC) {
-      const dmg = Math.floor(Math.random() * 8) + 4;
-      logMsg += `🩸 Touché ! Dégâts: ${dmg}. `;
-      if (target.is_monster) { 
-        updatedCombatants = updatedCombatants.map((c:any) => c.id === target.id ? { ...c, hp: Math.max(0, c.hp - dmg) } : c); 
-      } else { 
-        const newHp = Math.max(0, (target.hp?.current || 0) - dmg);
-        await supabase.from('characters').update({ hp: { ...target.hp, current: newHp } }).eq('id', target.id);
-        updatedCombatants = updatedCombatants.map((c:any) => c.id === target.id ? { ...c, hp: newHp } : c);
-      }
-    } else { logMsg += `🛡️ Raté ! (CA: ${targetAC}).`; }
 
-    updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
-    const alive = updatedCombatants.filter((c:any) => c.is_monster).length;
+    let logMsg = `⚔️ ${monster.name} utilise [${action.name}] sur ${target.name}. `;
+    let updatedCombatants = [...(campaign?.combat_state?.combatants || [])];
     
-    const nextIdx = (campaign.combat_state.turn_index + 1) % (updatedCombatants.length || 1);
-    await supabase.from('campaigns').update({ in_combat: alive > 0, combat_state: { turn_index: alive > 0 ? nextIdx : 0, combatants: updatedCombatants } }).eq('id', id);
-    await supabase.from('campaign_logs').insert({ campaign_id: id, message: logMsg });
+    const attackMatch = action.desc.match(/([+-]\d+)\s+to\s+hit/i);
+    
+    if (attackMatch) {
+      const bonus = parseInt(attackMatch[1]);
+      const roll = Math.floor(Math.random() * 20) + 1;
+      const total = roll + bonus;
+      logMsg += `Jet: ${roll}${bonus >= 0 ? '+' : ''}${bonus} = ${total}. `;
+      
+      const isHit = roll === 20 || total >= (target.ac || 10);
+      const isCrit = roll === 20;
+
+      if (isHit) {
+        const dmgMatch = action.desc.match(/\(([\d]+)d([\d]+)\s*([+-]\s*[\d]+)?\)/i);
+        let damage = 0;
+
+        if (dmgMatch) {
+          const diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
+          const face = parseInt(dmgMatch[2]);
+          const modifierStr = dmgMatch[3] ? dmgMatch[3].replace(/\s+/g, '') : "+0";
+          const modifier = parseInt(modifierStr);
+
+          for(let i = 0; i < diceCount; i++) {
+            damage += Math.floor(Math.random() * face) + 1;
+          }
+          damage = Math.max(0, damage + modifier);
+        } else {
+          const flatDmgMatch = action.desc.match(/Hit:\s*(\d+)/i);
+          if (flatDmgMatch) {
+            damage = parseInt(flatDmgMatch[1]) * (isCrit ? 2 : 1);
+          } else {
+            damage = 1; 
+          }
+        }
+
+        logMsg += isCrit ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🎯 Touché ! Dégâts : ${damage} 🩸.`;
+
+        // Appliquer les dégâts
+        updatedCombatants = updatedCombatants.map((c: any) => {
+          if (c.id === target.id) {
+            if (c.is_monster) {
+              return { ...c, hp: Math.max(0, c.hp - damage) };
+            } else {
+              return { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
+            }
+          }
+          return c;
+        });
+
+        // Mise à jour de la fiche du Joueur
+        if (!target.is_monster) {
+          const { data: charData } = await supabase.from('characters').select('hp').eq('id', target.id).single();
+          if (charData) {
+            await supabase.from('characters').update({ hp: { ...charData.hp, current: Math.max(0, charData.hp.current - damage) } }).eq('id', target.id);
+          }
+        }
+
+      } else {
+         logMsg += `🛡️ Raté ! (CA: ${target.ac || 10}).`;
+      }
+    } else {
+       logMsg += `⚡ Utilise sa capacité. (Les cibles doivent faire un jet de Sauvegarde).`;
+    }
+    
+    // PASSAGE AU TOUR SUIVANT AUTOMATIQUE POUR LE MD
+    let newTurnIndex = campaign.combat_state.turn_index;
+    let currentRound = campaign.combat_state.round || 1;
+
+    if (campaign?.in_combat && updatedCombatants.length > 0) {
+      newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+      if (newTurnIndex === 0) currentRound++;
+      logMsg += ` 🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
+    }
+
+    // Sauvegarde finale en BDD avec le nouveau tour
+    await supabase.from("campaigns").update({ 
+      combat_state: { ...campaign.combat_state, combatants: updatedCombatants, turn_index: newTurnIndex, round: currentRound } 
+    }).eq("id", id);
+    setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updatedCombatants, turn_index: newTurnIndex, round: currentRound } });
+
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: logMsg });
   };
 
-  if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Chargement...</div>;
+
+  const togglePlayerAbsence = async (charId: string, currentStatus: boolean) => {
+    await supabase.from('characters').update({ is_absent: !currentStatus }).eq('id', charId);
+  };
+  
+  // RESTAURATION: Exclure un joueur (Simple et fonctionnel)
+  const removePlayer = async (charId: string) => {
+    if(window.confirm("Bannir ce joueur de la campagne ?")) {
+       await supabase.from('characters').update({ campaign_id: null }).eq('id', charId);
+    }
+  };
+
+  // RESTAURATION: Boutons XP
+  const handleAddXP = async (charId: string, amount: number) => {
+    const char = characters.find(c => c.id === charId);
+    if (char) {
+      const newXp = (char.xp || 0) + amount;
+      await supabase.from('characters').update({ xp: newXp }).eq('id', charId);
+      await supabase.from('campaign_logs').insert({ campaign_id: id, message: `✨ ${char.name} reçoit ${amount} XP.` });
+    }
+  };
+
+  // RESTAURATION: Boutons Pièces
+  const handleAddCurrency = async (charId: string, coinType: string, amount: number) => {
+    const char = characters.find(c => c.id === charId);
+    if (char) {
+      const newCurrency = { ...char.currency, [coinType]: (char.currency[coinType] || 0) + amount };
+      await supabase.from('characters').update({ currency: newCurrency }).eq('id', charId);
+      await supabase.from('campaign_logs').insert({ campaign_id: id, message: `💰 ${char.name} reçoit ${amount} ${coinType.toUpperCase()}.` });
+    }
+  };
+
+  // RESTAURATION: Boutons PV et caractéristiques
+  const updateCharacterStat = async (charId: string, field: string, value: any) => {
+    const char = characters.find(c => c.id === charId);
+    if (!char) return;
+    
+    if (field.includes('.')) {
+      const [parent, child] = field.split('.');
+      const updatedParent = { ...char[parent], [child]: value };
+      await supabase.from('characters').update({ [parent]: updatedParent }).eq('id', charId);
+    } else {
+      await supabase.from('characters').update({ [field]: value }).eq('id', charId);
+    }
+  };
+
+  const removePlayerItem = async (charId: string, itemId: string) => {
+    const char = characters.find(c => c.id === charId);
+    if (char && char.inventory) {
+      const newInv = char.inventory.filter((i:any) => i.id !== itemId);
+      await supabase.from('characters').update({ inventory: newInv }).eq('id', charId);
+    }
+  };
+
+  const handleAddConditionToCombatant = async (combatantId: string, conditionId: string) => {
+    const def = CONDITIONS_DB[conditionId];
+    if (!def || !campaign?.combat_state) return;
+
+    const currentRound = campaign.combat_state.round || 1;
+    const newCondition = { id: def.id, name: def.name, startRound: currentRound, durationRounds: def.duration };
+
+    const updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
+      if (c.id === combatantId) {
+        const existing = c.active_conditions || [];
+        return { ...c, active_conditions: [...existing, newCondition] };
+      }
+      return c;
+    });
+
+    const newCombatState = { ...campaign.combat_state, combatants: updatedCombatants };
+    setCampaign({ ...campaign, combat_state: newCombatState });
+    await supabase.from('campaigns').update({ combat_state: newCombatState }).eq('id', id);
+  };
+
+  const handleRemoveConditionFromCombatant = async (combatantId: string, conditionIndex: number) => {
+    if (!campaign?.combat_state) return;
+
+    const updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
+      if (c.id === combatantId) {
+        const filtered = (c.active_conditions || []).filter((_: any, i: number) => i !== conditionIndex);
+        return { ...c, active_conditions: filtered };
+      }
+      return c;
+    });
+
+    const newCombatState = { ...campaign.combat_state, combatants: updatedCombatants };
+    setCampaign({ ...campaign, combat_state: newCombatState });
+    await supabase.from('campaigns').update({ combat_state: newCombatState }).eq('id', id);
+  };
+
+  if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-purple-500 font-black text-2xl animate-pulse">Chargement du Donjon...</div>;
+
   const activeChar = characters.find(c => c.id === activeTab);
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-200 flex h-screen overflow-hidden font-sans relative">
-      <div className={`fixed inset-y-0 left-0 z-50 transform transition-transform duration-300 ${isNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <DMSidebarNav campaign={campaign} activeTab={activeTab} setActiveTab={setActiveTab} characters={characters} setSearchResults={setSearchResults} />
+    <main className="min-h-screen bg-slate-950 text-slate-200 flex overflow-hidden font-sans selection:bg-purple-500/30 relative">
+      
+      {/* RESTAURATION : Menu de gauche classique */}
+      <div className={`fixed inset-y-0 left-0 z-50 h-full w-64 bg-slate-900 shadow-2xl border-r border-slate-800 transform transition-transform duration-300 ease-in-out ${isNavOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <DMSidebarNav campaign={campaign} activeTab={activeTab} setActiveTab={setActiveTab} setSearchResults={setSearchResults} characters={characters} />
       </div>
 
-      <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col h-full transition-all ${isNavOpen ? 'md:ml-64' : ''} ${logsOpen ? 'md:mr-80' : ''}`}>
-        <header className="flex justify-between items-center mb-6 bg-slate-900/50 p-2 rounded-xl border border-slate-800">
-          <button onClick={() => setIsNavOpen(!isNavOpen)} className="bg-slate-800 text-slate-300 px-4 py-2 rounded-lg font-bold">☰ Menu</button>
+      {/* RESTAURATION : Le centre qui est décalé par les menus (ml-64 pour la gauche, mr-80 pour la droite) */}
+      <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col h-full w-full transition-all duration-300 ${isNavOpen ? 'md:ml-64' : ''} ${logsOpen ? 'md:mr-80' : ''}`}>
+        
+        <header className="flex justify-between items-center mb-6 bg-slate-900/50 p-2 rounded-xl border border-slate-800 shrink-0">
+          <div className="flex gap-2">
+            <button onClick={() => setIsNavOpen(!isNavOpen)} className="bg-slate-800 text-slate-300 px-4 py-2 rounded-lg font-bold">
+              ☰ {isNavOpen ? 'Fermer' : 'Menu'}
+            </button>
+            <a href="/dashboard" className="md:hidden bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg font-bold transition-colors">🏠 Auberge</a>
+          </div>
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-purple-900/50 text-purple-300 px-4 py-2 rounded-lg font-bold">📜 Journal</button>
         </header>
 
-        {campaign?.in_combat && <DMTimeline campaign={campaign} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={setSelectedDetail} />}
-        
-        <DMItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} handleSpawnMonster={handleSpawnMonster} handleDistributeLoot={handleDistributeLoot} transactionMode={transactionMode} setTransactionMode={setTransactionMode} customPrice={customPrice} setCustomPrice={setCustomPrice} targetPlayerId={targetPlayerId} setTargetPlayerId={setTargetPlayerId} characters={characters} handleMonsterAttack={handleMonsterAttack} />
-
-        {activeTab === 'campaign' && <TabCampaign campaign={campaign} toggleCombat={toggleCombat} characters={characters} removeMonster={removeMonster} />}
-        
-        {activeTab === 'monsters' && <TabBestiary handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
-        {activeTab === 'stash' && <TabStash campaign={campaign} setSelectedDetail={setSelectedDetail} />}
+        {activeTab === 'campaign' && (
+           <TabCampaign 
+             campaign={campaign} 
+             characters={characters} 
+             toggleCombat={toggleCombat} 
+             isActionPending={isActionPending} 
+             dmTargetId={dmTargetId} 
+             setDmTargetId={setDmTargetId} 
+             nextTurn={nextTurn} 
+             updateMonsterHp={updateMonsterHp} 
+             removeMonster={removeMonster} 
+             handleMonsterAttack={handleMonsterAttack} 
+             openMonsterDetail={openMonsterDetail} 
+           />
+        )}
+        {activeTab === 'monsters' && <TabBestiary searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e:any)=>handleSearch(e,'monsters')} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
+        {activeTab === 'stash' && <TabStash campaign={campaign} campaign_id={id} setCampaign={setCampaign} characters={characters} />}
         {(activeTab === 'compendium' || activeTab === 'grimoire') && (
-                  <TabGrimoireCompendium 
-                    activeTab={activeTab} 
-                    handleSearch={handleSearch} 
-                    searchTerm={searchTerm} 
-                    setSearchTerm={setSearchTerm} 
-                    isSearching={isSearching}
-                    searchResults={searchResults} 
-                    setSelectedDetail={setSelectedDetail} 
-                    spellLevelFilter={spellLevelFilter}
-                    setSpellLevelFilter={setSpellLevelFilter}
-                    spellClassFilter={spellClassFilter}
-                    setSpellClassFilter={setSpellClassFilter}
-                    
-                    // Sécurité anti-crash pour le bouton "Créer un objet" si tu ne l'as pas encore codé côté MD :
-                    showItemCreator={false}
-                    setShowItemCreator={() => { alert("La création d'objet personnalisé arrive bientôt !"); }}
-                    handleCreateCustomItem={(e: any) => e.preventDefault()}
-                    newItem={{}}
-                    setNewItem={() => {}}
-                  />
-                )}        
+          <TabGrimoireCompendium 
+            activeTab={activeTab} 
+            searchTerm={searchTerm} 
+            setSearchTerm={setSearchTerm} 
+            handleSearch={(e:any) => handleSearch(e, activeTab === 'grimoire' ? 'spells' : 'items')}
+            isSearching={isSearching} 
+            searchResults={searchResults} 
+            setSelectedDetail={setSelectedDetail} 
+            spellLevelFilter={spellLevelFilter}
+            setSpellLevelFilter={setSpellLevelFilter}
+            spellClassFilter={spellClassFilter}
+            setSpellClassFilter={setSpellClassFilter}
+            showItemCreator={false}
+            setShowItemCreator={() => { alert("La création d'objet personnalisé arrive bientôt !"); }}
+            handleCreateCustomItem={(e: any) => e.preventDefault()}
+            newItem={{}}
+            setNewItem={() => {}}
+          />
+        )}        
         {activeChar && <TabPlayer activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence} removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddCurrency={handleAddCurrency} updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem} />}
         {activeTab === 'map' && <MapTab campaign={campaign} id={id} />}
       </section>
 
+      {/* Menu de Droite (Le Journal) */}
       <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 ${logsOpen ? 'translate-x-0' : 'translate-x-full'}`}>
         <DMSidebarLogs logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog} />
       </div>
+
+      <DMItemDetailModal 
+         selectedDetail={selectedDetail} 
+         setSelectedDetail={setSelectedDetail} 
+         handleSpawnMonster={handleSpawnMonster} 
+         handleDistributeLoot={handleDistributeLoot} 
+         transactionMode={transactionMode} 
+         setTransactionMode={setTransactionMode} 
+         customPrice={customPrice} 
+         setCustomPrice={setCustomPrice} 
+         targetPlayerId={targetPlayerId} 
+         setTargetPlayerId={setTargetPlayerId} 
+         characters={characters} 
+         handleMonsterAttack={handleMonsterAttack}
+         handleAddConditionToCombatant={handleAddConditionToCombatant}
+         handleRemoveConditionFromCombatant={handleRemoveConditionFromCombatant}
+      />
     </main>
   );
 }

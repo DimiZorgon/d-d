@@ -142,7 +142,7 @@ export default function CharacterSheetTab({
           {(['pc', 'pa', 'pe', 'po', 'pp'] as (keyof Currency)[]).map((coin) => (
             <div key={coin} className="flex flex-col items-center">
               <span className={`text-[10px] font-black uppercase ${coin==='po'?'text-yellow-400':coin==='pp'?'text-slate-100':coin==='pa'?'text-slate-300':coin==='pe'?'text-blue-200':'text-orange-400'}`}>{coin}</span>
-              <input type="number" value={currency?.[coin] || 0} onChange={(e) => updateCurrency(coin, Number(e.target.value))} className="w-10 bg-transparent text-center font-mono text-sm focus:outline-none focus:bg-slate-700 rounded text-slate-200" />
+              <span className="w-10 bg-transparent text-center font-mono text-sm text-slate-200 block py-0.5">{currency?.[coin] || 0}</span>
             </div>
           ))}
         </div>
@@ -188,7 +188,7 @@ export default function CharacterSheetTab({
                     addDiceLog(`⚡ utilise : ${res.name}. ${res.description || ''}${logAddon}`);
                   }}
                   disabled={res.current <= 0 || (campaign?.in_combat && !isMyTurn)}
-                  className={`text-[10px] font-black px-3 py-1.5 rounded shadow transition-all ${res.current <= 0 ? 'bg-slate-800 text-slate-600 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}
+                  className={`text-[10px] font-black px-3 py-1.5 rounded shadow transition-all ${res.current <= 0 || (campaign?.in_combat && !isMyTurn) ? 'bg-slate-800 text-slate-600 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}
                 >
                   UTILISER
                 </button>
@@ -208,13 +208,15 @@ export default function CharacterSheetTab({
         </div>
 
         <div className="flex gap-2 w-full">
-            <button disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0} onClick={async () => { if((hitDice?.current || 0) > 0) { const h = Math.max(1, rollDice(hitDice?.type || 8) + calculateModifier(safeStats.con)); shortRest(h); } }} className="flex-1 flex flex-col items-center justify-center py-2 bg-amber-700 hover:bg-amber-600 rounded-lg shadow-lg border border-amber-500/30">
+            <button disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0} onClick={async () => { if((hitDice?.current || 0) > 0) { const h = Math.max(1, rollDice(hitDice?.type || 8) + calculateModifier(safeStats.con)); shortRest(h); } }} 
+              className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat || (hitDice?.current || 0) <= 0 ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-amber-700 hover:bg-amber-600 border-amber-500/30'}`}>
               <span className="font-black text-sm">REPOS COURT</span>
-              <span className="text-[10px] text-amber-100">Dés : {hitDice?.current || 0}/{hitDice?.max || 1}</span>
+              <span className="text-[10px] opacity-80">Dés : {hitDice?.current || 0}/{hitDice?.max || 1}</span>
             </button>
-            <button disabled={campaign?.in_combat} onClick={async () => { longRest(); }} className="flex-1 flex flex-col items-center justify-center py-2 bg-indigo-700 hover:bg-indigo-600 rounded-lg shadow-lg border border-indigo-500/30">
+            <button disabled={campaign?.in_combat} onClick={async () => { longRest(); }} 
+              className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-indigo-700 hover:bg-indigo-600 border-indigo-500/30'}`}>
               <span className="font-black text-sm">REPOS LONG</span>
-              <span className="text-[10px] text-indigo-100">Restauration totale</span>
+              <span className="text-[10px] opacity-80">Restauration totale</span>
             </button>
           </div>
       </section>
@@ -284,7 +286,7 @@ export default function CharacterSheetTab({
                 </div>
                 <div className="flex items-center gap-2">
                    {item.isEquipped && item.damage && campaign?.in_combat && (
-                      <button onClick={() => handleWeaponAttack(item)} disabled={!isMyTurn || hasAttacked} className={`text-[10px] font-black px-2 py-1 rounded ${!isMyTurn || hasAttacked ? 'bg-slate-700 text-slate-500' : 'bg-red-600 text-white animate-pulse'}`}>ATTAQUER</button>
+                      <button onClick={() => handleWeaponAttack(item)} disabled={!isMyTurn || hasAttacked} className={`text-[10px] font-black px-2 py-1 rounded ${!isMyTurn || hasAttacked ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : 'bg-red-600 text-white animate-pulse'}`}>ATTAQUER</button>
                    )}
                    <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
                 </div>
@@ -395,7 +397,7 @@ export default function CharacterSheetTab({
 
                            await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
                            setHasAttacked(true);
-                         }} className="bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-black px-2 py-1 rounded shadow">INCANTER</button>
+                         }} disabled={!isMyTurn || hasAttacked} className={`text-[10px] font-black px-2 py-1 rounded shadow ${!isMyTurn || hasAttacked ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : 'bg-purple-600 hover:bg-purple-500 text-white animate-pulse'}`}>INCANTER</button>
                       )}
                       
                       {/* BOUTON CLASSIQUE (Hors combat, ou sort sans dégâts) */}
