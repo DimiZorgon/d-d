@@ -57,8 +57,8 @@ export default function TabGrimoireCompendium({
                 
                 {/* SOIN / EFFET */}
                 <div>
-                  <label className="text-xs text-red-400 font-black mb-1 block uppercase tracking-wider">Soin de l'objet (Optionnel)</label>
-                  <input placeholder="Ex: 1d1+13 (pour rendre 14 PV)" value={newItem.healing} onChange={e => setNewItem({...newItem, healing: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white focus:border-red-500 focus:outline-none transition-colors" />
+                  <label className="text-xs text-red-400 font-black mb-1 block uppercase tracking-wider">Dés de dégâts</label>
+                  <input placeholder="Ex: 1d8, 2d6+3..." value={newItem.damage} onChange={e => setNewItem({...newItem, damage: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white focus:border-red-500 focus:outline-none transition-colors" />
                 </div>
                 
               </div>
