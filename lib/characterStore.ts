@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { calculateModifier, calculateMaxSpellSlots, calculateProficiencyBonus } from './dndMath';
 import { supabase } from './supabaseClient'; 
 import { calculateCharacterResources, ClassResource } from '../app/components/play/resourceCalculator';
+import { ActiveCondition } from './conditionEngine';
 
 export interface InventoryItem {
   id: string; name: string; weight: number; isEquipped: boolean;
@@ -65,13 +66,6 @@ castSpell: (spell: Spell, slotLevel?: number) => Promise<void>;
   [key: string]: any; 
 }
 
-export interface ActiveCondition {
-  id: string;
-  name: string;
-  source?: string;
-  startRound: number;
-  durationRounds: number | null;
-}
 
 export const useCharacterStore = create<CharacterState>((set, get) => ({
   name: "Héros", level: 1, race: "Humain", class: "Guerrier", xp: 0, avatarUrl: "",

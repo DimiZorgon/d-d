@@ -3,7 +3,16 @@ import { useCharacterStore, Currency } from "../../../lib/characterStore";
 import { calculateModifier, rollD20Condition, rollDice, calculateProficiencyBonus, calculateArmorClass } from "../../../lib/dndMath";
 import { supabase } from "../../../lib/supabaseClient";
 import { XP_THRESHOLDS } from "./constants";
-import { RESOURCE_TO_CONDITION, CONDITIONS_DB, checkAdvantage, filterActiveConditions } from "../../../lib/conditionEngine";
+import {
+  RESOURCE_TO_CONDITION,
+  CONDITIONS_DB,
+  checkAdvantage,
+  combineRollConditions,
+  filterActiveConditions,
+  getConditionFlags,
+  getRemainingRounds,
+  tickConditions,
+} from "../../../lib/conditionEngine";
 
 export default function CharacterSheetTab({
   campaign_id,
@@ -30,29 +39,39 @@ export default function CharacterSheetTab({
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const spellStats = getSpellStats();
 
-  // Niveau maximum de sort accessible (le slot le plus haut avec max > 0)
+  // Round courant (pour le calcul des durées restantes)
+  const currentRound = campaign?.combat_state?.round || 1;
+
+  // Conditions actives filtrées (purge les expirées pour l'affichage et les calculs)
+  const activeConditions = filterActiveConditions(conditions || [], currentRound);
+
+  // Drapeaux consolidés : blocage d'actions, auto-fail saves, etc.
+  const condFlags = getConditionFlags(activeConditions);
+
+  // Niveau maximum de sort accessible
   const maxSpellLevel = Object.entries(spellSlots || {})
     .filter(([, slot]: any) => slot.max > 0)
     .reduce((max, [lvl]) => Math.max(max, parseInt(lvl)), 0);
 
-  // Vérifie si un sort peut être lancé
   const canCastSpell = (spellLevel: number) => {
-    if (spellLevel === 0) return true; // Cantrips toujours disponibles
-    if (spellLevel > maxSpellLevel) return false; // Niveau non maîtrisé
-    return (spellSlots?.[spellLevel]?.current ?? 0) > 0; // Slot disponible
+    if (spellLevel === 0) return true;
+    if (spellLevel > maxSpellLevel) return false;
+    return (spellSlots?.[spellLevel]?.current ?? 0) > 0;
   };
 
   const prevXpThreshold = XP_THRESHOLDS[level - 1] || 0;
   const nextXpThreshold = XP_THRESHOLDS[level] || XP_THRESHOLDS[19];
   const canLevelUp = xp >= nextXpThreshold && level < 20;
 
+  // ──────────────────────────────────────────────
+  // JET DE MORT
+  // ──────────────────────────────────────────────
   const handleDeathSaveClick = async () => {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour !");
-      await rollDeathSave();
+    await rollDeathSave();
     
     if (campaign?.in_combat) {
       setHasAttacked(true);
-      
       if (campaign?.combat_state?.combatants) {
         const combatants = campaign.combat_state.combatants;
         const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
@@ -67,21 +86,36 @@ export default function CharacterSheetTab({
     }
   };
 
+  // ──────────────────────────────────────────────
+  // GESTION DES CONDITIONS
+  // ──────────────────────────────────────────────
   const handleAddCondition = async (conditionId: string) => {
     if (!conditionId) return;
     const def = CONDITIONS_DB[conditionId];
     if (!def) return;
 
-    const currentRound = campaign?.combat_state?.round || 1;
-    const newCondition = { id: def.id, name: def.name, startRound: currentRound, durationRounds: def.duration };
+    const newCondition = {
+      id: def.id,
+      name: def.name,
+      startRound: currentRound,
+      durationRounds: def.duration
+    };
     
     const currentConditions = useCharacterStore.getState().conditions || [];
-    const activeConds = filterActiveConditions(currentConditions, currentRound);
-    const updatedConditions = [...activeConds, newCondition];
+    // Purger les expirées + éviter les doublons
+    const active = filterActiveConditions(currentConditions, currentRound);
+    const alreadyActive = active.some(c => c.id === conditionId);
+    if (alreadyActive) return; // La condition est déjà appliquée
+
+    const updatedConditions = [...active, newCondition];
 
     useCharacterStore.setState({ conditions: updatedConditions });
-    if (id) await supabase.from('characters').update({ details: { ...useCharacterStore.getState().details, conditions: updatedConditions } }).eq('id', id);
-    addDiceLog(`⚠️ [${name}] est maintenant : ${def.name}`);
+    if (id) {
+      await supabase.from('characters').update({
+        details: { ...useCharacterStore.getState().details, conditions: updatedConditions }
+      }).eq('id', id);
+    }
+    addDiceLog(`⚠️ [${name}] est maintenant : ${def.icon || ''} ${def.name}${def.duration ? ` (${def.duration} rounds)` : ''}`);
   };
 
   const handleRemoveCondition = async (indexToRemove: number) => {
@@ -90,10 +124,17 @@ export default function CharacterSheetTab({
     const updatedConditions = currentConditions.filter((_, idx) => idx !== indexToRemove);
 
     useCharacterStore.setState({ conditions: updatedConditions });
-    if (id) await supabase.from('characters').update({ details: { ...useCharacterStore.getState().details, conditions: updatedConditions } }).eq('id', id);
+    if (id) {
+      await supabase.from('characters').update({
+        details: { ...useCharacterStore.getState().details, conditions: updatedConditions }
+      }).eq('id', id);
+    }
     addDiceLog(`✨ [${name}] n'est plus : ${conditionName}`);
   };
 
+  // ──────────────────────────────────────────────
+  // ÉTAT MORT (HP ≤ 0)
+  // ──────────────────────────────────────────────
   if (hp?.current <= 0) {
     return (
       <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
@@ -114,13 +155,17 @@ export default function CharacterSheetTab({
             <div className="flex flex-col items-center gap-2">
               <span className="text-green-500 font-bold text-sm">Succès</span>
               <div className="flex gap-3">
-                {[1, 2, 3].map(i => <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.successes >= i ? 'bg-green-500 border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]' : 'bg-slate-900 border-green-900'}`}></div>)}
+                {[1, 2, 3].map(i => (
+                  <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.successes >= i ? 'bg-green-500 border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]' : 'bg-slate-900 border-green-900'}`}></div>
+                ))}
               </div>
             </div>
             <div className="flex flex-col items-center gap-2">
               <span className="text-red-500 font-bold text-sm">Échecs</span>
               <div className="flex gap-3">
-                {[1, 2, 3].map(i => <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.failures >= i ? 'bg-red-500 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]' : 'bg-slate-900 border-red-900'}`}></div>)}
+                {[1, 2, 3].map(i => (
+                  <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.failures >= i ? 'bg-red-500 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]' : 'bg-slate-900 border-red-900'}`}></div>
+                ))}
               </div>
             </div>
           </div>
@@ -130,13 +175,22 @@ export default function CharacterSheetTab({
           ) : deathSaves.failures >= 3 ? (
             <div className="bg-red-950 text-red-500 font-black px-12 py-6 rounded-lg border border-red-700 text-3xl">MORT</div>
           ) : (
-            <button onClick={handleDeathSaveClick} disabled={campaign?.in_combat && hasAttacked} className={`font-black px-8 py-4 rounded-xl text-xl transition-all ${campaign?.in_combat && hasAttacked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-red-700 hover:bg-red-600 text-white active:scale-95'}`}>LANCER LE JET DE MORT</button>
+            <button
+              onClick={handleDeathSaveClick}
+              disabled={campaign?.in_combat && hasAttacked}
+              className={`font-black px-8 py-4 rounded-xl text-xl transition-all ${campaign?.in_combat && hasAttacked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-red-700 hover:bg-red-600 text-white active:scale-95'}`}
+            >
+              LANCER LE JET DE MORT
+            </button>
           )}
         </div>
       </div>
     );
   }
 
+  // ──────────────────────────────────────────────
+  // VUE PRINCIPALE
+  // ──────────────────────────────────────────────
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
       <header className="border-b border-slate-600 pb-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
@@ -145,22 +199,21 @@ export default function CharacterSheetTab({
           <div className="flex items-center gap-6 mt-1">
             <p className="text-slate-400 font-bold">{characterClass} - Niv {level}</p>
             <div className="flex flex-col w-48 md:w-64 relative">
-            <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700 shadow-inner mb-1">
-              <div 
-                className="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.8)]" 
-                style={{ width: `${Math.min(100, Math.max(0, ((xp - prevXpThreshold) / (nextXpThreshold - prevXpThreshold)) * 100))}%` }}
-              ></div>
+              <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700 shadow-inner mb-1">
+                <div 
+                  className="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.8)]" 
+                  style={{ width: `${Math.min(100, Math.max(0, ((xp - prevXpThreshold) / (nextXpThreshold - prevXpThreshold)) * 100))}%` }}
+                ></div>
+              </div>
+              {canLevelUp && (
+                <button 
+                  onClick={triggerLevelUpModal}
+                  className="w-full mt-1 bg-yellow-500 hover:bg-yellow-400 text-slate-900 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
+                >
+                  ⭐ Monter au niveau {level + 1} !
+                </button>
+              )}
             </div>
-            
-            {canLevelUp && (
-            <button 
-              onClick={triggerLevelUpModal}
-              className="w-full mt-1 bg-yellow-500 hover:bg-yellow-400 text-slate-900 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
-            >
-              ⭐ Monter au niveau {level + 1} !
-            </button>
-          )}
-          </div>
           </div>
         </div>
 
@@ -174,13 +227,14 @@ export default function CharacterSheetTab({
         </div>
       </header>
 
+      {/* RESSOURCES DE CLASSE */}
       {resources && resources.length > 0 && (
         <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-3">
           {resources.map((res: any) => (
             <div key={res.id} className="bg-slate-900 p-3 rounded-lg border border-blue-900/30 flex justify-between items-center">
               <div>
-                 <p className="text-[10px] text-blue-400 font-bold uppercase mb-1">Recharge : Repos {res.recharge === 'short' ? 'Court/Long' : 'Long'}</p>
-                 <span className="text-sm font-bold text-slate-300">{res.name}</span>
+                <p className="text-[10px] text-blue-400 font-bold uppercase mb-1">Recharge : Repos {res.recharge === 'short' ? 'Court/Long' : 'Long'}</p>
+                <span className="text-sm font-bold text-slate-300">{res.name}</span>
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-white font-mono text-xl">{res.current} <span className="text-slate-500 text-sm">/ {res.max}</span></span>
@@ -188,21 +242,29 @@ export default function CharacterSheetTab({
                   onClick={async () => {
                     useResource(res.id);
                     let logAddon = "";
-                    const currentRound = campaign?.combat_state?.round || 1;
                     const conditionId = RESOURCE_TO_CONDITION[res.id];
                     if (conditionId && campaign?.in_combat) {
                       const def = CONDITIONS_DB[conditionId];
-                      const newCondition = { id: def.id, name: def.name, startRound: currentRound, durationRounds: def.duration };
+                      const newCondition = {
+                        id: def.id,
+                        name: def.name,
+                        startRound: currentRound,
+                        durationRounds: def.duration
+                      };
                       const currentConditions = useCharacterStore.getState().conditions || [];
                       const activeConds = filterActiveConditions(currentConditions, currentRound);
-                      useCharacterStore.setState({ conditions: [...activeConds, newCondition] });
-                      const currentDetails = useCharacterStore.getState().details || {};
-                      if (id) {
-                        await supabase.from('characters').update({
-                          details: { ...currentDetails, conditions: [...activeConds, newCondition] }
-                        }).eq('id', id);
+                      const alreadyActive = activeConds.some(c => c.id === conditionId);
+                      if (!alreadyActive) {
+                        const updated = [...activeConds, newCondition];
+                        useCharacterStore.setState({ conditions: updated });
+                        const currentDetails = useCharacterStore.getState().details || {};
+                        if (id) {
+                          await supabase.from('characters').update({
+                            details: { ...currentDetails, conditions: updated }
+                          }).eq('id', id);
+                        }
+                        logAddon = ` (Effet actif: ${def.name}${def.duration ? ` — ${def.duration} rounds` : ''})`;
                       }
-                      logAddon = ` (Effet actif: ${def.name})`;
                     }
                     addDiceLog(`⚡ utilise : ${res.name}. ${res.description || ''}${logAddon}`);
                   }}
@@ -217,6 +279,7 @@ export default function CharacterSheetTab({
         </div>
       )}
 
+      {/* PV + REPOS */}
       <section className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-slate-700 p-4 rounded-lg flex justify-between items-center border border-slate-600 shadow-inner">
           <div className="text-right flex-1">
@@ -227,29 +290,35 @@ export default function CharacterSheetTab({
         </div>
 
         <div className="flex gap-2 w-full">
-          <button disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0} onClick={async () => {
-            if ((hitDice?.current || 0) > 0) {
-              const h = Math.max(1, rollDice(hitDice?.type || 8) + calculateModifier(safeStats.con));
-              shortRest(h);
-              await supabase.from('campaign_logs').insert({
-                campaign_id,
-                message: `🏕️ [${name}] prend un Repos Court et récupère ${h} PV. (Dés de vie restants : ${(hitDice?.current || 1) - 1}/${hitDice?.max || 1})`
-              });
-            }
-          }} 
-            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat || (hitDice?.current || 0) <= 0 ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-amber-700 hover:bg-amber-600 border-amber-500/30'}`}>
+          <button
+            disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0}
+            onClick={async () => {
+              if ((hitDice?.current || 0) > 0) {
+                const h = Math.max(1, rollDice(hitDice?.type || 8) + calculateModifier(safeStats.con));
+                shortRest(h);
+                await supabase.from('campaign_logs').insert({
+                  campaign_id,
+                  message: `🏕️ [${name}] prend un Repos Court et récupère ${h} PV. (Dés de vie restants : ${(hitDice?.current || 1) - 1}/${hitDice?.max || 1})`
+                });
+              }
+            }} 
+            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat || (hitDice?.current || 0) <= 0 ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-amber-700 hover:bg-amber-600 border-amber-500/30'}`}
+          >
             <span className="font-black text-sm">REPOS COURT</span>
             <span className="text-[10px] opacity-80">Dés : {hitDice?.current || 0}/{hitDice?.max || 1}</span>
             <span className="text-[10px] opacity-80">1h</span>
           </button>
-          <button disabled={campaign?.in_combat} onClick={async () => {
-            longRest();
-            await supabase.from('campaign_logs').insert({
-              campaign_id,
-              message: `🌙 [${name}] prend un Repos Long, Santé et Sorts restaurés ! (PV : ${hp?.max || 0}/${hp?.max || 0})`
-            });
-          }} 
-            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-indigo-700 hover:bg-indigo-600 border-indigo-500/30'}`}>
+          <button
+            disabled={campaign?.in_combat}
+            onClick={async () => {
+              longRest();
+              await supabase.from('campaign_logs').insert({
+                campaign_id,
+                message: `🌙 [${name}] prend un Repos Long, Santé et Sorts restaurés ! (PV : ${hp?.max || 0}/${hp?.max || 0})`
+              });
+            }} 
+            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-indigo-700 hover:bg-indigo-600 border-indigo-500/30'}`}
+          >
             <span className="font-black text-sm">REPOS LONG</span>
             <span className="text-[10px] opacity-80">Restauration totale</span>
             <span className="text-[10px] opacity-80">8h</span>
@@ -257,15 +326,22 @@ export default function CharacterSheetTab({
         </div>
       </section>
 
-      {/* SECTION ÉTATS & CONDITIONS */}
+      {/* ================================================================
+          SECTION ÉTATS & CONDITIONS
+      ================================================================ */}
       <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700 mb-8 relative">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-3 border-b border-slate-600 pb-2">
           <h2 className="text-xl font-bold text-sky-400">États & Conditions</h2>
           <div className="flex gap-2">
-            <select id="conditionSelect" className="bg-slate-950 border border-slate-600 text-slate-300 text-xs rounded p-1">
+            <select
+              id="conditionSelect"
+              className="bg-slate-950 border border-slate-600 text-slate-300 text-xs rounded p-1"
+            >
               <option value="">-- Ajouter --</option>
               {Object.values(CONDITIONS_DB).map((c: any) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.icon} {c.name}{c.duration ? ` (${c.duration}R)` : ''}
+                </option>
               ))}
             </select>
             <button 
@@ -281,33 +357,108 @@ export default function CharacterSheetTab({
           </div>
         </div>
 
+        {/* ── Résumé des drapeaux actifs ── */}
+        {activeConditions.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {!condFlags.canAct && (
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">
+                ⛔ Actions bloquées
+              </span>
+            )}
+            {!condFlags.canMove && (
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">
+                🚫 Mouvement impossible
+              </span>
+            )}
+            {!condFlags.canReact && (
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-orange-950 border border-orange-700 text-orange-300">
+                ⚡ Réactions bloquées
+              </span>
+            )}
+            {(condFlags.autoFailStr || condFlags.autoFailDex) && (
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">
+                💀 Échec auto {condFlags.autoFailStr ? 'FOR' : ''}{condFlags.autoFailStr && condFlags.autoFailDex ? '/' : ''}{condFlags.autoFailDex ? 'DEX' : ''}
+              </span>
+            )}
+            {condFlags.attackersHaveAdvantage && (
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-yellow-950 border border-yellow-700 text-yellow-300">
+                ⚔️ Attaquants avantagés
+              </span>
+            )}
+            {condFlags.critVulnerability && (
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-950 border border-purple-700 text-purple-300">
+                🎯 Vulnerable aux critiques
+              </span>
+            )}
+            {condFlags.speedMultiplier < 1 && (
+              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-700 border border-slate-500 text-slate-300">
+                🐌 Vitesse {condFlags.speedMultiplier === 0 ? '×0' : '×½'}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* ── Liste des conditions actives ── */}
         <div className="flex flex-wrap gap-2">
-          {(!conditions || conditions.length === 0) ? (
+          {(!activeConditions || activeConditions.length === 0) ? (
             <span className="text-slate-500 text-sm italic">Aucune condition active.</span>
           ) : (
-            conditions.map((cond: any, idx: number) => {
+            activeConditions.map((cond: any, idx: number) => {
               const def = CONDITIONS_DB[cond.id];
+              if (!def) return null;
+              const remaining = getRemainingRounds(cond, currentRound);
+              const isExpiring = remaining !== null && remaining <= 2; // Rouge si ≤ 2 rounds
               return (
                 <div 
                   key={idx} 
-                  onClick={() => setSelectedCondDesc(selectedCondDesc === def.description ? null : def.description)}
-                  className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm shadow-sm cursor-help transition-all border ${selectedCondDesc === def.description ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-sky-900/50 text-sky-200 hover:border-sky-500'}`}
+                  onClick={() => setSelectedCondDesc(selectedCondDesc === cond.id ? null : cond.id)}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm shadow-sm cursor-help transition-all border ${
+                    selectedCondDesc === cond.id
+                      ? 'bg-sky-600 border-sky-400 text-white'
+                      : 'bg-slate-800 border-sky-900/50 text-sky-200 hover:border-sky-500'
+                  }`}
                 >
+                  <span className="text-base leading-none">{def.icon}</span>
                   <span className="font-bold">{cond.name}</span>
-                  <button onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }} className="text-slate-400 hover:text-red-400 ml-1 font-black">×</button>
+                  {/* Rounds restants */}
+                  {remaining !== null && (
+                    <span className={`text-[9px] font-mono font-black px-1 py-0.5 rounded ${
+                      isExpiring ? 'bg-red-700 text-white' : 'bg-slate-700 text-slate-300'
+                    }`}>
+                      {remaining}R
+                    </span>
+                  )}
+                  {remaining === null && (
+                    <span className="text-[9px] text-slate-500">∞</span>
+                  )}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }}
+                    className="text-slate-400 hover:text-red-400 ml-1 font-black leading-none"
+                  >
+                    ×
+                  </button>
                 </div>
               );
             })
           )}
         </div>
 
-        {selectedCondDesc && (
-          <div className="mt-4 p-3 bg-sky-950/40 border border-sky-800 rounded-lg text-xs text-sky-100 animate-in slide-in-from-top-1">
-            <p className="leading-relaxed">ℹ️ {selectedCondDesc}</p>
-          </div>
-        )}
+        {/* ── Description de la condition sélectionnée ── */}
+        {selectedCondDesc && (() => {
+          const cond = activeConditions.find((c: any) => c.id === selectedCondDesc);
+          const def = cond ? CONDITIONS_DB[cond.id] : null;
+          if (!def) return null;
+          const remaining = cond ? getRemainingRounds(cond, currentRound) : null;
+          return (
+            <div className="mt-4 p-3 bg-sky-950/40 border border-sky-800 rounded-lg text-xs text-sky-100 animate-in slide-in-from-top-1">
+              <p className="font-bold text-sky-300 mb-1">{def.icon} {def.name}{remaining !== null ? ` — ${remaining} round(s) restant(s)` : ' — Permanent'}</p>
+              <p className="leading-relaxed">{def.description}</p>
+            </div>
+          );
+        })()}
       </section>
 
+      {/* INVENTAIRE + SORTS */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         {/* SAC À DOS */}
         <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
@@ -320,10 +471,21 @@ export default function CharacterSheetTab({
                   <span onClick={() => setSelectedDetail(item)} className="cursor-pointer hover:underline text-sm text-slate-300">{item.name}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                   {item.isEquipped && item.damage && campaign?.in_combat && (
-                      <button onClick={() => handleWeaponAttack(item)} disabled={!isMyTurn || hasAttacked} className={`text-[10px] font-black px-2 py-1 rounded ${!isMyTurn || hasAttacked ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : 'bg-red-600 text-white animate-pulse'}`}>ATTAQUER</button>
-                   )}
-                   <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
+                  {item.isEquipped && item.damage && campaign?.in_combat && (
+                    <button
+                      onClick={() => handleWeaponAttack(item)}
+                      disabled={!isMyTurn || hasAttacked || !condFlags.canAct}
+                      className={`text-[10px] font-black px-2 py-1 rounded ${
+                        !isMyTurn || hasAttacked || !condFlags.canAct
+                          ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
+                          : 'bg-red-600 text-white animate-pulse'
+                      }`}
+                      title={!condFlags.canAct ? 'Actions bloquées par une condition' : undefined}
+                    >
+                      ATTAQUER
+                    </button>
+                  )}
+                  <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
                 </div>
               </div>
             ))}
@@ -334,7 +496,7 @@ export default function CharacterSheetTab({
         <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
           <h2 className="text-xl font-bold text-purple-400 border-b border-slate-600 pb-2 mb-3">Sorts</h2>
 
-          {/* EMPLACEMENTS DE SORTS */}
+          {/* Emplacements de sorts */}
           {spellSlots && Object.keys(spellSlots).length > 0 && (
             <div className="mb-4 p-3 bg-slate-950/60 rounded-lg border border-purple-900/40">
               <p className="text-[10px] text-purple-400 font-black uppercase tracking-wider mb-2">Emplacements de sorts</p>
@@ -366,7 +528,7 @@ export default function CharacterSheetTab({
             </div>
           )}
 
-          {/* LISTE DES SORTS */}
+          {/* Liste des sorts */}
           <div className="flex flex-col gap-2">
             {spells.map((spell: any) => {
               const isCombatLocked = campaign_id && !campaign?.in_combat && !!spell.damage;
@@ -384,6 +546,11 @@ export default function CharacterSheetTab({
               if (spell.dc?.dc_type?.name) hitCondition = `🛡️ JS : ${spell.dc.dc_type.name} (DD ${spellStats.dc})`;
               else if (spell.damage && !spell.dc) hitCondition = `🎯 Atq : +${spellStats.attack}`;
               else if (spell.heal_at_slot_level || (spell.description && spell.description.join(" ").toLowerCase().includes("soigne"))) hitCondition = `💚 Soin`;
+
+              // Vérifier l'avantage/désavantage moteur pour les sorts
+              const engineSpellAdvantage = checkAdvantage(activeConditions, 'attack.spell');
+              const finalSpellCondition = combineRollConditions(rollCondition, engineSpellAdvantage);
+              const hasSpellAdv = finalSpellCondition !== 'normal';
 
               return (
                 <div
@@ -417,47 +584,56 @@ export default function CharacterSheetTab({
                           {spell.name}
                         </span>
                       </div>
-                      {/* BADGES de statut */}
-                      {isLevelTooHigh && (
-                        <span className="text-[9px] text-red-400 mt-0.5 ml-1">⛔ Niveau trop élevé</span>
-                      )}
-                      {isSlotUnavailable && (
-                        <span className="text-[9px] text-orange-400 mt-0.5 ml-1">⚠️ Aucun emplacement disponible</span>
-                      )}
+                      {isLevelTooHigh && <span className="text-[9px] text-red-400 mt-0.5 ml-1">⛔ Niveau trop élevé</span>}
+                      {isSlotUnavailable && <span className="text-[9px] text-orange-400 mt-0.5 ml-1">⚠️ Aucun emplacement disponible</span>}
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap justify-end">
                       {hitCondition && !isBlocked && (
-                        <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">{hitCondition}</span>
+                        <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">
+                          {hitCondition}
+                          {/* Badge avantage/désavantage pour les sorts d'attaque */}
+                          {spell.damage && !spell.dc && hasSpellAdv && (
+                            <span className={`ml-1 font-black ${finalSpellCondition === 'avantage' ? 'text-green-400' : 'text-red-400'}`}>
+                              [{finalSpellCondition === 'avantage' ? 'AVT' : 'DES'}]
+                            </span>
+                          )}
+                        </span>
                       )}
 
-                      {/* BOUTON D'ATTAQUE (En combat uniquement) */}
+                      {/* BOUTON D'ATTAQUE (En combat uniquement, sort avec dégâts) */}
                       {spell.damage && campaign?.in_combat && !isCombatLocked && (
                         <button
                           onClick={async () => {
                             if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
                             if (!isMyTurn) return alert("Ce n'est pas votre tour !");
+                            if (!condFlags.canAct) return alert("Vous êtes incapable d'agir !");
                             if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
 
                             const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
                             if (!target) return;
 
-                            castSpell(spell, availableSlotLvl)
+                            castSpell(spell, availableSlotLvl);
                             let logMsg = `🔥 ${name} incante [${spell.name}] sur ${target.name}. `;
                             let updatedCombatants = [...campaign.combat_state.combatants];
                             let monsterKilled = false;
                             let gainedXp = 0;
 
                             if (spell.damage && !spell.dc) {
-                              const { baseRoll } = rollD20Condition(rollCondition);
+                              // ── Vérifier avantage/désavantage via le moteur de conditions ──
+                              const engineCond = checkAdvantage(activeConditions, 'attack.spell');
+                              const finalCond = combineRollConditions(rollCondition, engineCond);
+                              const { baseRoll, logDetail } = rollD20Condition(finalCond);
                               setRollCondition('normal');
+
                               const totalHit = baseRoll + spellStats.attack;
                               const targetAC = target.ac || 10;
-                              logMsg += `Jet : ${baseRoll} + ${spellStats.attack} = ${totalHit}. `;
+                              logMsg += `Jet${finalCond !== 'normal' ? ` (${finalCond})` : ''} : ${logDetail} + ${spellStats.attack} = ${totalHit}. `;
 
                               if (baseRoll === 20 || totalHit >= targetAC) {
                                 let diceCount = 1, face = 6;
-                                const dmgMatch = spell.damage?.damage_at_slot_level?.[spell.level]?.match(/(\d+)d(\d+)/) || spell.damage?.damage_at_character_level?.[level]?.match(/(\d+)d(\d+)/);
+                                const dmgMatch = spell.damage?.damage_at_slot_level?.[spell.level]?.match(/(\d+)d(\d+)/)
+                                  || spell.damage?.damage_at_character_level?.[level]?.match(/(\d+)d(\d+)/);
                                 if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
                                 if (baseRoll === 20) diceCount *= 2;
 
@@ -481,7 +657,11 @@ export default function CharacterSheetTab({
 
                                 if (!target.is_monster) {
                                   const { data: charData } = await supabase.from('characters').select('hp').eq('id', targetId).single();
-                                  if (charData) await supabase.from('characters').update({ hp: { ...charData.hp, current: Math.max(0, charData.hp.current - damage) } }).eq('id', targetId);
+                                  if (charData) {
+                                    await supabase.from('characters').update({
+                                      hp: { ...charData.hp, current: Math.max(0, charData.hp.current - damage) }
+                                    }).eq('id', targetId);
+                                  }
                                 }
                               } else {
                                 logMsg += `🛡️ Raté ! (CA de la cible : ${targetAC}).`;
@@ -501,22 +681,28 @@ export default function CharacterSheetTab({
                             const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
                             if (aliveMonsters.length === 0) {
                               logMsg += ` 🏆 Victoire ! FIN DU COMBAT.`;
-                              await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants }, in_combat: false }).eq('id', campaign_id);
+                              await supabase.from('campaigns').update({
+                                combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants },
+                                in_combat: false
+                              }).eq('id', campaign_id);
                             } else {
                               const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
-                              await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, turn_index: nextIndex, combatants: updatedCombatants } }).eq('id', campaign_id);
+                              await supabase.from('campaigns').update({
+                                combat_state: { ...campaign.combat_state, turn_index: nextIndex, combatants: updatedCombatants }
+                              }).eq('id', campaign_id);
                               logMsg += ` 🔔 C'est à ${updatedCombatants[nextIndex].name}.`;
                             }
 
                             await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
                             setHasAttacked(true);
                           }}
-                          disabled={!isMyTurn || hasAttacked || isBlocked}
+                          disabled={!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct}
                           className={`text-[10px] font-black px-2 py-1 rounded shadow ${
-                            !isMyTurn || hasAttacked || isBlocked
+                            !isMyTurn || hasAttacked || isBlocked || !condFlags.canAct
                               ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
                               : 'bg-purple-600 hover:bg-purple-500 text-white animate-pulse'
                           }`}
+                          title={!condFlags.canAct ? 'Actions bloquées par une condition' : undefined}
                         >
                           INCANTER
                         </button>
@@ -556,23 +742,39 @@ export default function CharacterSheetTab({
         </section>
       </div>
 
+      {/* CARACTÉRISTIQUES */}
       <section>
         <div className="grid grid-cols-3 gap-2 md:gap-4">
           {Object.entries(safeStats).map(([statName, score]) => {
             const modifier = calculateModifier(score as number);
+
+            // Calculer l'état du jet (manuel + moteur de conditions)
+            const engineCond = checkAdvantage(activeConditions, `roll.${statName}`);
+            const finalCond = combineRollConditions(rollCondition, engineCond);
+            const adv = finalCond !== 'normal';
+
             return (
-              <div key={statName} className="bg-slate-700 p-2 md:p-4 rounded-lg text-center border border-slate-600">
+              <div key={statName} className={`bg-slate-700 p-2 md:p-4 rounded-lg text-center border transition-all ${
+                adv
+                  ? finalCond === 'avantage' ? 'border-green-500/60' : 'border-red-500/60'
+                  : 'border-slate-600'
+              }`}>
                 <h3 className="uppercase font-bold text-slate-400 mb-1 text-xs md:text-base">{statName}</h3>
-                <button onClick={() => {
-                  const currentRound = campaign?.combat_state?.round || 1;
-                  const activeConds = filterActiveConditions(useCharacterStore.getState().conditions || [], currentRound);
-                  const engineCondition = checkAdvantage(activeConds, `roll.${statName}`);
-                  let finalCondition = rollCondition;
-                  if (rollCondition === 'normal' && engineCondition !== 'normal') finalCondition = engineCondition;
-                  const { baseRoll, logDetail } = rollD20Condition(finalCondition);
-                  addDiceLog(`${statName.toUpperCase()} : ${logDetail} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}`);
-                  setRollCondition('normal');
-                }} className="text-2xl md:text-4xl font-black text-slate-100 mb-2 hover:text-blue-400 cursor-pointer">{modifier >= 0 ? `+${modifier}` : modifier}</button>
+                {adv && (
+                  <p className={`text-[9px] font-black uppercase mb-0.5 ${finalCond === 'avantage' ? 'text-green-400' : 'text-red-400'}`}>
+                    {finalCond === 'avantage' ? '▲ AVT' : '▼ DES'}
+                  </p>
+                )}
+                <button
+                  onClick={() => {
+                    const { baseRoll, logDetail } = rollD20Condition(finalCond);
+                    addDiceLog(`${statName.toUpperCase()} : ${logDetail} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}${finalCond !== 'normal' ? ` (${finalCond})` : ''}`);
+                    setRollCondition('normal');
+                  }}
+                  className="text-2xl md:text-4xl font-black text-slate-100 mb-2 hover:text-blue-400 cursor-pointer"
+                >
+                  {modifier >= 0 ? `+${modifier}` : modifier}
+                </button>
               </div>
             );
           })}

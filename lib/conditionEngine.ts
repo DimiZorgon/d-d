@@ -1,198 +1,546 @@
 // lib/conditionEngine.ts
-import { ActiveCondition } from './characterStore';
 
-// 1. La base de données des conditions (Inspiré de l'Annexe A du PHB D&D 5e)
-export const CONDITIONS_DB: Record<string, any> = {
-  // --- RESSOURCES DE CLASSES ---
+// =============================================================================
+// TYPES
+// =============================================================================
+
+export interface ConditionEffect {
+  /** Types d'actions sur lesquels cette condition accorde l'avantage.
+   *  Hiérarchique : "roll" englobe "roll.str", "roll.str.perception", etc.
+   *  Exemples : "attack", "attack.melee.str", "save.dex", "roll", "roll.str" */
+  advantage?: string[];
+  /** Types d'actions sur lesquels cette condition impose le désavantage. */
+  disadvantage?: string[];
+  /** Sauvegardes ratées automatiquement (ex: paralysé → str, dex). */
+  autoFailSave?: ('str' | 'dex' | 'con' | 'int' | 'wis' | 'cha')[];
+  /** Bonus de dégâts plat pour un type d'attaque donné. */
+  damageBonus?: { type: string; value: number };
+  /** La créature ne peut pas faire d'action ni d'action bonus. */
+  preventsAction?: boolean;
+  /** La vitesse de la créature est réduite à 0. */
+  preventsMovement?: boolean;
+  /** La créature ne peut pas prendre de réaction. */
+  preventsReaction?: boolean;
+  /** Multiplicateur de vitesse (0 = réduite à 0, 0.5 = divisée par 2). */
+  speedMultiplier?: number;
+  /** Types de dégâts auxquels la créature est résistante. */
+  resistance?: string[];
+  /** Types de dégâts / conditions dont la créature est immunisée. */
+  immunity?: string[];
+  /** Toute attaque au contact (≤1,50m) contre cette créature est un coup critique. */
+  critVulnerability?: boolean;
+  /** Tous les attaquants ont l'avantage contre cette créature. */
+  attackersHaveAdvantage?: boolean;
+}
+
+export interface ConditionDefinition {
+  id: string;
+  name: string;
+  icon: string;
+  /** Durée en rounds. null = permanente jusqu'à suppression manuelle. */
+  duration: number | null;
+  description: string;
+  effects: ConditionEffect;
+  /** Pour l'Épuisement : les effets varient selon le niveau (1-6). */
+  hasLevels?: boolean;
+}
+
+export interface ActiveCondition {
+  id: string;
+  name: string;
+  startRound: number;
+  durationRounds: number | null;
+  /** Uniquement pour l'Épuisement : niveau actuel (1-6). */
+  level?: number;
+  /** Entité ou sort qui a appliqué la condition. */
+  source?: string;
+}
+
+export interface TickResult {
+  active: ActiveCondition[];
+  expired: ActiveCondition[];
+}
+
+/** Drapeaux consolidés utiles pour appliquer les règles du jeu et l'affichage UI. */
+export interface ConditionFlags {
+  canAct: boolean;
+  canMove: boolean;
+  canReact: boolean;
+  autoFailStr: boolean;
+  autoFailDex: boolean;
+  /** Multiplicateur de vitesse résultant (0 à 1). */
+  speedMultiplier: number;
+  resistances: string[];
+  immunities: string[];
+  /** Les attaques au contact deviennent des critiques. */
+  critVulnerability: boolean;
+  /** Tous les attaquants ont l'avantage. */
+  attackersHaveAdvantage: boolean;
+}
+
+// =============================================================================
+// BASE DE DONNÉES DES CONDITIONS (D&D 5e PHB Annexe A)
+// =============================================================================
+
+export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
+
+  // ---------- RESSOURCES DE CLASSES ----------
+
   "rage": {
     id: "rage",
     name: "Rage",
+    icon: "🔥",
     duration: 10,
     description: "Avantage aux tests et sauvegardes de Force. Bonus de +2 aux dégâts de mêlée (Force). Résistance aux dégâts contondants, perforants et tranchants.",
     effects: {
       advantage: ["roll.str", "attack.melee.str", "save.str"],
-      damageBonus: { type: "melee.str", value: 2 }
+      damageBonus: { type: "melee.str", value: 2 },
+      resistance: ["bludgeoning", "piercing", "slashing"]
     }
   },
+
   "dodge": {
     id: "dodge",
     name: "Esquive",
+    icon: "🛡️",
     duration: 1,
     description: "Jusqu'au début de votre prochain tour, tout jet d'attaque contre vous a un désavantage si vous pouvez voir l'attaquant, et vous avez un avantage aux jets de sauvegarde de Dextérité.",
+    effects: {
+      advantage: ["save.dex"]
+      // Nota : le désavantage imposé aux attaquants ne se modélise pas ici
+      // (ce flag concerne la créature qui subit les attaques, géré par attackersHaveAdvantage sur l'attaquant)
+    }
+  },
+
+  "disengage": {
+    id: "disengage",
+    name: "Désengagement",
+    icon: "🏃",
+    duration: 1,
+    description: "Jusqu'à la fin de votre tour, vos déplacements ne provoquent pas d'attaques d'opportunité.",
+    effects: {}
+  },
+
+  "help": {
+    id: "help",
+    name: "Aide",
+    icon: "🤜",
+    duration: 1,
+    description: "La prochaine attaque ou compétence d'un allié désigné contre une cible dans votre portée bénéficie de l'avantage.",
+    effects: {}
+  },
+
+  // ---------- CONDITIONS OFFICIELLES (PHB Annexe A) ----------
+
+  "blinded": {
+    id: "blinded",
+    name: "Aveuglé",
+    icon: "👁️‍🗨️",
+    duration: null,
+    description: "La créature ne voit rien. Rate automatiquement tout jet nécessitant la vue. Les jets d'attaque contre elle ont l'avantage ; ses jets d'attaque ont le désavantage.",
+    effects: {
+      disadvantage: ["attack"],
+      attackersHaveAdvantage: true
+    }
+  },
+
+  "charmed": {
+    id: "charmed",
+    name: "Charmé",
+    icon: "💖",
+    duration: null,
+    description: "Ne peut pas attaquer le charmeur ni le cibler avec des effets nuisibles. Le charmeur a l'avantage aux jets sociaux avec elle.",
+    effects: {}
+  },
+
+  "deafened": {
+    id: "deafened",
+    name: "Assourdi",
+    icon: "🔇",
+    duration: null,
+    description: "N'entend rien. Rate automatiquement tout jet nécessitant l'ouïe.",
+    effects: {}
+  },
+
+  "frightened": {
+    id: "frightened",
+    name: "Effrayé",
+    icon: "😨",
+    duration: null,
+    description: "Désavantage aux jets de caractéristique et d'attaque tant que la source de peur est visible. Ne peut pas se rapprocher volontairement d'elle.",
+    effects: {
+      disadvantage: ["roll", "attack"]
+    }
+  },
+
+  "grappled": {
+    id: "grappled",
+    name: "Agrippé",
+    icon: "🤝",
+    duration: null,
+    description: "Vitesse réduite à 0. Prend fin si l'agrippeur est incapable d'agir ou si la créature est éloignée de lui.",
+    effects: {
+      speedMultiplier: 0
+    }
+  },
+
+  "incapacitated": {
+    id: "incapacitated",
+    name: "Incapable d'agir",
+    icon: "💤",
+    duration: null,
+    description: "Ne peut faire ni action, ni réaction.",
+    effects: {
+      preventsAction: true,
+      preventsReaction: true
+    }
+  },
+
+  "invisible": {
+    id: "invisible",
+    name: "Invisible",
+    icon: "👻",
+    duration: null,
+    description: "Impossible à voir sans magie ou sens spéciaux. Les jets d'attaque contre elle ont le désavantage ; ses jets d'attaque ont l'avantage.",
+    effects: {
+      advantage: ["attack"]
+    }
+  },
+
+  "paralyzed": {
+    id: "paralyzed",
+    name: "Paralysé",
+    icon: "🔒",
+    duration: null,
+    description: "Incapable d'agir, ne peut ni bouger ni parler. Échec automatique des JS de Force et Dextérité. Les attaquants ont l'avantage. Toute attaque au contact (≤1,50m) est un coup critique.",
+    effects: {
+      preventsAction: true,
+      preventsMovement: true,
+      preventsReaction: true,
+      autoFailSave: ["str", "dex"],
+      attackersHaveAdvantage: true,
+      critVulnerability: true
+    }
+  },
+
+  "petrified": {
+    id: "petrified",
+    name: "Pétrifié",
+    icon: "🪨",
+    duration: null,
+    description: "Transformée en pierre. Incapable d'agir, bouger ou parler. Échec automatique For/Dex. Avantage des attaquants. Critique au contact. Résistance à tous les dégâts.",
+    effects: {
+      preventsAction: true,
+      preventsMovement: true,
+      preventsReaction: true,
+      autoFailSave: ["str", "dex"],
+      attackersHaveAdvantage: true,
+      critVulnerability: true,
+      resistance: ["all"]
+    }
+  },
+
+  "poisoned": {
+    id: "poisoned",
+    name: "Empoisonné",
+    icon: "☠️",
+    duration: null,
+    description: "Désavantage aux jets d'attaque et aux jets de caractéristique.",
+    effects: {
+      disadvantage: ["roll", "attack"]
+    }
+  },
+
+  "prone": {
+    id: "prone",
+    name: "À terre",
+    icon: "⬇️",
+    duration: null,
+    description: "Seul mouvement : ramper. Désavantage à ses jets d'attaque. Attaques à ≤1,50m : avantage pour l'attaquant. Attaques à distance : désavantage pour l'attaquant.",
+    effects: {
+      disadvantage: ["attack"]
+    }
+  },
+
+  "restrained": {
+    id: "restrained",
+    name: "Entravé",
+    icon: "⛓️",
+    duration: null,
+    description: "Vitesse 0. Les attaquants ont l'avantage contre elle. Désavantage à ses jets d'attaque et sauvegardes de Dextérité.",
+    effects: {
+      disadvantage: ["attack", "save.dex"],
+      attackersHaveAdvantage: true,
+      speedMultiplier: 0
+    }
+  },
+
+  "stunned": {
+    id: "stunned",
+    name: "Étourdi",
+    icon: "⭐",
+    duration: null,
+    description: "Incapable d'agir, ne peut plus bouger, parle de façon hésitante. Échec automatique JS Force et Dextérité. Les attaquants ont l'avantage.",
+    effects: {
+      preventsAction: true,
+      preventsMovement: true,
+      preventsReaction: true,
+      autoFailSave: ["str", "dex"],
+      attackersHaveAdvantage: true
+    }
+  },
+
+  "unconscious": {
+    id: "unconscious",
+    name: "Inconscient",
+    icon: "💀",
+    duration: null,
+    description: "Incapable d'agir, bouger ou parler. Lâche ses objets, tombe à terre. Échec automatique For/Dex. Avantage des attaquants. Critique au contact.",
+    effects: {
+      preventsAction: true,
+      preventsMovement: true,
+      preventsReaction: true,
+      autoFailSave: ["str", "dex"],
+      attackersHaveAdvantage: true,
+      critVulnerability: true
+    }
+  },
+
+  "exhaustion": {
+    id: "exhaustion",
+    name: "Épuisement",
+    icon: "😓",
+    duration: null,
+    hasLevels: true,
+    description: "Niv.1: Désavantage aux tests. Niv.2: Vitesse ÷2. Niv.3: Désavantage aux attaques et sauvegardes. Niv.4: PV max ÷2. Niv.5: Vitesse 0. Niv.6: Mort.",
+    effects: {
+      // Les effets sont calculés dynamiquement dans checkAdvantage/getConditionFlags selon le level
+      disadvantage: ["roll"] // Niveau 1 par défaut
+    }
+  },
+
+  "concentration": {
+    id: "concentration",
+    name: "Concentration",
+    icon: "🧘",
+    duration: null,
+    description: "Maintient un sort de concentration actif. Prend fin si vous incantez un autre sort de concentration, êtes incapacité, ou ratez un JS Constitution (DD 10 ou ½ dégâts reçus).",
+    effects: {}
+  },
+
+  "hasted": {
+    id: "hasted",
+    name: "Accéléré",
+    icon: "⚡",
+    duration: 10,
+    description: "Vitesse doublée, +2 CA, avantage aux JS de Dextérité. Peut prendre une action supplémentaire (attaque, sprint, désengagement, esquive ou utilisation d'objet) par tour.",
     effects: {
       advantage: ["save.dex"]
     }
   },
 
-  // --- CONDITIONS OFFICIELLES (PHB) ---
-  "blinded": {
-    id: "blinded",
-    name: "Aveuglé",
-    duration: null,
-    description: "La créature ne voit rien et rate automatiquement tout jet de caractéristique nécessitant la vue. Les jets d'attaque contre elle ont l'avantage, et ses jets d'attaque ont le désavantage.",
-    effects: {
-      disadvantage: ["attack", "roll.wis.perception"]
-    }
+  "blessed_condition": {
+    id: "blessed_condition",
+    name: "Béni",
+    icon: "✨",
+    duration: 10,
+    description: "+1d4 aux jets d'attaque et jets de sauvegarde.",
+    effects: {}
   },
-  "charmed": {
-    id: "charmed",
-    name: "Charmé",
+
+  "hexed": {
+    id: "hexed",
+    name: "Malédiction",
+    icon: "🎃",
     duration: null,
-    description: "Une créature charmée ne peut pas attaquer le charmeur ni le cibler avec des capacités ou des effets magiques nuisibles. Le charmeur a l'avantage à tout jet de caractéristique pour interagir socialement avec la créature.",
-    effects: {} 
+    description: "Désavantage aux jets de caractéristique liés à la caractéristique choisie.",
+    effects: {}
   },
-  "deafened": {
-    id: "deafened",
-    name: "Assourdi",
-    duration: null,
-    description: "Une créature assourdie n'entend rien et rate automatiquement tout jet de caractéristique nécessitant l'ouïe.",
-    effects: {} 
-  },
-  "frightened": {
-    id: "frightened",
-    name: "Effrayé",
-    duration: null,
-    description: "Une créature effrayée a le désavantage aux jets de caractéristique et d'attaque tant que la source de sa peur est dans son champ de vision. Elle ne peut pas se rapprocher volontairement de la source de sa peur.",
-    effects: {
-      disadvantage: ["roll", "attack"]
-    }
-  },
-  "grappled": {
-    id: "grappled",
-    name: "Agrippé",
-    duration: null,
-    description: "La vitesse d'une créature agrippée passe à 0, et elle ne peut bénéficier d'aucun bonus à sa vitesse. L'état prend fin si l'agrippeur est incapable d'agir ou si un effet éloigne la créature agrippée de l'agrippeur.",
-    effects: {} 
-  },
-  "incapacitated": {
-    id: "incapacitated",
-    name: "Incapable d'agir",
-    duration: null,
-    description: "Une créature incapable d'agir ne peut faire ni action, ni réaction.",
-    effects: {} 
-  },
-  "invisible": {
-    id: "invisible",
-    name: "Invisible",
-    duration: null,
-    description: "La créature est impossible à voir sans l'aide de la magie ou d'un sens particulier. Pour se cacher, elle est considérée comme se trouvant dans une zone à visibilité nulle. Les jets d'attaque contre elle ont le désavantage, et ses jets d'attaque ont l'avantage.",
-    effects: {
-      advantage: ["attack"]
-    }
-  },
-  "paralyzed": {
-    id: "paralyzed",
-    name: "Paralysé",
-    duration: null,
-    description: "Une créature paralysée est incapable d'agir et ne peut ni bouger, ni parler. Elle rate automatiquement ses jets de sauvegarde de Force et de Dextérité. Les jets d'attaque contre elle ont l'avantage. Toute attaque qui la touche est un coup critique si l'attaquant est à 1,50 mètre ou moins d'elle.",
-    effects: {
-      disadvantage: ["save.str", "save.dex"] 
-    }
-  },
-  "petrified": {
-    id: "petrified",
-    name: "Pétrifié",
-    duration: null,
-    description: "La créature est transformée en pierre. Son poids est multiplié par dix et elle cesse de vieillir. Incapable d'agir, de bouger, parler ou percevoir son environnement. Échec automatique des sauvegardes de Force et de Dextérité. Résistance à tous les dégâts et immunité contre poison et maladie.",
-    effects: {
-      disadvantage: ["save.str", "save.dex"]
-    }
-  },
-  "poisoned": {
-    id: "poisoned",
-    name: "Empoisonné",
-    duration: null,
-    description: "Une créature empoisonnée a le désavantage aux jets d'attaque et aux jets de caractéristique.",
-    effects: {
-      disadvantage: ["roll", "attack"]
-    }
-  },
-  "prone": {
-    id: "prone",
-    name: "À terre",
-    duration: null,
-    description: "La seule option de mouvement de la créature est de ramper. Elle a le désavantage à ses jets d'attaque. Les jets d'attaque contre elle ont l'avantage si l'attaquant est à 1,50 m ou moins, et le désavantage s'il est plus loin.",
-    effects: {
-      disadvantage: ["attack"]
-    }
-  },
-  "restrained": {
-    id: "restrained",
-    name: "Entravé",
-    duration: null,
-    description: "La vitesse de la créature passe à 0 et elle ne peut bénéficier d'aucun bonus à sa vitesse. Les jets d'attaque contre elle ont l'avantage, et ses propres jets d'attaque ont le désavantage. Elle a le désavantage à ses jets de sauvegarde de Dextérité.",
-    effects: {
-      disadvantage: ["attack", "save.dex"]
-    }
-  },
-  "stunned": {
-    id: "stunned",
-    name: "Étourdi",
-    duration: null,
-    description: "Une créature étourdie est incapable d'agir, ne peut plus bouger et parle de façon hésitante. Elle rate automatiquement ses jets de sauvegarde de Force et de Dextérité. Les jets d'attaque contre elle ont l'avantage.",
-    effects: {
-      disadvantage: ["save.str", "save.dex"]
-    }
-  },
-  "unconscious": {
-    id: "unconscious",
-    name: "Inconscient",
-    duration: null,
-    description: "Une créature inconsciente est incapable d'agir, ne peut ni bouger, ni parler. Elle lâche ce qu'elle tenait et tombe à terre. Échec automatique des sauvegardes de Force et de Dextérité. Les jets d'attaque contre elle ont l'avantage. Toute attaque qui la touche est un coup critique (si attaquant à 1,50 m ou moins).",
-    effects: {
-      disadvantage: ["save.str", "save.dex"]
-    }
-  },
-  "exhaustion": {
-    id: "exhaustion",
-    name: "Épuisement",
-    duration: null,
-    description: "Niveau 1 : Désavantage aux jets de caractéristique. Niveau 2 : Vitesse divisée par deux. Niveau 3 : Désavantage aux jets d'attaque et sauvegarde. Niveau 4 : Maximum de PV divisé par deux. Niveau 5 : Vitesse réduite à 0. Niveau 6 : Mort.",
-    effects: {
-      disadvantage: ["roll"] 
-    }
+
+  "baned": {
+    id: "baned",
+    name: "Démoralisé",
+    icon: "💔",
+    duration: 10,
+    description: "-1d4 aux jets d'attaque et jets de sauvegarde.",
+    effects: {}
   }
 };
 
-// 2. Le dictionnaire pour lier un clic sur une ressource à une condition
+// =============================================================================
+// DICTIONNAIRE RESSOURCE → CONDITION
+// =============================================================================
+
 export const RESOURCE_TO_CONDITION: Record<string, string> = {
   "rage": "rage",
   "dodge": "dodge"
 };
 
-// 3. Fonction : Est-ce que le joueur a l'avantage ?
-export function checkAdvantage(conditions: ActiveCondition[], actionType: string): 'normal' | 'avantage' | 'desavantage' {
+// =============================================================================
+// FONCTIONS MOTEUR
+// =============================================================================
+
+/**
+ * Avance les conditions dans le temps et sépare actives / expirées.
+ * À appeler à chaque avancement de round.
+ */
+export function tickConditions(conditions: ActiveCondition[], currentRound: number): TickResult {
+  const active: ActiveCondition[] = [];
+  const expired: ActiveCondition[] = [];
+
+  conditions.forEach(c => {
+    if (c.durationRounds === null || (currentRound - c.startRound) < c.durationRounds) {
+      active.push(c);
+    } else {
+      expired.push(c);
+    }
+  });
+
+  return { active, expired };
+}
+
+/**
+ * Compatibilité ascendante : retourne uniquement les conditions encore actives.
+ */
+export function filterActiveConditions(conditions: ActiveCondition[], currentRound: number): ActiveCondition[] {
+  return tickConditions(conditions, currentRound).active;
+}
+
+/**
+ * Vérifie si un type d'action bénéficie d'avantage ou de désavantage d'après
+ * les conditions actives.
+ *
+ * Matching hiérarchique : le mot-clé "roll" de la DB englobe toute action
+ * commençant par "roll" (ex: "roll.str", "roll.wis.perception").
+ * Inversement, un actionType précis "save.dex" est englobé par "save".
+ */
+export function checkAdvantage(
+  conditions: ActiveCondition[],
+  actionType: string
+): 'normal' | 'avantage' | 'desavantage' {
   let hasAdvantage = false;
   let hasDisadvantage = false;
+
+  const matches = (keyword: string, action: string) =>
+    action === keyword || action.startsWith(keyword + '.');
 
   conditions.forEach(cond => {
     const def = CONDITIONS_DB[cond.id];
     if (!def) return;
-    
-    // Si l'action ciblée (ex: "attack.melee.str") commence par ou est égale au mot-clé de la condition
-    if (def.effects?.advantage?.some((type: string) => actionType.startsWith(type) || actionType === type)) hasAdvantage = true;
-    if (def.effects?.disadvantage?.some((type: string) => actionType.startsWith(type) || actionType === type)) hasDisadvantage = true;
+
+    // Épuisement : niveaux progressifs
+    if (cond.id === 'exhaustion') {
+      const lvl = cond.level || 1;
+      // Niv. 1 : désavantage aux tests de caractéristique
+      if (lvl >= 1 && (matches('roll', actionType) && !actionType.startsWith('attack') && !actionType.startsWith('save'))) {
+        hasDisadvantage = true;
+      }
+      // Niv. 3 : désavantage aux attaques et sauvegardes aussi
+      if (lvl >= 3 && (matches('attack', actionType) || matches('save', actionType))) {
+        hasDisadvantage = true;
+      }
+      return;
+    }
+
+    const adv = def.effects?.advantage ?? [];
+    const disadv = def.effects?.disadvantage ?? [];
+
+    if (adv.some(kw => matches(kw, actionType))) hasAdvantage = true;
+    if (disadv.some(kw => matches(kw, actionType))) hasDisadvantage = true;
   });
 
-  if (hasAdvantage && hasDisadvantage) return 'normal'; // Dans D&D, avantage + désavantage s'annulent
+  // Règle D&D 5e : avantage + désavantage = normal (peu importe le nombre de sources)
+  if (hasAdvantage && hasDisadvantage) return 'normal';
   if (hasAdvantage) return 'avantage';
   if (hasDisadvantage) return 'desavantage';
   return 'normal';
 }
 
-// 4. Fonction : Combien de dégâts bonus ?
-export function getDamageBonus(conditions: ActiveCondition[], attackType: string): number {
-  let totalBonus = 0;
-  conditions.forEach(cond => {
-    const def = CONDITIONS_DB[cond.id];
-    if (def && def.effects?.damageBonus?.type === attackType) {
-      totalBonus += def.effects.damageBonus.value;
-    }
-  });
-  return totalBonus;
+/**
+ * Combine un état de jet manuel (bouton avantage/désavantage de l'UI) et l'état
+ * calculé par le moteur de conditions.
+ * Suit la règle D&D 5e : toute source d'avantage + toute source de désavantage = normal.
+ */
+export function combineRollConditions(
+  manual: 'normal' | 'avantage' | 'desavantage',
+  engine: 'normal' | 'avantage' | 'desavantage'
+): 'normal' | 'avantage' | 'desavantage' {
+  const hasAdv = manual === 'avantage' || engine === 'avantage';
+  const hasDisadv = manual === 'desavantage' || engine === 'desavantage';
+  if (hasAdv && hasDisadv) return 'normal';
+  if (hasAdv) return 'avantage';
+  if (hasDisadv) return 'desavantage';
+  return 'normal';
 }
 
-// 5. Fonction : Nettoyer les conditions expirées
-export function filterActiveConditions(conditions: ActiveCondition[], currentRound: number): ActiveCondition[] {
-  return conditions.filter(c => c.durationRounds === null || (currentRound - c.startRound) < c.durationRounds);
+/**
+ * Calcule le bonus de dégâts total fourni par les conditions actives pour un
+ * type d'attaque donné.
+ */
+export function getDamageBonus(conditions: ActiveCondition[], attackType: string): number {
+  return conditions.reduce((total, cond) => {
+    const def = CONDITIONS_DB[cond.id];
+    if (def?.effects?.damageBonus?.type === attackType) {
+      return total + def.effects.damageBonus.value;
+    }
+    return total;
+  }, 0);
+}
+
+/**
+ * Retourne un objet de drapeaux booléens consolidé à partir de toutes les conditions
+ * actives. Pratique pour l'enforcement des règles (bloquer actions, etc.) et l'UI.
+ */
+export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags {
+  const flags: ConditionFlags = {
+    canAct: true,
+    canMove: true,
+    canReact: true,
+    autoFailStr: false,
+    autoFailDex: false,
+    speedMultiplier: 1,
+    resistances: [],
+    immunities: [],
+    critVulnerability: false,
+    attackersHaveAdvantage: false,
+  };
+
+  conditions.forEach(cond => {
+    const def = CONDITIONS_DB[cond.id];
+    if (!def) return;
+
+    const e = def.effects;
+
+    if (e.preventsAction)           flags.canAct = false;
+    if (e.preventsMovement)         flags.canMove = false;
+    if (e.preventsReaction)         flags.canReact = false;
+    if (e.autoFailSave?.includes('str')) flags.autoFailStr = true;
+    if (e.autoFailSave?.includes('dex')) flags.autoFailDex = true;
+    if (e.critVulnerability)        flags.critVulnerability = true;
+    if (e.attackersHaveAdvantage)   flags.attackersHaveAdvantage = true;
+    if (e.resistance)               flags.resistances.push(...e.resistance);
+    if (e.immunity)                 flags.immunities.push(...e.immunity);
+    if (e.speedMultiplier !== undefined) {
+      flags.speedMultiplier = Math.min(flags.speedMultiplier, e.speedMultiplier);
+    }
+
+    // Épuisement : effets cumulatifs par niveau
+    if (cond.id === 'exhaustion') {
+      const lvl = cond.level || 1;
+      if (lvl >= 2) flags.speedMultiplier = Math.min(flags.speedMultiplier, 0.5);
+      if (lvl >= 5) flags.speedMultiplier = 0;
+      // Niv. 6 = mort (géré côté HP, pas ici)
+    }
+  });
+
+  return flags;
+}
+
+/**
+ * Retourne le nombre de rounds restants pour une condition temporaire,
+ * ou null si la condition est permanente.
+ */
+export function getRemainingRounds(cond: ActiveCondition, currentRound: number): number | null {
+  if (cond.durationRounds === null) return null;
+  return Math.max(0, cond.durationRounds - (currentRound - cond.startRound));
 }
