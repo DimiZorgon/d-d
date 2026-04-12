@@ -107,13 +107,17 @@ export function roll4d6DropLowest(): { total: number, rolls: number[] } {
  * Respecte les règles officielles (Full Caster, Half Caster, Warlock).
  */
 export function calculateMaxSpellSlots(className: string, level: number): Record<number, number> {
-  // Si la classe n'est pas encore chargée
   if (!className) return {};
 
   const c = className.toLowerCase();
-  
-  // Règle spéciale pour le Démoniste (Warlock) : Magie de Pacte
-  if (c === 'warlock') {
+
+  // Mapping pour inclure les noms en français
+  const warlocks = ['warlock', 'occultiste', 'démoniste'];
+  const fullCasters = ['bard', 'cleric', 'druid', 'sorcerer', 'wizard', 'barde', 'clerc', 'druide', 'ensorceleur', 'mage', 'magicien'];
+  const halfCasters = ['paladin', 'ranger', 'rôdeur'];
+
+  // Magie de pacte (Warlock)
+  if (warlocks.includes(c)) {
     let slotLevel = Math.ceil(level / 2);
     if (slotLevel > 5) slotLevel = 5;
     let count = 1;
@@ -122,18 +126,13 @@ export function calculateMaxSpellSlots(className: string, level: number): Record
     if (level >= 17) count = 4;
     return { [slotLevel]: count }; 
   }
-
-  // Jeteurs de sorts complets et moitiés
-  const isFullCaster = ['bard', 'cleric', 'druid', 'sorcerer', 'wizard'].includes(c);
-  const isHalfCaster = ['paladin', 'ranger'].includes(c);
   
   let casterLevel = 0;
-  if (isFullCaster) casterLevel = level;
-  if (isHalfCaster) casterLevel = Math.floor(level / 2);
+  if (fullCasters.includes(c)) casterLevel = level;
+  if (halfCasters.includes(c)) casterLevel = Math.floor(level / 2);
   
   if (casterLevel <= 0) return {};
 
-  // CORRECTION TYPESCRIPT : On précise "Record<number, number>[]" ici !
   const slotsTable: Record<number, number>[] = [
     {}, // 0
     {1:2}, {1:3}, {1:4, 2:2}, {1:4, 2:3}, {1:4, 2:3, 3:2}, // 1-5

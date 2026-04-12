@@ -52,15 +52,15 @@ interface CharacterState {
   addDiceLog: (log: string) => Promise<void>; 
   shortRest: (healedAmount: number) => Promise<void>; 
   longRest: () => Promise<void>;
-  castSpell: (spell: Spell) => Promise<void>;
-
+castSpell: (spell: Spell, slotLevel?: number) => Promise<void>;
   addItem: (item: InventoryItem) => Promise<void>; 
   removeItem: (id: string) => Promise<void>; 
   toggleEquip: (id: string) => Promise<void>;
   addSpell: (spell: Spell) => Promise<void>; 
   removeSpell: (id: string) => Promise<void>;
   recalculateSpellSlots: () => void;
-  applyLevelUp: (newLevel: number, hpIncrease: number) => void;
+  applyLevelUp: (newLevel: number, hpIncrease: number) => Promise<void>;
+  consumeSpellSlot: (spellLevel: number) => Promise<boolean>;
   
   [key: string]: any; 
 }
@@ -276,21 +276,27 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     }
   },
 
-  castSpell: async (spell) => {
+  castSpell: async (spell, slotLevel) => {
     const state = get();
     if (spell.level === 0) { 
       get().addDiceLog(`✨ Lance : ${spell.name} (Tour de magie)`);
       return;
     }
-    const slot = state.spellSlots[spell.level];
+    
+    // Si un slot n'est pas précisé, on tente d'utiliser celui du niveau du sort
+    const targetSlotLevel = slotLevel || spell.level;
+    const slot = state.spellSlots[targetSlotLevel];
+    
     if (!slot || slot.current <= 0) {
-      get().addDiceLog(`❌ Échec : Plus d'emplacement de niveau ${spell.level} pour ${spell.name}.`);
+      get().addDiceLog(`❌ Échec : Plus d'emplacement de niveau ${targetSlotLevel} pour ${spell.name}.`);
       return;
     }
     
-    const newSlots = { ...state.spellSlots, [spell.level]: { ...slot, current: slot.current - 1 } };
+    const newSlots = { ...state.spellSlots, [targetSlotLevel]: { ...slot, current: slot.current - 1 } };
     set({ spellSlots: newSlots });
-    get().addDiceLog(`🔥 Lance : ${spell.name} (Niveau ${spell.level}).`);
+    
+    const upcastText = targetSlotLevel > spell.level ? ` (Upcast Niv ${targetSlotLevel})` : '';
+    get().addDiceLog(`🔥 Lance : ${spell.name} - Niveau ${spell.level}${upcastText}.`);
 
     if (state.id) {
       await supabase.from('characters').update({ spell_slots: newSlots }).eq('id', state.id);
@@ -346,18 +352,63 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     return { spellSlots: newSlots };
   }),
 
-  applyLevelUp: (newLevel, hpIncrease) => set((state) => {
+  applyLevelUp: async (newLevel, hpIncrease) => {
+    const state = get();
     const newMaxHp = state.hp.max + hpIncrease;
     const newMaxSlots = calculateMaxSpellSlots(state.class, newLevel);
-    const updatedSlots: any = {};
-    Object.entries(newMaxSlots).forEach(([lvl, max]) => {
-      updatedSlots[Number(lvl)] = { max, current: max };
+    
+    // Fusion intelligente des slots
+    const newSpellSlots: Record<number, {current: number, max: number}> = { ...state.spellSlots };
+    Object.entries(newMaxSlots).forEach(([lvlStr, maxVal]) => {
+      const lvl = Number(lvlStr);
+      if (!newSpellSlots[lvl]) {
+        newSpellSlots[lvl] = { current: maxVal, max: maxVal };
+      } else {
+        // On augmente le max, et on ajoute la différence au pool actuel
+        const diff = maxVal - newSpellSlots[lvl].max;
+        newSpellSlots[lvl].max = maxVal;
+        newSpellSlots[lvl].current = Math.min(maxVal, newSpellSlots[lvl].current + Math.max(0, diff)); 
+        // Note : On ne recharge pas tous les sorts existants, sauf ceux gagnés par le niveau
+      }
     });
-    return {
-      level: newLevel,
-      hp: { current: state.hp.current + hpIncrease, max: newMaxHp },
-      spellSlots: updatedSlots
-    };
-  }),
 
+    // Soin uniquement à hauteur des PV maximum gagnés (Règle standard D&D)
+    const newHp = { ...state.hp, max: newMaxHp, current: state.hp.current + hpIncrease }; 
+    
+    // Un niveau = 1 dé de vie gagné
+    const newHitDice = { ...state.hitDice, max: newLevel, current: state.hitDice.current + 1 }; 
+
+    set({ level: newLevel, hp: newHp, hitDice: newHitDice, spellSlots: newSpellSlots });
+
+    if (state.id) {
+      await supabase.from('characters').update({
+        level: newLevel,
+        hp: newHp,
+        hit_dice: newHitDice,
+        spell_slots: newSpellSlots
+      }).eq('id', state.id);
+    }
+  },
+
+  consumeSpellSlot: async (spellLevel) => {
+    if (spellLevel === 0) return true; // Les tours de magie (cantrips) sont gratuits
+    
+    const state = get();
+    const currentSlots = state.spellSlots[spellLevel]?.current || 0;
+
+    if (currentSlots > 0) {
+      const newSlots = {
+        ...state.spellSlots,
+        [spellLevel]: { ...state.spellSlots[spellLevel], current: currentSlots - 1 }
+      };
+      
+      set({ spellSlots: newSlots });
+      
+      if (state.id) {
+        await supabase.from('characters').update({ spell_slots: newSlots }).eq('id', state.id);
+      }
+      return true;
+    }
+    return false; // Échec : plus de slots
+  },
 }));

@@ -105,16 +105,26 @@ export default function Play() {
   const activeCombatant = campaign?.combat_state?.combatants?.[campaign?.combat_state?.turn_index];
   const isMyTurn = campaign?.in_combat && activeCombatant?.id === id;
 
+  // On simplifie la validation de la montée de niveau
   const handleConfirmLevelUp = async (hpIncrease: number) => {
     if (!pendingLevelUp || !id) return;
     const newLevel = pendingLevelUp.nextLevel;
-    applyLevelUp(newLevel, hpIncrease);
-    const newMaxSlots = calculateMaxSpellSlots(characterClass, newLevel);
-    const dbSlots: any = {};
-    Object.entries(newMaxSlots).forEach(([lvl, max]) => { dbSlots[Number(lvl)] = { max, current: max }; });
-    await supabase.from('characters').update({ level: newLevel, hp: { current: hp.current + hpIncrease, max: hp.max + hpIncrease }, spell_slots: dbSlots }).eq('id', id);
-    if (campaign_id) await supabase.from('campaign_logs').insert({ campaign_id, message: `🎊 ${name} passe au Niveau ${newLevel} ! (+${hpIncrease} PV)` });
+    
+    // Le store s'occupe de tout (state local + Supabase)
+    await applyLevelUp(newLevel, hpIncrease);
+    
+    // On log l'événement
+    if (campaign_id) {
+      await supabase.from('campaign_logs').insert({ 
+        campaign_id, 
+        message: `🎊 ${name} passe au Niveau ${newLevel} ! (+${hpIncrease} PV MAX)` 
+      });
+    }
     setPendingLevelUp(null);
+  };
+
+  const triggerLevelUpModal = () => {
+    setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats });
   };
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -345,8 +355,13 @@ export default function Play() {
         <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-sm font-bold shadow-lg">{logsOpen ? "Cacher" : "📜 Journal"}</button>
       </div>
 
-      {pendingLevelUp && <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} />}
-      {selectedDetail && <ItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} activeTab={activeTab} campaign_id={campaign_id} handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} handleAddItemFromCompendium={handleAddItemFromCompendium} />}
+{pendingLevelUp && (
+  <LevelUpModal 
+    char={pendingLevelUp} 
+    onConfirm={handleConfirmLevelUp} 
+    onCancel={() => setPendingLevelUp(null)} 
+  />
+)}      {selectedDetail && <ItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} activeTab={activeTab} campaign_id={campaign_id} handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} handleAddItemFromCompendium={handleAddItemFromCompendium} />}
 
       <section className="flex-1 p-4 md:p-8 flex flex-col gap-4 relative z-10 w-full h-full overflow-hidden">
         <header className="shrink-0 hidden md:flex justify-between items-center bg-slate-900/80 p-3 rounded-xl border border-slate-800 shadow-lg">
