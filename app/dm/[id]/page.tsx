@@ -9,6 +9,7 @@ import {
   CONDITIONS_DB,
   tickConditions,
   getConditionFlags,
+  rollConditionOngoingDamage,
 } from "../../../lib/conditionEngine";
 import type { ActiveCondition } from "../../../lib/conditionEngine";
 // ────────────────────────────────────────────────────────────────────────
@@ -189,13 +190,26 @@ export default function DMDashboard() {
     const ongoingLogs: string[] = [];
     let totalDmg = 0;
 
-    /* NOTE: rollConditionOngoingDamage non implémenté pour l'instant dans le moteur.
-      À réactiver une fois la logique ajoutée à conditionEngine.ts.
-    */
-    // nextConds.forEach((cond: ActiveCondition) => {
-    //   const result = rollConditionOngoingDamage(cond);
-    //   if (result) { totalDmg += result.damage; ongoingLogs.push(result.log); }
-    // });
+    nextConds.forEach((cond: ActiveCondition) => {
+      const result = rollConditionOngoingDamage(cond);
+      if (result) { 
+        totalDmg += result.damage; 
+        ongoingLogs.push(result.log); 
+      }
+    });
+
+    if (totalDmg > 0) {
+      updatedCombatants = updatedCombatants.map((c: any) => {
+        if (c.id !== nextCombatant.id) return c;
+        return c.is_monster
+          ? { ...c, hp: Math.max(0, c.hp - totalDmg) }
+          : { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - totalDmg) } };
+      });
+      if (!nextCombatant.is_monster) {
+        const { data: charData } = await supabase.from("characters").select("hp").eq("id", nextCombatant.id).single();
+        if (charData) await supabase.from("characters").update({ hp: { ...charData.hp, current: Math.max(0, charData.hp.current - totalDmg) } }).eq("id", nextCombatant.id);
+      }
+    }
 
     if (totalDmg > 0) {
       updatedCombatants = updatedCombatants.map((c: any) => {

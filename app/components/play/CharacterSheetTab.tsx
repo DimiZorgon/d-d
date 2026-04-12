@@ -12,6 +12,7 @@ import {
   getConditionFlags,
   getRemainingRounds,
   tickConditions,
+  SPELL_TO_CONDITION
 } from "../../../lib/conditionEngine";
 
 export default function CharacterSheetTab({
@@ -187,6 +188,23 @@ export default function CharacterSheetTab({
       </div>
     );
   }
+
+
+  const checkSpellCondition = async (spell: any) => {
+    // On formate le nom pour qu'il corresponde à notre dictionnaire (ex: "Rayon de givre" -> "rayon-de-givre")
+    const spellKey = spell.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
+    const conditionId = SPELL_TO_CONDITION[spellKey];
+
+    if (conditionId && CONDITIONS_DB[conditionId]) {
+      const cond = CONDITIONS_DB[conditionId];
+      if (campaign_id) {
+        await supabase.from("campaign_logs").insert({
+          campaign_id,
+          message: `🔔 [SYSTÈME] Le sort [${spell.name}] applique l'état ⚠️ ${cond.icon} [${cond.name}]. (MD : pensez à l'appliquer à la cible !)`
+        });
+      }
+    }
+  };
 
   // ──────────────────────────────────────────────
   // VUE PRINCIPALE
@@ -614,6 +632,7 @@ export default function CharacterSheetTab({
                             if (!target) return;
 
                             castSpell(spell, availableSlotLvl);
+                            await checkSpellCondition(spell);
                             let logMsg = `🔥 ${name} incante [${spell.name}] sur ${target.name}. `;
                             let updatedCombatants = [...campaign.combat_state.combatants];
                             let monsterKilled = false;
@@ -711,7 +730,10 @@ export default function CharacterSheetTab({
                       {/* BOUTON CLASSIQUE (Hors combat, ou sort sans dégâts) */}
                       {(!spell.damage || (!campaign?.in_combat && spell.damage)) && (
                         <button
-                          onClick={() => castSpell(spell, availableSlotLvl)}
+                          onClick={async () => {
+                            castSpell(spell, availableSlotLvl);
+                            await checkSpellCondition(spell);
+                          }}
                           disabled={isCombatLocked || isBlocked}
                           className={`text-[10px] font-bold px-2 py-1 rounded text-white shadow ${
                             isCombatLocked || isBlocked

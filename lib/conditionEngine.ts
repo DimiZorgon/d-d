@@ -31,6 +31,8 @@ export interface ConditionEffect {
   critVulnerability?: boolean;
   /** Tous les attaquants ont l'avantage contre cette créature. */
   attackersHaveAdvantage?: boolean;
+  /** Dégâts continus subis à chaque tour (ex: "1d4", "2d6", ou fixe "5"). */
+  ongoingDamage?: string;
 }
 
 export interface ConditionDefinition {
@@ -79,291 +81,237 @@ export interface ConditionFlags {
 }
 
 // =============================================================================
-// BASE DE DONNÉES DES CONDITIONS (D&D 5e PHB Annexe A)
+// BASE DE DONNÉES DES CONDITIONS (CONDITIONS_DB)
 // =============================================================================
 
-export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
+export const CONDITIONS_DB: Record<string, any> = {
+  // ─────────────────────────────────────────────────────────────────────────
+  // ÉTATS PRÉJUDICIABLES STANDARDS (Règles officielles 5e)
+  // ─────────────────────────────────────────────────────────────────────────
+  "blinded": {
+    id: "blinded", name: "Aveuglé", icon: "👁️‍🗨️", duration: null,
+    description: "La créature ne voit rien et rate automatiquement tout jet de caractéristique basé sur la vue. Ses attaques ont un désavantage, et les attaques contre elle ont un avantage.",
+    effects: { disadvantage: ["attack"], attackersHaveAdvantage: true }
+  },
+  "charmed": {
+    id: "charmed", name: "Charmé", icon: "💖", duration: null,
+    description: "La créature ne peut pas attaquer le charmeur ni le cibler avec des capacités nuisibles. Le charmeur a l'avantage à tous ses jets d'interaction sociale avec la créature.",
+    effects: {} // Principalement Roleplay et ciblage
+  },
+  "deafened": {
+    id: "deafened", name: "Assourdi", icon: "🙉", duration: null,
+    description: "La créature n'entend rien et rate automatiquement tout jet de caractéristique basé sur l'ouïe.",
+    effects: {}
+  },
+  "frightened": {
+    id: "frightened", name: "Effrayé", icon: "👻", duration: null,
+    description: "Désavantage aux jets de caractéristique et d'attaque tant que la source de la peur est dans son champ de vision. Impossible de se rapprocher volontairement de la source.",
+    effects: { disadvantage: ["attack", "roll"] }
+  },
+  "grappled": {
+    id: "grappled", name: "Agrippé", icon: "🤼", duration: null,
+    description: "La vitesse de la créature passe à 0. L'état prend fin si l'agrippeur est neutralisé ou si un effet éloigne la créature agrippée.",
+    effects: { speedMultiplier: 0 }
+  },
+  "incapacitated": {
+    id: "incapacitated", name: "Incapable d'agir", icon: "😵", duration: null,
+    description: "La créature ne peut faire ni action ni réaction.",
+    effects: { preventsAction: true, preventsReaction: true }
+  },
+  "invisible": {
+    id: "invisible", name: "Invisible", icon: "🌫️", duration: null,
+    description: "Impossible à voir sans magie ou sens particulier. Les jets d'attaque de la créature ont l'avantage, et les attaques contre elle ont un désavantage.",
+    effects: { advantage: ["attack"] }
+  },
+  "paralyzed": {
+    id: "paralyzed", name: "Paralysé", icon: "⚡", duration: null,
+    description: "La créature est incapable d'agir, ne peut ni bouger ni parler. Échec automatique aux sauvegardes de FOR et DEX. Les attaques contre elle ont l'avantage. Toute attaque qui touche est un critique si l'attaquant est à 1,50m ou moins.",
+    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true, critVulnerability: true }
+  },
+  "petrified": {
+    id: "petrified", name: "Pétrifié", icon: "🗿", duration: null,
+    description: "Transformé en pierre. Incapable d'agir, ne peut ni bouger ni parler. Résistance à tous les dégâts. Échec automatique aux sauvegardes de FOR et DEX.",
+    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true, resistance: ["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"] }
+  },
+  "poisoned": {
+    id: "poisoned", name: "Empoisonné", icon: "🤢", duration: null,
+    description: "Désavantage aux jets d'attaque et de caractéristique.",
+    effects: { disadvantage: ["attack", "roll"] }
+  },
+  "prone": {
+    id: "prone", name: "À terre", icon: "🛌", duration: null,
+    description: "La seule option de mouvement est de ramper. Désavantage aux jets d'attaque. Les attaques contre la créature ont un avantage si l'attaquant est à 1,50m ou moins, sinon un désavantage.",
+    effects: { disadvantage: ["attack"], attackersHaveAdvantage: true } // Le MD gère le désavantage à distance
+  },
+  "restrained": {
+    id: "restrained", name: "Entravé", icon: "⛓️", duration: null,
+    description: "Vitesse à 0. Les attaques de la créature ont un désavantage, et les attaques contre elle ont un avantage. Désavantage aux sauvegardes de DEX.",
+    effects: { speedMultiplier: 0, disadvantage: ["attack", "save.dex"], attackersHaveAdvantage: true }
+  },
+  "stunned": {
+    id: "stunned", name: "Étourdi", icon: "💫", duration: null,
+    description: "Incapable d'agir, ne peut pas bouger, parle de façon hésitante. Échec automatique aux sauvegardes de FOR et DEX. Les attaques contre la créature ont l'avantage.",
+    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true }
+  },
+  "unconscious": {
+    id: "unconscious", name: "Inconscient", icon: "💤", duration: null,
+    description: "Incapable d'agir, lâche ce qu'elle tient et tombe à terre. Échec auto aux sauvegardes de FOR et DEX. Les attaques contre elle ont l'avantage, et tout coup à 1,50m ou moins est un critique.",
+    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true, critVulnerability: true }
+  },
+  "exhaustion": {
+    id: "exhaustion", name: "Épuisement", icon: "😓", duration: null,
+    description: "Niveau 1: Désavantage carac. Niv 2: Vitesse /2. Niv 3: Désavantage attaques/sauvegardes. Niv 4: PV max /2. Niv 5: Vitesse 0. Niv 6: Mort.",
+    effects: {} // Les effets sont gérés dynamiquement dans getConditionFlags par le moteur selon le `level` de la condition
+  },
 
-  // ---------- RESSOURCES DE CLASSES ----------
+  // ─────────────────────────────────────────────────────────────────────────
+  // ÉTATS DE SORTS & BUFFS/DEBUFFS PERSONNALISÉS
+  // ─────────────────────────────────────────────────────────────────────────
+  "blessed": {
+    id: "blessed", name: "Béni", icon: "✨", duration: 10,
+    description: "La créature peut ajouter 1d4 à ses jets d'attaque et de sauvegarde.",
+    effects: {} 
+  },
+  "baned": {
+    id: "baned", name: "Maudit (Fléau)", icon: "🌘", duration: 10,
+    description: "La créature doit soustraire 1d4 à ses jets d'attaque et de sauvegarde.",
+    effects: {}
+  },
+  "hasted": {
+    id: "hasted", name: "Hâte", icon: "⚡", duration: 10,
+    description: "La vitesse est doublée. +2 à la CA. Avantage aux sauvegardes de DEX. Gagne une action supplémentaire (limitée).",
+    effects: { speedMultiplier: 2, advantage: ["save.dex"] }
+  },
+  "slowed": {
+    id: "slowed", name: "Lent", icon: "🐌", duration: 10,
+    description: "Vitesse divisée par deux. -2 à la CA et aux sauvegardes de DEX. Pas de réaction, une seule attaque par tour.",
+    effects: { speedMultiplier: 0.5, preventsReaction: true, disadvantage: ["save.dex"] }
+  },
+  "faerie_fire": {
+    id: "faerie_fire", name: "Lueur Féérique", icon: "🌟", duration: 10,
+    description: "Les attaques contre cette créature ont l'avantage. La créature ne peut pas bénéficier de l'invisibilité.",
+    effects: { attackersHaveAdvantage: true }
+  },
+  "guiding_bolt": {
+    id: "guiding_bolt", name: "Marque Lumineuse", icon: "☄️", duration: 1,
+    description: "La prochaine attaque contre cette créature avant la fin du prochain tour de l'attaquant a l'avantage.",
+    effects: { attackersHaveAdvantage: true }
+  },
+  "mocked": {
+    id: "mocked", name: "Moqué", icon: "🤡", duration: 1,
+    description: "Désavantage au prochain jet d'attaque avant la fin de son prochain tour.",
+    effects: { disadvantage: ["attack"] }
+  },
+  "true_strike": {
+    id: "true_strike", name: "Coup au But", icon: "🎯", duration: 1,
+    description: "Avantage sur le prochain jet d'attaque contre une cible spécifique.",
+    effects: { advantage: ["attack"] }
+  },
+  "speed_reduced": {
+    id: "speed_reduced", name: "Vitesse Réduite", icon: "❄️", duration: 1,
+    description: "La vitesse de la créature est réduite de 3 mètres (10 ft) jusqu'au début de votre prochain tour.",
+    effects: {}
+  },
+  "enfeebled": {
+    id: "enfeebled", name: "Affaibli", icon: "🥀", duration: 10,
+    description: "Les attaques avec des armes utilisant la Force infligent la moitié des dégâts.",
+    effects: {}
+  },
+  "confused": {
+    id: "confused", name: "Confus", icon: "🌀", duration: 10,
+    description: "Le comportement de la créature est aléatoire (jet de d10 au début de son tour).",
+    effects: {}
+  },
+  "flying": {
+    id: "flying", name: "Volant", icon: "🕊️", duration: 100,
+    description: "La créature gagne une vitesse de vol.",
+    effects: {}
+  },
+  "levitating": {
+    id: "levitating", name: "En Lévitation", icon: "🎈", duration: 100,
+    description: "La créature est suspendue dans les airs.",
+    effects: {}
+  },
+  "protected_evil_good": {
+    id: "protected_evil_good", name: "Protégé (Mal/Bien)", icon: "🛡️", duration: 100,
+    description: "Désavantage aux attaques des aberrations, célestes, élémentaires, fées, fiélons et morts-vivants. Ne peut être charmé, effrayé ou possédé par eux.",
+    effects: {}
+  },
 
-  "rage": {
-    id: "rage",
-    name: "Rage",
-    icon: "🔥",
-    duration: 10,
-    description: "Avantage aux tests et sauvegardes de Force. Bonus de +2 aux dégâts de mêlée (Force). Résistance aux dégâts contondants, perforants et tranchants.",
+  // ─────────────────────────────────────────────────────────────────────────
+  // ÉTATS DE RESSOURCES & CLASSES (Rage, Esquive, etc.)
+  // ─────────────────────────────────────────────────────────────────────────
+  "raging": {
+    id: "raging", name: "En Rage", icon: "💢", duration: 10,
+    description: "Avantage aux jets de Force et sauvegardes de Force. Résistance aux dégâts contondants, perçants et tranchants.",
     effects: {
-      advantage: ["roll.str", "attack.melee.str", "save.str"],
-      damageBonus: { type: "melee.str", value: 2 },
+      advantage: ["roll.str", "save.str"],
       resistance: ["bludgeoning", "piercing", "slashing"]
     }
   },
-
-  "dodge": {
-    id: "dodge",
-    name: "Esquive",
-    icon: "🛡️",
-    duration: 1,
-    description: "Jusqu'au début de votre prochain tour, tout jet d'attaque contre vous a un désavantage si vous pouvez voir l'attaquant, et vous avez un avantage aux jets de sauvegarde de Dextérité.",
-    effects: {
-      advantage: ["save.dex"]
-      // Nota : le désavantage imposé aux attaquants ne se modélise pas ici
-      // (ce flag concerne la créature qui subit les attaques, géré par attackersHaveAdvantage sur l'attaquant)
-    }
+  "reckless": {
+    id: "reckless", name: "Téméraire", icon: "🩸", duration: 1,
+    description: "Avantage sur ses attaques de mêlée (Force), mais les ennemis ont l'avantage pour l'attaquer jusqu'au début de son prochain tour.",
+    effects: { advantage: ["attack.melee.str"], attackersHaveAdvantage: true }
   },
-
-  "disengage": {
-    id: "disengage",
-    name: "Désengagement",
-    icon: "🏃",
-    duration: 1,
-    description: "Jusqu'à la fin de votre tour, vos déplacements ne provoquent pas d'attaques d'opportunité.",
+  "dodging": {
+    id: "dodging", name: "En Esquive", icon: "💨", duration: 1,
+    description: "Les attaques contre la créature ont un désavantage, et elle a l'avantage à ses sauvegardes de Dextérité.",
+    effects: { advantage: ["save.dex"] } // Le désavantage de l'attaquant est à calculer lors de l'attaque
+  },
+  "dashing": {
+    id: "dashing", name: "Fonçant", icon: "🏃", duration: 1,
+    description: "La créature a utilisé l'action Foncer pour doubler son mouvement.",
     effects: {}
   },
-
-  "help": {
-    id: "help",
-    name: "Aide",
-    icon: "🤜",
-    duration: 1,
-    description: "La prochaine attaque ou compétence d'un allié désigné contre une cible dans votre portée bénéficie de l'avantage.",
+  "disengaged": {
+    id: "disengaged", name: "Désengagé", icon: "🦘", duration: 1,
+    description: "Le mouvement de la créature ne provoque pas d'attaques d'opportunité ce tour-ci.",
     effects: {}
   },
-
-  // ---------- CONDITIONS OFFICIELLES (PHB Annexe A) ----------
-
-  "blinded": {
-    id: "blinded",
-    name: "Aveuglé",
-    icon: "👁️‍🗨️",
-    duration: null,
-    description: "La créature ne voit rien. Rate automatiquement tout jet nécessitant la vue. Les jets d'attaque contre elle ont l'avantage ; ses jets d'attaque ont le désavantage.",
-    effects: {
-      disadvantage: ["attack"],
-      attackersHaveAdvantage: true
-    }
+  "hidden": {
+    id: "hidden", name: "Caché", icon: "🥷", duration: null,
+    description: "La créature est non détectée. Elle a l'avantage sur ses attaques (ce qui révèle sa position).",
+    effects: { advantage: ["attack"] }
   },
-
-  "charmed": {
-    id: "charmed",
-    name: "Charmé",
-    icon: "💖",
-    duration: null,
-    description: "Ne peut pas attaquer le charmeur ni le cibler avec des effets nuisibles. Le charmeur a l'avantage aux jets sociaux avec elle.",
+  "wild_shaped": {
+    id: "wild_shaped", name: "Forme Sauvage", icon: "🐻", duration: null,
+    description: "Le druide a pris la forme d'une bête.",
     effects: {}
   },
-
-  "deafened": {
-    id: "deafened",
-    name: "Assourdi",
-    icon: "🔇",
-    duration: null,
-    description: "N'entend rien. Rate automatiquement tout jet nécessitant l'ouïe.",
-    effects: {}
+  "turned": {
+    id: "turned", name: "Renvoyé", icon: "✝️", duration: 10,
+    description: "Doit fuir le clerc au plus vite. Ne peut pas s'approcher à moins de 9m. Ne peut prendre que l'action Foncer ou Esquiver.",
+    effects: { disadvantage: ["attack", "roll"] }
   },
-
-  "frightened": {
-    id: "frightened",
-    name: "Effrayé",
-    icon: "😨",
-    duration: null,
-    description: "Désavantage aux jets de caractéristique et d'attaque tant que la source de peur est visible. Ne peut pas se rapprocher volontairement d'elle.",
-    effects: {
-      disadvantage: ["roll", "attack"]
-    }
+  "bladesinging": {
+    id: "bladesinging", name: "Chantelame", icon: "⚔️", duration: 10,
+    description: "Bonus à la CA (Mod. INT). Vitesse +3m. Avantage aux jets d'Acrobatie. Bonus de concentration.",
+    effects: { advantage: ["roll.dex.acrobatics"] }
   },
-
-  "grappled": {
-    id: "grappled",
-    name: "Agrippé",
-    icon: "🤝",
-    duration: null,
-    description: "Vitesse réduite à 0. Prend fin si l'agrippeur est incapable d'agir ou si la créature est éloignée de lui.",
-    effects: {
-      speedMultiplier: 0
-    }
-  },
-
-  "incapacitated": {
-    id: "incapacitated",
-    name: "Incapable d'agir",
-    icon: "💤",
-    duration: null,
-    description: "Ne peut faire ni action, ni réaction.",
-    effects: {
-      preventsAction: true,
-      preventsReaction: true
-    }
-  },
-
-  "invisible": {
-    id: "invisible",
-    name: "Invisible",
-    icon: "👻",
-    duration: null,
-    description: "Impossible à voir sans magie ou sens spéciaux. Les jets d'attaque contre elle ont le désavantage ; ses jets d'attaque ont l'avantage.",
-    effects: {
-      advantage: ["attack"]
-    }
-  },
-
-  "paralyzed": {
-    id: "paralyzed",
-    name: "Paralysé",
-    icon: "🔒",
-    duration: null,
-    description: "Incapable d'agir, ne peut ni bouger ni parler. Échec automatique des JS de Force et Dextérité. Les attaquants ont l'avantage. Toute attaque au contact (≤1,50m) est un coup critique.",
-    effects: {
-      preventsAction: true,
-      preventsMovement: true,
-      preventsReaction: true,
-      autoFailSave: ["str", "dex"],
-      attackersHaveAdvantage: true,
-      critVulnerability: true
-    }
-  },
-
-  "petrified": {
-    id: "petrified",
-    name: "Pétrifié",
-    icon: "🪨",
-    duration: null,
-    description: "Transformée en pierre. Incapable d'agir, bouger ou parler. Échec automatique For/Dex. Avantage des attaquants. Critique au contact. Résistance à tous les dégâts.",
-    effects: {
-      preventsAction: true,
-      preventsMovement: true,
-      preventsReaction: true,
-      autoFailSave: ["str", "dex"],
-      attackersHaveAdvantage: true,
-      critVulnerability: true,
-      resistance: ["all"]
-    }
-  },
-
-  "poisoned": {
-    id: "poisoned",
-    name: "Empoisonné",
-    icon: "☠️",
-    duration: null,
-    description: "Désavantage aux jets d'attaque et aux jets de caractéristique.",
-    effects: {
-      disadvantage: ["roll", "attack"]
-    }
-  },
-
-  "prone": {
-    id: "prone",
-    name: "À terre",
-    icon: "⬇️",
-    duration: null,
-    description: "Seul mouvement : ramper. Désavantage à ses jets d'attaque. Attaques à ≤1,50m : avantage pour l'attaquant. Attaques à distance : désavantage pour l'attaquant.",
-    effects: {
-      disadvantage: ["attack"]
-    }
-  },
-
-  "restrained": {
-    id: "restrained",
-    name: "Entravé",
-    icon: "⛓️",
-    duration: null,
-    description: "Vitesse 0. Les attaquants ont l'avantage contre elle. Désavantage à ses jets d'attaque et sauvegardes de Dextérité.",
-    effects: {
-      disadvantage: ["attack", "save.dex"],
-      attackersHaveAdvantage: true,
-      speedMultiplier: 0
-    }
-  },
-
-  "stunned": {
-    id: "stunned",
-    name: "Étourdi",
-    icon: "⭐",
-    duration: null,
-    description: "Incapable d'agir, ne peut plus bouger, parle de façon hésitante. Échec automatique JS Force et Dextérité. Les attaquants ont l'avantage.",
-    effects: {
-      preventsAction: true,
-      preventsMovement: true,
-      preventsReaction: true,
-      autoFailSave: ["str", "dex"],
-      attackersHaveAdvantage: true
-    }
-  },
-
-  "unconscious": {
-    id: "unconscious",
-    name: "Inconscient",
-    icon: "💀",
-    duration: null,
-    description: "Incapable d'agir, bouger ou parler. Lâche ses objets, tombe à terre. Échec automatique For/Dex. Avantage des attaquants. Critique au contact.",
-    effects: {
-      preventsAction: true,
-      preventsMovement: true,
-      preventsReaction: true,
-      autoFailSave: ["str", "dex"],
-      attackersHaveAdvantage: true,
-      critVulnerability: true
-    }
-  },
-
-  "exhaustion": {
-    id: "exhaustion",
-    name: "Épuisement",
-    icon: "😓",
-    duration: null,
-    hasLevels: true,
-    description: "Niv.1: Désavantage aux tests. Niv.2: Vitesse ÷2. Niv.3: Désavantage aux attaques et sauvegardes. Niv.4: PV max ÷2. Niv.5: Vitesse 0. Niv.6: Mort.",
-    effects: {
-      // Les effets sont calculés dynamiquement dans checkAdvantage/getConditionFlags selon le level
-      disadvantage: ["roll"] // Niveau 1 par défaut
-    }
-  },
-
-  "concentration": {
-    id: "concentration",
-    name: "Concentration",
-    icon: "🧘",
-    duration: null,
-    description: "Maintient un sort de concentration actif. Prend fin si vous incantez un autre sort de concentration, êtes incapacité, ou ratez un JS Constitution (DD 10 ou ½ dégâts reçus).",
-    effects: {}
-  },
-
-  "hasted": {
-    id: "hasted",
-    name: "Accéléré",
-    icon: "⚡",
-    duration: 10,
-    description: "Vitesse doublée, +2 CA, avantage aux JS de Dextérité. Peut prendre une action supplémentaire (attaque, sprint, désengagement, esquive ou utilisation d'objet) par tour.",
-    effects: {
-      advantage: ["save.dex"]
-    }
-  },
-
-  "blessed_condition": {
-    id: "blessed_condition",
-    name: "Béni",
-    icon: "✨",
-    duration: 10,
-    description: "+1d4 aux jets d'attaque et jets de sauvegarde.",
-    effects: {}
-  },
-
   "hexed": {
-    id: "hexed",
-    name: "Malédiction",
-    icon: "🎃",
-    duration: null,
-    description: "Désavantage aux jets de caractéristique liés à la caractéristique choisie.",
+    id: "hexed", name: "Malédiction Hexblade", icon: "🗡️", duration: 10,
+    description: "Bonus de dégâts égal au bonus de maîtrise contre cette cible. Critique sur 19-20.",
+    effects: {}
+  },
+  "hunters_mark": {
+    id: "hunters_mark", name: "Marque du Chasseur", icon: "👁️", duration: 600,
+    description: "L'attaquant inflige 1d6 dégâts supplémentaires à cette cible. Avantage pour la pister (Survie/Perception).",
     effects: {}
   },
 
-  "baned": {
-    id: "baned",
-    name: "Démoralisé",
-    icon: "💔",
-    duration: 10,
-    description: "-1d4 aux jets d'attaque et jets de sauvegarde.",
-    effects: {}
+  // ─────────────────────────────────────────────────────────────────────────
+  // CONDITIONS DE DÉGÂTS CONTINUS (TEST)
+  // ─────────────────────────────────────────────────────────────────────────
+  "burning": {
+    id: "burning", name: "En Feu", icon: "🔥", duration: null,
+    description: "La créature est en feu. Elle subit 1d4 dégâts de feu au début de chacun de ses tours.",
+    effects: { ongoingDamage: "1d4" }
+  },
+  "bleeding": {
+    id: "bleeding", name: "Saignement", icon: "🩸", duration: null,
+    description: "La créature saigne abondamment et perd 1d6 PV par tour.",
+    effects: { ongoingDamage: "1d6" }
   }
 };
 
@@ -372,8 +320,74 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
 // =============================================================================
 
 export const RESOURCE_TO_CONDITION: Record<string, string> = {
-  "rage": "rage",
-  "dodge": "dodge"
+  // --- Actions basiques ---
+  "dodge": "dodging",               // Esquive (Désavantage pour les attaquants, Avantage jets de Dex)
+  "dash": "dashing",                // Foncer (Double mouvement)
+  "disengage": "disengaged",        // Se désengager (Ignore les attaques d'opportunité)
+  "hide": "hidden",                 // Se cacher (Avantage attaques furtives, ciblage difficile)
+
+  // --- Barbare ---
+  "rage": "raging",                 // Rage (Avantage Force, Résistance Dégâts contondants/perçants/tranchants)
+  "reckless-attack": "reckless",    // Attaque téméraire (Avantage sur ses attaques, mais ennemis ont l'avantage sur lui)
+
+  // --- Moine ---
+  "patient-defense": "dodging",     // Défense patiente (Applique l'état Esquive)
+  "step-of-the-wind": "dashing",    // Pas du vent (Applique l'état Se désengager ou Foncer)
+
+  // --- Druide ---
+  "wild-shape": "wild_shaped",      // Forme sauvage
+
+  // --- Clerc / Paladin ---
+  "turn-undead": "turned",          // Renvoi des morts-vivants (Similaire à Frightened/Terreur)
+  "channel-divinity-turn-undead": "turned",
+
+  // --- Autres Classes (Exemples utiles) ---
+  "bladesong": "bladesinging",      // Chantelame (Magicien : +CA, +Vitesse, Avantage Acrobatique)
+  "hexblades-curse": "hexed",       // Malédiction de l'Hexblade (Sorcier)
+  "hunters-mark": "hunters_mark"    // Marque du chasseur (Rôdeur - Souvent traqué comme une ressource par les joueurs)
+};
+
+export const SPELL_TO_CONDITION: Record<string, string> = {
+  // --- Buffs / Améliorations ---
+  "bless": "blessed",               // Bénédiction (+1d4 jets d'attaque/sauvegarde)
+  "haste": "hasted",                // Rapidité (Vitesse x2, +2 CA, action supp.)
+  "invisibility": "invisible",      // Invisibilité
+  "greater-invisibility": "invisible", // Invisibilité suprême
+  "true-strike": "true_strike",     // Coup au but (Avantage sur la prochaine attaque)
+  "fly": "flying",                  // Vol (Vitesse de vol)
+  "protection-from-evil-and-good": "protected_evil_good", // Protection contre le mal et le bien
+
+  // --- Debuffs / Malus ---
+  "bane": "baned",                  // Fléau (-1d4 jets d'attaque/sauvegarde)
+  "slow": "slowed",                 // Lenteur (Vitesse /2, -2 CA, etc.)
+  "vicious-mockery": "mocked",      // Moquerie cruelle (Désavantage sur la prochaine attaque)
+  "ray-of-frost": "speed_reduced",  // Rayon de givre (-10 ft de vitesse)
+  "ray-of-enfeeblement": "enfeebled", // Rayon d'affaiblissement (Dégâts de force /2)
+  "faerie-fire": "faerie_fire",     // Lueur féérique (Avantage pour les attaquants)
+  "guiding-bolt": "guiding_bolt",   // Trait traçant (Avantage pour la prochaine attaque)
+
+  // --- Conditions Standards (Paralysé, Aveuglé, etc.) ---
+  "hold-person": "paralyzed",       // Immobiliser un humanoïde
+  "hold-monster": "paralyzed",      // Immobiliser un monstre
+  "blindness-deafness": "blinded",  // Cécité/Surdité (Souvent Cécité par défaut)
+  "color-spray": "blinded",         // Couleurs dansantes
+  "sunburst": "blinded",            // Explosion solaire
+  "fear": "frightened",             // Terreur
+  "eyebite": "frightened",          // Morsure occulte (Peut aussi être endormi ou empoisonné)
+  "hypnotic-pattern": "charmed",    // Motif hypnotique (Charmé + Incapacité)
+  "charm-person": "charmed",        // Charmer un humanoïde
+  "dominate-person": "charmed",     // Dominer un humanoïde
+  "dominate-beast": "charmed",      // Dominer une bête
+  "dominate-monster": "charmed",    // Dominer un monstre
+  "web": "restrained",              // Toile d'araignée
+  "entangle": "restrained",         // Enchevêtrement
+  "sleep": "unconscious",           // Sommeil
+  "grease": "prone",                // Graisse (À terre)
+  "hideous-laughter": "prone",      // Fou rire de Tasha (À terre + Incapacité)
+  "flesh-to-stone": "petrified",    // Chair en pierre
+  "levitate": "levitating",         // Lévitation
+  "contagion": "poisoned",          // Contagion (Souvent modélisé comme empoisonné dans les VTT)
+  "confusion": "confused"           // Confusion
 };
 
 // =============================================================================
@@ -445,8 +459,8 @@ export function checkAdvantage(
     const adv = def.effects?.advantage ?? [];
     const disadv = def.effects?.disadvantage ?? [];
 
-    if (adv.some(kw => matches(kw, actionType))) hasAdvantage = true;
-    if (disadv.some(kw => matches(kw, actionType))) hasDisadvantage = true;
+    if (adv.some((kw: string) => matches(kw, actionType))) hasAdvantage = true;
+    if (disadv.some((kw: string) => matches(kw, actionType))) hasDisadvantage = true;
   });
 
   // Règle D&D 5e : avantage + désavantage = normal (peu importe le nombre de sources)
@@ -543,4 +557,37 @@ export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags
 export function getRemainingRounds(cond: ActiveCondition, currentRound: number): number | null {
   if (cond.durationRounds === null) return null;
   return Math.max(0, cond.durationRounds - (currentRound - cond.startRound));
+}
+
+
+/**
+ * Calcule et lance les dégâts continus pour une condition donnée.
+ * Retourne null si la condition ne fait pas de dégâts continus.
+ */
+export function rollConditionOngoingDamage(cond: ActiveCondition): { damage: number, log: string } | null {
+  const def = CONDITIONS_DB[cond.id];
+  if (!def || !def.effects?.ongoingDamage) return null;
+
+  const dmgString = def.effects.ongoingDamage;
+  const diceMatch = dmgString.match(/(\d+)d(\d+)/i);
+  let damage = 0;
+
+  if (diceMatch) {
+    // Si c'est un format dé (ex: 1d4)
+    const count = parseInt(diceMatch[1], 10);
+    const face = parseInt(diceMatch[2], 10);
+    for (let i = 0; i < count; i++) {
+      damage += Math.floor(Math.random() * face) + 1;
+    }
+  } else {
+    // Si c'est un format de dégâts fixes (ex: "5")
+    damage = parseInt(dmgString, 10) || 0;
+  }
+
+  if (damage <= 0) return null;
+
+  return {
+    damage,
+    log: `[${def.name}] ${dmgString} ➔ ${damage} dégâts`
+  };
 }
