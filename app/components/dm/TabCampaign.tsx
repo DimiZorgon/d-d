@@ -15,7 +15,7 @@ export default function TabCampaign({
   openMonsterDetail
 }: any) {
   return (
-    <div className="max-w-4xl">
+    <div>
       <header className="mb-12">
         <h1 className="text-5xl font-black text-white mb-2">{campaign?.name}</h1>
         <div className="flex items-center gap-6">
@@ -59,17 +59,21 @@ export default function TabCampaign({
             {(!campaign?.combat_state?.combatants || campaign.combat_state.combatants.filter((c:any) => c.is_monster).length === 0) && (
               <p className="italic text-slate-600 text-sm">Aucun monstre en attente...</p>
             )}
-            {campaign?.combat_state?.combatants?.filter((c:any) => c.is_monster).map((m:any) => (
-              <div key={m.id} className="flex justify-between items-center bg-slate-800 p-2 rounded border border-slate-700">
-                <div>
-                  <p className="font-bold text-orange-400 text-sm">{m.name}</p>
-                  <p className="text-[10px] text-slate-500 font-mono">PV: {m.hp}/{m.max_hp} • CA: {m.ac}</p>
+            {campaign?.combat_state?.combatants?.filter((c:any) => c.is_monster).map((m:any) => {
+              // Bouclier pour les PV
+              const displayHp = typeof m.hp === 'object' ? (m.hp?.current || 0) : (m.hp ?? "?");
+              return (
+                <div key={m.id} className="flex justify-between items-center bg-slate-800 p-2 rounded border border-slate-700">
+                  <div>
+                    <p className="font-bold text-orange-400 text-sm">{m.name}</p>
+                    <p className="text-[10px] text-slate-500 font-mono">PV: {displayHp}/{m.max_hp} • CA: {m.ac}</p>
+                  </div>
+                  {!campaign?.in_combat && (
+                    <button onClick={() => removeMonster(m.id)} className="text-red-500 hover:text-white font-black text-sm px-2">×</button>
+                  )}
                 </div>
-                {!campaign?.in_combat && (
-                  <button onClick={() => removeMonster(m.id)} className="text-red-500 hover:text-white font-black text-sm px-2">×</button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

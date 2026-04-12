@@ -10,6 +10,8 @@ import {
   tickConditions,
   getConditionFlags,
   rollConditionOngoingDamage,
+  checkAdvantage,
+  combineRollConditions
 } from "../../../lib/conditionEngine";
 import type { ActiveCondition } from "../../../lib/conditionEngine";
 // ────────────────────────────────────────────────────────────────────────
@@ -143,9 +145,11 @@ export default function DMDashboard() {
   // ── PV monstre ──────────────────────────────────────────────────────────
   const updateMonsterHp = async (combatantId: string, delta: number) => {
     if (!campaign?.combat_state) return;
-    const updated = campaign.combat_state.combatants.map((c: any) =>
-      c.id === combatantId ? { ...c, hp: Math.max(0, c.hp + delta) } : c
-    );
+    const updated = campaign.combat_state.combatants.map((c: any) => {
+      if (c.id !== combatantId) return c;
+      const currentHp = typeof c.hp === 'object' ? (c.hp.current || 0) : (c.hp || 0); // Bouclier de sécurité
+      return { ...c, hp: Math.max(0, currentHp + delta) };
+    });
     setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
   };
@@ -201,22 +205,8 @@ export default function DMDashboard() {
     if (totalDmg > 0) {
       updatedCombatants = updatedCombatants.map((c: any) => {
         if (c.id !== nextCombatant.id) return c;
-        return c.is_monster
-          ? { ...c, hp: Math.max(0, c.hp - totalDmg) }
-          : { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - totalDmg) } };
-      });
-      if (!nextCombatant.is_monster) {
-        const { data: charData } = await supabase.from("characters").select("hp").eq("id", nextCombatant.id).single();
-        if (charData) await supabase.from("characters").update({ hp: { ...charData.hp, current: Math.max(0, charData.hp.current - totalDmg) } }).eq("id", nextCombatant.id);
-      }
-    }
-
-    if (totalDmg > 0) {
-      updatedCombatants = updatedCombatants.map((c: any) => {
-        if (c.id !== nextCombatant.id) return c;
-        return c.is_monster
-          ? { ...c, hp: Math.max(0, c.hp - totalDmg) }
-          : { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - totalDmg) } };
+        const currentHp = typeof c.hp === 'object' ? (c.hp.current || 0) : (c.hp || 0); // Bouclier de sécurité
+        return { ...c, hp: Math.max(0, currentHp - totalDmg) };
       });
       if (!nextCombatant.is_monster) {
         const { data: charData } = await supabase.from("characters").select("hp").eq("id", nextCombatant.id).single();
@@ -225,9 +215,10 @@ export default function DMDashboard() {
     }
 
     // 3. Persister
-    await supabase.from("campaigns").update({
-      combat_state: { ...campaign.combat_state, turn_index: nextIdx, round: currentRound, combatants: updatedCombatants },
-    }).eq("id", id);
+    const newCombatState = { ...campaign.combat_state, turn_index: nextIdx, round: currentRound, combatants: updatedCombatants };
+    
+    await supabase.from("campaigns").update({ combat_state: newCombatState }).eq("id", id);
+    setCampaign({ ...campaign, combat_state: newCombatState });
 
     // 4. Logs
     const allLogs: string[] = [];
@@ -239,12 +230,20 @@ export default function DMDashboard() {
     for (const msg of allLogs) await supabase.from("campaign_logs").insert({ campaign_id: id, message: msg });
   };
 
-  // ── Attaque de monstre — conditions de la cible prises en compte ────────
+  // ── Attaque de monstre — conditions de l'attaquant ET de la cible prises en compte ────────
   const handleMonsterAttack = async (action: any, monster: any) => {
     if (campaign?.in_combat) {
       const currentActor = campaign.combat_state.combatants[campaign.combat_state.turn_index];
       if (currentActor?.id !== monster.id) return alert(`Ce n'est pas le tour de ${monster.name} !`);
     }
+
+    // 1. Vérifier si le monstre PEUT agir (Paralysé, Étourdi, etc.)
+    const attackerConds = (monster.active_conditions || []) as ActiveCondition[];
+    const attackerFlags = getConditionFlags(attackerConds);
+    if (!attackerFlags.canAct) {
+      return alert(`❌ Impossible ! ${monster.name} est incapable d'agir à cause de ses conditions.`);
+    }
+
     if (!dmTargetId) return alert("Ciblez un joueur dans la timeline d'abord !");
     const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === dmTargetId);
     if (!target) return;
@@ -256,20 +255,26 @@ export default function DMDashboard() {
 
     if (attackMatch) {
       const bonus = parseInt(attackMatch[1]);
-      const targetConds = (target.active_conditions || []) as ActiveCondition[];
       
+      // 2. Calculer les avantages/désavantages (Attaquant ET Cible)
+      const targetConds = (target.active_conditions || []) as ActiveCondition[];
       const targetFlags = getConditionFlags(targetConds);
-      const incomingAdv = (targetFlags.attackersHaveAdvantage ? "avantage" : "normal") as "normal" | "avantage" | "desavantage";
+      
+      const targetIncomingAdv = targetFlags.attackersHaveAdvantage ? "avantage" : "normal";
+      const attackerAdv = checkAdvantage(attackerConds, "attack"); 
+      
+      // On combine tout
+      const finalAdv = combineRollConditions(targetIncomingAdv, attackerAdv) as "normal" | "avantage" | "desavantage";
       const autoCrit = targetFlags.critVulnerability;
 
-      // Jet d20 avec avantage/désavantage
+      // Jet d20 avec avantage/désavantage calculé
       let roll: number;
-      if (incomingAdv === "avantage") {
+      if (finalAdv === "avantage") {
         const r1 = Math.floor(Math.random() * 20) + 1;
         const r2 = Math.floor(Math.random() * 20) + 1;
         roll = Math.max(r1, r2);
         logMsg += `(Avantage ↑ ${r1},${r2}→${roll}) `;
-      } else if (incomingAdv === "desavantage") {
+      } else if (finalAdv === "desavantage") {
         const r1 = Math.floor(Math.random() * 20) + 1;
         const r2 = Math.floor(Math.random() * 20) + 1;
         roll = Math.min(r1, r2);
@@ -283,7 +288,7 @@ export default function DMDashboard() {
 
       const isHit = roll === 20 || total >= (target.ac || 10);
       const isCrit = roll === 20 || (autoCrit && isHit);
-      if (autoCrit && isHit && roll !== 20) logMsg += `🎯 Critique auto (${targetConds.map(c=>c.name).join("/")}) ! `;
+      if (autoCrit && isHit && roll !== 20) logMsg += `🎯 Critique auto (${targetConds.map((c: any)=>c.name).join("/")}) ! `;
 
       if (isHit) {
         const dmgMatch = action.desc.match(/\(([\d]+)d([\d]+)\s*([+-]\s*[\d]+)?\)/i);
@@ -302,9 +307,8 @@ export default function DMDashboard() {
 
         updatedCombatants = updatedCombatants.map((c: any) => {
           if (c.id !== target.id) return c;
-          return c.is_monster
-            ? { ...c, hp: Math.max(0, c.hp - damage) }
-            : { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
+          const currentHp = typeof c.hp === 'object' ? (c.hp.current || 0) : (c.hp || 0); // Bouclier de sécurité !
+          return { ...c, hp: Math.max(0, currentHp - damage) }; 
         });
         if (!target.is_monster) {
           const { data: charData } = await supabase.from("characters").select("hp").eq("id", target.id).single();

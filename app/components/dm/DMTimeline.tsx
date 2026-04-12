@@ -1,4 +1,5 @@
 import React from "react";
+import { CONDITIONS_DB, getRemainingRounds } from "../../../lib/conditionEngine";
 
 export default function DMTimeline({
   campaign,
@@ -9,63 +10,110 @@ export default function DMTimeline({
   removeMonster,
   openMonsterDetail
 }: any) {
-  // Sécurités de base : on ne l'affiche que s'il y a combat.
   if (!campaign?.combat_state?.combatants || campaign.combat_state.combatants.length === 0) return null;
   if (!campaign.in_combat) return null;
 
   return (
-    <div className="w-full bg-slate-950 border-2 border-red-900 rounded-xl p-3 flex flex-col gap-3 shadow-inner">
-      <div className="flex justify-between items-center border-b border-red-900/50 pb-3">
-        <div className="flex flex-col items-center justify-center">
-           <span className="text-[10px] font-bold text-slate-500 uppercase">Round</span>
-           <span className="text-lg font-black text-white">{campaign.combat_state.round || 1}</span>
+    <div className="w-full bg-slate-950 border-2 border-red-900/80 rounded-2xl p-4 flex flex-col gap-4 shadow-[0_0_20px_rgba(0,0,0,0.5)]">
+      <div className="flex justify-between items-center border-b border-red-900/50 pb-4">
+        <div className="flex flex-col items-center justify-center bg-slate-900 border border-red-900/50 px-4 py-1 rounded-lg">
+           <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Round</span>
+           <span className="text-2xl font-black text-white leading-none">{campaign.combat_state.round || 1}</span>
         </div>
-        <span className="text-red-500 font-black text-sm uppercase">Initiative</span>
-        <button onClick={nextTurn} className="bg-red-700 hover:bg-red-600 text-white font-black py-1 px-4 rounded text-sm shadow">
+        <span className="text-red-500 font-black text-lg uppercase tracking-widest opacity-80">Timeline</span>
+        <button onClick={nextTurn} className="bg-red-700 hover:bg-red-600 text-white font-black py-2 px-6 rounded-lg text-sm shadow-lg transition-transform active:scale-95">
           SUIVANT ➔
         </button>
       </div>
       
-      <div className="flex gap-3 items-center overflow-x-auto custom-scrollbar pb-2">
+      {/* Ajout de pb-12 pour laisser de la place à l'infobulle vers le bas */}
+      <div className="flex gap-4 items-center overflow-x-auto custom-scrollbar pb-12 pt-2 px-2">
         {campaign.combat_state.combatants.map((c: any, index: number) => {
           const isCurrentTurn = index === campaign.combat_state.turn_index;
           const isTargeted = c.id === dmTargetId;
+          
+          const displayHp = typeof c.hp === 'object' ? (c.hp?.current || 0) : (c.hp ?? "?");
 
           return (
             <div 
               key={c.id} 
               onClick={() => setDmTargetId(c.id === dmTargetId ? null : c.id)}
-              className={`flex flex-col gap-1 p-2 rounded-lg min-w-[130px] shrink-0 border-2 transition-all cursor-pointer ${isCurrentTurn ? 'bg-slate-800 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.3)] scale-105' : 'bg-slate-900 border-slate-700 opacity-80'} ${isTargeted ? 'ring-2 ring-yellow-400' : ''}`}
+              // Ajout de hover:z-50 pour que la carte survolée passe au premier plan
+              className={`relative flex flex-col gap-2 p-3 rounded-xl min-w-[180px] shrink-0 border-2 transition-all cursor-pointer select-none hover:z-50 ${
+                isCurrentTurn ? 'bg-slate-800 border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.4)] scale-105 z-10' : 'bg-slate-900 border-slate-700 hover:border-slate-500 hover:bg-slate-800'
+              } ${isTargeted ? 'ring-2 ring-yellow-400 ring-offset-2 ring-offset-slate-950' : ''}`}
             >
               <div className="flex justify-between items-start mb-1">
-                <div className="flex items-center gap-1">
-                  <span className={`font-bold text-sm truncate max-w-[80px] ${c.is_monster ? 'text-red-400' : 'text-blue-400'}`}>
-                    {c.name}
-                  </span>
-                  <div className="flex gap-0.5">
-                    {/* SÉCURITÉ ACTIVE_CONDITIONS */}
-                    {(Array.isArray(c.active_conditions) ? c.active_conditions : []).map((cond: any, i: number) => (
-                      <span key={i} title={cond.name} className="w-1.5 h-1.5 rounded-full bg-yellow-500 animate-pulse"></span>
-                    ))}
-                  </div>
-                </div>
-                <span className="bg-slate-950 text-slate-400 text-[10px] px-1 rounded border border-slate-700">{c.initiative}</span>
+                <span className={`font-black text-base truncate pr-2 ${c.is_monster ? 'text-red-400' : 'text-sky-400'}`}>
+                  {c.name}
+                </span>
+                <span className="bg-slate-950 text-slate-400 text-xs px-2 py-0.5 rounded border border-slate-700 font-mono shadow-inner">
+                  {c.initiative}
+                </span>
               </div>
 
-              {c.is_monster && (
-                <div className="flex items-center justify-between gap-1 mt-1">
+              <div className="flex flex-wrap gap-1.5 min-h-[22px]">
+                {(Array.isArray(c.active_conditions) ? c.active_conditions : []).map((cond: any, i: number) => {
+                  const def = CONDITIONS_DB[cond.id];
+                  if (!def) return null;
+                  
+                  const remaining = getRemainingRounds(cond, campaign.combat_state.round || 1);
+                  
+                  return (
+                    <div 
+                      key={i} 
+                      onClick={(e) => e.stopPropagation()} 
+                      className="group relative flex items-center justify-center w-6 h-6 bg-slate-950 border border-slate-700 rounded shadow-sm text-sm cursor-pointer hover:scale-110 transition-transform"
+                    >
+                      {def.icon}
+
+                      {/* L'infobulle s'ouvre maintenant vers le BAS (top-full mt-2) */}
+                      <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-56 p-3 bg-slate-900 border border-slate-600 rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[100] pointer-events-none">
+                        
+                        {/* Petit triangle inversé, au-dessus de l'infobulle */}
+                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-600"></div>
+                        
+                        <div className="flex justify-between items-start border-b border-slate-700 pb-1 mb-2">
+                          <p className="font-black text-sky-400 text-sm leading-none">
+                            {def.icon} {def.name}
+                          </p>
+                          <span className={`text-[9px] font-mono font-black px-1.5 py-0.5 rounded ${remaining !== null && remaining <= 2 ? 'bg-red-900/80 text-red-300' : 'bg-slate-800 text-slate-400'}`}>
+                            {remaining !== null ? `${remaining} R` : '∞'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300 leading-relaxed font-medium whitespace-normal text-left">
+                          {def.description}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {c.is_monster ? (
+                <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-700/50">
                   <button 
                     onClick={(e) => { e.stopPropagation(); openMonsterDetail(c); }} 
-                    className="bg-blue-900/50 hover:bg-blue-700 text-blue-300 text-[10px] font-bold px-1.5 py-0.5 rounded border border-blue-700"
+                    className="bg-blue-900/50 hover:bg-blue-700 text-blue-300 text-xs font-bold px-2 py-1 rounded-md border border-blue-700/50 transition-colors"
+                    title="Ouvrir la fiche du monstre"
                   >
-                    🔍
+                    🔍 STATS
                   </button>
-                  <div className="flex items-center gap-1 bg-slate-950 rounded px-1 border border-slate-700">
-                    <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, -1); }} className="text-red-500 font-black px-1 hover:bg-slate-800 rounded">-</button>
-                    <span className={`text-[10px] font-mono font-bold ${c.hp <= 0 ? 'text-red-600' : 'text-white'}`}>{c.hp}</span>
-                    <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, 1); }} className="text-green-500 font-black px-1 hover:bg-slate-800 rounded">+</button>
-                    {c.hp <= 0 && <button onClick={(e) => { e.stopPropagation(); removeMonster(c.id); }} className="text-[10px] text-red-500 ml-1 font-black">X</button>}
+                  <div className="flex items-center bg-slate-950 rounded-lg p-0.5 border border-slate-700">
+                    <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, -1); }} className="text-red-500 font-black w-6 h-6 flex items-center justify-center hover:bg-slate-800 rounded-md">-</button>
+                    <span className={`text-xs font-mono font-black w-7 text-center ${displayHp <= 0 ? 'text-red-600' : 'text-white'}`}>{displayHp}</span>
+                    <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, 1); }} className="text-green-500 font-black w-6 h-6 flex items-center justify-center hover:bg-slate-800 rounded-md">+</button>
                   </div>
+                  {displayHp <= 0 && (
+                    <button onClick={(e) => { e.stopPropagation(); removeMonster(c.id); }} className="text-xs text-red-500 font-black p-1 hover:bg-red-950/50 rounded" title="Retirer du combat">
+                      ❌
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-2 pt-2 border-t border-slate-700/50 flex justify-between items-center text-xs text-slate-500 font-bold">
+                  <span>CA: {c.ac || 10}</span>
+                  <span>PV: {displayHp}</span>
                 </div>
               )}
             </div>

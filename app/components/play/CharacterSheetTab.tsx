@@ -15,6 +15,27 @@ import {
   SPELL_TO_CONDITION
 } from "../../../lib/conditionEngine";
 
+// Fonction pour récupérer les dégâts scalés (Cantrips ou Upcast)
+const getScaledDamage = (spell: any, characterLevel: number, slotLevel: number) => {
+  if (!spell.damage) return null;
+
+  // Cas des Cantrips (Niveau 0) : Progression par niveau de personnage
+  if (spell.level === 0) {
+    const charLevelMap = spell.damage.damage_at_character_level;
+    if (!charLevelMap) return null;
+    
+    // On récupère tous les paliers (ex: [1, 5, 11, 17]), on les trie du plus haut au plus bas
+    const tiers = Object.keys(charLevelMap).map(Number).sort((a, b) => b - a);
+    // On trouve le premier palier que le joueur a atteint
+    const bestTier = tiers.find(t => t <= characterLevel);
+    return bestTier ? charLevelMap[bestTier] : null;
+  } 
+  
+  // Cas des Sorts nivelés (1+) : Progression par niveau d'emplacement (Upcast)
+  const slotLevelMap = spell.damage.damage_at_slot_level;
+  return slotLevelMap ? slotLevelMap[slotLevel] : null;
+};
+
 export default function CharacterSheetTab({
   campaign_id,
   campaign,
@@ -552,13 +573,16 @@ export default function CharacterSheetTab({
               const isCombatLocked = campaign_id && !campaign?.in_combat && !!spell.damage;
               const isLevelTooHigh = spell.level > 0 && spell.level > maxSpellLevel;
               
-              const availableSlotLvl = Object.entries(spellSlots || {})
-                .filter(([lvl, slot]: any) => parseInt(lvl) >= spell.level && slot.current > 0)
-                .map(([lvl]) => parseInt(lvl))
-                .sort((a, b) => a - b)[0];
+              const availableSlots = Object.entries(spellSlots || {})
+              .filter(([lvl, slot]: any) => parseInt(lvl) >= spell.level && slot.current > 0)
+              .map(([lvl]) => parseInt(lvl))
+              .sort((a, b) => a - b);
 
-              const isSlotUnavailable = spell.level > 0 && availableSlotLvl === undefined;
+            const isSlotUnavailable = spell.level > 0 && availableSlots.length === 0;
               const isBlocked = isLevelTooHigh || isSlotUnavailable;
+              const spellKey = spell.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
+              const spellConditionId = SPELL_TO_CONDITION[spellKey];
+              const isCombatSpell = spell.damage || spell.dc || spellConditionId;
 
               let hitCondition = null;
               if (spell.dc?.dc_type?.name) hitCondition = `🛡️ JS : ${spell.dc.dc_type.name} (DD ${spellStats.dc})`;
@@ -607,6 +631,20 @@ export default function CharacterSheetTab({
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap justify-end">
+                      {/* SÉLECTEUR D'EMPLACEMENT (Upcast) */}
+                        {spell.level > 0 && availableSlots.length > 0 && !isBlocked && (
+                          <select
+                            id={`slot-select-${spell.id}`}
+                            className="bg-slate-900 border border-purple-700/50 text-purple-300 text-[10px] rounded px-1 py-0.5 outline-none font-bold cursor-pointer"
+                            defaultValue={availableSlots[0]}
+                          >
+                            {availableSlots.map((slotLvl) => (
+                              <option key={slotLvl} value={slotLvl}>
+                                Slot Niv {slotLvl}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       {hitCondition && !isBlocked && (
                         <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">
                           {hitCondition}
@@ -619,8 +657,8 @@ export default function CharacterSheetTab({
                         </span>
                       )}
 
-                      {/* BOUTON D'ATTAQUE (En combat uniquement, sort avec dégâts) */}
-                      {spell.damage && campaign?.in_combat && !isCombatLocked && (
+                      {/* BOUTON D'ATTAQUE */}
+                      {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
                           onClick={async () => {
                             if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
@@ -630,8 +668,10 @@ export default function CharacterSheetTab({
 
                             const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
                             if (!target) return;
+                            const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
+                            const chosenSlot = selectEl ? parseInt(selectEl.value) : spell.level;
 
-                            castSpell(spell, availableSlotLvl);
+                            castSpell(spell, chosenSlot);
                             let logMsg = `🔥 ${name} incante [${spell.name}] sur ${target.name}. `;
                             let updatedCombatants = [...campaign.combat_state.combatants];
                             let monsterKilled = false;
@@ -649,17 +689,37 @@ export default function CharacterSheetTab({
                               logMsg += `Jet${finalCond !== 'normal' ? ` (${finalCond})` : ''} : ${logDetail} + ${spellStats.attack} = ${totalHit}. `;
 
                               if (baseRoll === 20 || totalHit >= targetAC) {
-                                let diceCount = 1, face = 6;
-                                const dmgMatch = spell.damage?.damage_at_slot_level?.[spell.level]?.match(/(\d+)d(\d+)/)
-                                  || spell.damage?.damage_at_character_level?.[level]?.match(/(\d+)d(\d+)/);
-                                if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
-                                if (baseRoll === 20) diceCount *= 2;
+                                const rawDamageStr = getScaledDamage(spell, level, chosenSlot || spell.level);
+                                const dmgMatch = rawDamageStr?.match(/(\d+)d(\d+)/);
+                                
+                                let damage = 0; // <-- Déclaré une seule fois ici !
 
-                                let damage = 0;
-                                for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+                                if (dmgMatch) { 
+                                  let diceCount = parseInt(dmgMatch[1]); 
+                                  const face = parseInt(dmgMatch[2]);
+                                  
+                                  // Gestion du bonus plat (ex: "1d8 + 4" ou "1d8 + MOD")
+                                  const bonusMatch = rawDamageStr?.match(/\+\s*(\d+|MOD)/i);
+                                  let flatBonus = 0;
+                                  if (bonusMatch) {
+                                    if (bonusMatch[1].toUpperCase() === "MOD") {
+                                      flatBonus = spellStats.attack - calculateProficiencyBonus(level);
+                                    } else {
+                                      flatBonus = parseInt(bonusMatch[1]);
+                                    }
+                                  }
 
-                                logMsg += baseRoll === 20 ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🩸 Touché ! Dégâts : ${damage}.`;
+                                  if (baseRoll === 20) diceCount *= 2; // Critique
 
+                                  damage = flatBonus; // <-- On l'utilise sans remettre "let"
+                                  for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+
+                                  logMsg += baseRoll === 20 
+                                    ? ` 🎯 CRITIQUE ! (${rawDamageStr}) Dégâts : ${damage} 🩸.` 
+                                    : ` 🩸 Touché ! (${rawDamageStr}) Dégâts : ${damage}.`;
+                                } else {
+                                  logMsg += ` 🩸 Touché ! (Dégâts du sort introuvables).`;
+                                }
                                 updatedCombatants = updatedCombatants.map((c: any) => {
                                   if (c.id === targetId) {
                                     if (c.is_monster) {
@@ -752,6 +812,35 @@ export default function CharacterSheetTab({
                                   logMsg += `⚠️ État [${def.name}] appliqué à ${target.name} !`;
                                 }
                               }
+                            } else if (spellConditionId) {
+                              // ── Cas 3 : Buff ou sort automatique sans Jet de Sauvegarde (ex: Hâte, Vol) ──
+                              const def = CONDITIONS_DB[spellConditionId];
+                              const newCondition = {
+                                id: def.id, name: def.name, startRound: campaign.combat_state.round || 1, durationRounds: def.duration
+                              };
+
+                              updatedCombatants = updatedCombatants.map((c: any) => {
+                                if (c.id === target.id) {
+                                  const existingConds = c.active_conditions || [];
+                                  if (!existingConds.some((e: any) => e.id === spellConditionId)) {
+                                    return { ...c, active_conditions: [...existingConds, newCondition] };
+                                  }
+                                }
+                                return c;
+                              });
+
+                              if (!target.is_monster) {
+                                const { data: charData } = await supabase.from('characters').select('details').eq('id', target.id).single();
+                                if (charData) {
+                                  const existingDetailsConds = charData.details?.conditions || [];
+                                  if (!existingDetailsConds.some((e: any) => e.id === spellConditionId)) {
+                                    await supabase.from('characters').update({
+                                      details: { ...charData.details, conditions: [...existingDetailsConds, newCondition] }
+                                    }).eq('id', target.id);
+                                  }
+                                }
+                              }
+                              logMsg += `✨ État [${def.name}] appliqué à ${target.name} !`;
                             }
 
                             if (monsterKilled) {
@@ -793,11 +882,12 @@ export default function CharacterSheetTab({
                       )}
 
                       {/* BOUTON CLASSIQUE (Hors combat, ou sort sans dégâts) */}
-                      {(!spell.damage || (!campaign?.in_combat && spell.damage)) && (
+                      {(!isCombatSpell || (!campaign?.in_combat && isCombatSpell)) && (
                         <button
                           onClick={async () => {
-                            castSpell(spell, availableSlotLvl);
-                            await checkSpellCondition(spell);
+                            const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
+                            const chosenSlot = selectEl ? parseInt(selectEl.value) : spell.level;
+                            castSpell(spell, chosenSlot);
                           }}
                           disabled={isCombatLocked || isBlocked}
                           className={`text-[10px] font-bold px-2 py-1 rounded text-white shadow ${

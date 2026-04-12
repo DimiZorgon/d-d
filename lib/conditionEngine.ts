@@ -398,18 +398,18 @@ export const SPELL_TO_CONDITION: Record<string, string> = {
  * Avance les conditions dans le temps et sépare actives / expirées.
  * À appeler à chaque avancement de round.
  */
-export function tickConditions(conditions: ActiveCondition[], currentRound: number): TickResult {
+export function tickConditions(conditions: ActiveCondition[], currentRound: number) {
   const active: ActiveCondition[] = [];
   const expired: ActiveCondition[] = [];
-
-  conditions.forEach(c => {
-    if (c.durationRounds === null || (currentRound - c.startRound) < c.durationRounds) {
-      active.push(c);
+  
+  for (const cond of conditions) {
+    const remaining = getRemainingRounds(cond, currentRound);
+    if (remaining !== null && remaining <= 0) {
+      expired.push(cond);
     } else {
-      expired.push(c);
+      active.push(cond);
     }
-  });
-
+  }
   return { active, expired };
 }
 
@@ -558,7 +558,6 @@ export function getRemainingRounds(cond: ActiveCondition, currentRound: number):
   if (cond.durationRounds === null) return null;
   return Math.max(0, cond.durationRounds - (currentRound - cond.startRound));
 }
-
 
 /**
  * Calcule et lance les dégâts continus pour une condition donnée.
