@@ -12,10 +12,12 @@ import {
   getConditionFlags,
   getRemainingRounds,
   tickConditions,
-  SPELL_TO_CONDITION
+  SPELL_TO_CONDITION,
+  applyResistances 
 } from "../../../lib/conditionEngine";
 
-// Fonction pour récupérer les dégâts scalés (Cantrips ou Upcast)
+
+
 const getScaledDamage = (spell: any, characterLevel: number, slotLevel: number) => {
   if (!spell.damage) return null;
 
@@ -666,207 +668,181 @@ export default function CharacterSheetTab({
                             if (!condFlags.canAct) return alert("Vous êtes incapable d'agir !");
                             if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
 
-                            const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
-                            if (!target) return;
+                            const initialTarget = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
+                            if (!initialTarget) return;
+
                             const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
                             const chosenSlot = selectEl ? parseInt(selectEl.value) : spell.level;
-
                             castSpell(spell, chosenSlot);
-                            let logMsg = `🔥 ${name} incante [${spell.name}] sur ${target.name}. `;
+
+                            let logMsg = `🔥 ${name} incante [${spell.name}]. `;
                             let updatedCombatants = [...campaign.combat_state.combatants];
-                            let monsterKilled = false;
                             let gainedXp = 0;
 
-                            if (spell.damage && !spell.dc) {
-                              // ── Vérifier avantage/désavantage via le moteur de conditions ──
-                              const engineCond = checkAdvantage(activeConditions, 'attack.spell');
-                              const finalCond = combineRollConditions(rollCondition, engineCond);
-                              const { baseRoll, logDetail } = rollD20Condition(finalCond);
-                              setRollCondition('normal');
+                            // ── MULTI-CIBLAGE (AoE) ──
+                            let targets = [initialTarget];
+                            // Correction : on utilise .description et on ajoute les termes français
+                            const spellText = spell.description?.join(" ").toLowerCase() || "";
+                            const isAoE = spellText.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon)/i);
 
-                              const totalHit = baseRoll + spellStats.attack;
-                              const targetAC = target.ac || 10;
-                              logMsg += `Jet${finalCond !== 'normal' ? ` (${finalCond})` : ''} : ${logDetail} + ${spellStats.attack} = ${totalHit}. `;
+                            if (isAoE) {
+                              if (window.confirm(`[${spell.name}] semble être un sort de ZONE. Voulez-vous cibler TOUS les monstres ?`)) {
+                                targets = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
+                                logMsg += `(Sort de zone sur ${targets.length} cibles) `;
+                              }
+                            }
 
-                              if (baseRoll === 20 || totalHit >= targetAC) {
-                                const rawDamageStr = getScaledDamage(spell, level, chosenSlot || spell.level);
-                                const dmgMatch = rawDamageStr?.match(/(\d+)d(\d+)/);
+                            const damageType = spell.damage?.damage_type?.index || spell.damage?.damage_type?.name;
+
+                            // ── RÉSOLUTION POUR CHAQUE CIBLE ──
+                            for (const target of targets) {
+                              const tIndex = updatedCombatants.findIndex(c => c.id === target.id);
+                              let t = { ...updatedCombatants[tIndex] }; // Clone pour muter en sécurité
+                              let isHit = false;
+                              let damageToApply = 0;
+                              let isCrit = false;
+                              let logDetail = `\n➤ Sur ${t.name}: `;
+
+                              if (spell.damage && !spell.dc) {
+                                // Attaque classique
+                                const engineCond = checkAdvantage(activeConditions, 'attack.spell');
+                                const finalCond = combineRollConditions(rollCondition, engineCond);
+                                const { baseRoll, logDetail: rollLog } = rollD20Condition(finalCond);
+                                const totalHit = baseRoll + spellStats.attack;
+                                const targetAC = t.ac || 10;
+                                logDetail += `Jet d'attaque ${rollLog} + ${spellStats.attack} = ${totalHit}. `;
                                 
-                                let damage = 0; // <-- Déclaré une seule fois ici !
+                                isHit = baseRoll === 20 || totalHit >= targetAC;
+                                isCrit = baseRoll === 20;
 
-                                if (dmgMatch) { 
-                                  let diceCount = parseInt(dmgMatch[1]); 
-                                  const face = parseInt(dmgMatch[2]);
-                                  
-                                  // Gestion du bonus plat (ex: "1d8 + 4" ou "1d8 + MOD")
-                                  const bonusMatch = rawDamageStr?.match(/\+\s*(\d+|MOD)/i);
-                                  let flatBonus = 0;
-                                  if (bonusMatch) {
-                                    if (bonusMatch[1].toUpperCase() === "MOD") {
-                                      flatBonus = spellStats.attack - calculateProficiencyBonus(level);
-                                    } else {
-                                      flatBonus = parseInt(bonusMatch[1]);
-                                    }
-                                  }
-
-                                  if (baseRoll === 20) diceCount *= 2; // Critique
-
-                                  damage = flatBonus; // <-- On l'utilise sans remettre "let"
-                                  for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
-
-                                  logMsg += baseRoll === 20 
-                                    ? ` 🎯 CRITIQUE ! (${rawDamageStr}) Dégâts : ${damage} 🩸.` 
-                                    : ` 🩸 Touché ! (${rawDamageStr}) Dégâts : ${damage}.`;
-                                } else {
-                                  logMsg += ` 🩸 Touché ! (Dégâts du sort introuvables).`;
-                                }
-                                updatedCombatants = updatedCombatants.map((c: any) => {
-                                  if (c.id === targetId) {
-                                    if (c.is_monster) {
-                                      const newHp = Math.max(0, c.hp - damage);
-                                      if (newHp === 0) { monsterKilled = true; gainedXp = c.xp || 0; }
-                                      return { ...c, hp: newHp };
-                                    } else {
-                                      return { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
-                                    }
-                                  }
-                                  return c;
-                                });
-
-                                if (!target.is_monster) {
-                                  const { data: charData } = await supabase.from('characters').select('hp').eq('id', targetId).single();
-                                  if (charData) {
-                                    await supabase.from('characters').update({
-                                      hp: { ...charData.hp, current: Math.max(0, charData.hp.current - damage) }
-                                    }).eq('id', targetId);
-                                  }
-                                }
-                              }
-                            } else if (spell.dc) {
-                              // 1. Déterminer la statistique de sauvegarde demandée (ex: "DEX", "WIS")
-                              const statName = spell.dc.dc_type?.name || spell.dc.dc_type?.index || "wis";
-                              const statKey = statName.toLowerCase().substring(0, 3); // Garde juste "dex", "wis", etc.
-
-                              // 2. Récupérer intelligemment la stat de la cible (Monstre ou Joueur)
-                              let targetScore = 10;
-                              if (target.stats && target.stats[statKey] !== undefined) targetScore = target.stats[statKey];
-                              else if (target[statKey] !== undefined) targetScore = target[statKey];
-                              else if (statKey === 'dex' && target.dexterity) targetScore = target.dexterity;
-                              else if (statKey === 'str' && target.strength) targetScore = target.strength;
-                              else if (statKey === 'con' && target.constitution) targetScore = target.constitution;
-                              else if (statKey === 'int' && target.intelligence) targetScore = target.intelligence;
-                              else if (statKey === 'wis' && target.wisdom) targetScore = target.wisdom;
-                              else if (statKey === 'cha' && target.charisma) targetScore = target.charisma;
-
-                              const saveMod = Math.floor((targetScore - 10) / 2);
-
-                              // 3. Lancer le d20 pour la cible
-                              const d20 = Math.floor(Math.random() * 20) + 1;
-                              const totalSave = d20 + saveMod;
-                              const isSuccess = totalSave >= spellStats.dc;
-
-                              logMsg += `🛡️ JS ${statKey.toUpperCase()} (DD ${spellStats.dc}) : 🎲 ${d20} ${saveMod >= 0 ? '+' : ''}${saveMod} = ${totalSave}. `;
-
-                              // 4. Résolution
-                              if (isSuccess) {
-                                logMsg += `✅ Réussi ! ${target.name} résiste au sort.`;
+                              } else if (spell.dc) {
+                                // Jet de sauvegarde
+                                const statName = spell.dc.dc_type?.name || spell.dc.dc_type?.index || "wis";
+                                const statKey = statName.toLowerCase().substring(0, 3);
+                                let targetScore = 10;
+                                if (t.stats && t.stats[statKey] !== undefined) targetScore = t.stats[statKey];
+                                else if (t[statKey] !== undefined) targetScore = t[statKey];
+                                
+                                const saveMod = Math.floor((targetScore - 10) / 2);
+                                const d20 = Math.floor(Math.random() * 20) + 1;
+                                const totalSave = d20 + saveMod;
+                                
+                                logDetail += `JS ${statKey.toUpperCase()} (DD ${spellStats.dc}): 🎲 ${d20} ${saveMod >= 0 ? '+' : ''}${saveMod} = ${totalSave}. `;
+                                isHit = totalSave < spellStats.dc; // Si raté, le sort touche !
                               } else {
-                                logMsg += `❌ Raté ! `;
-
-                                // Application automatique de la condition !
-                                const spellKey = spell.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
-                                const conditionId = SPELL_TO_CONDITION[spellKey];
-
-                                if (conditionId && CONDITIONS_DB[conditionId]) {
-                                  const def = CONDITIONS_DB[conditionId];
-                                  const newCondition = {
-                                    id: def.id,
-                                    name: def.name,
-                                    startRound: campaign.combat_state.round || 1,
-                                    durationRounds: def.duration
-                                  };
-
-                                  // A. Mettre à jour l'état du combat (combatants)
-                                  updatedCombatants = updatedCombatants.map((c: any) => {
-                                    if (c.id === target.id) {
-                                      const existingConds = c.active_conditions || [];
-                                      if (!existingConds.some((e: any) => e.id === conditionId)) {
-                                        return { ...c, active_conditions: [...existingConds, newCondition] };
-                                      }
-                                    }
-                                    return c;
-                                  });
-
-                                  // B. Si la cible est un JOUEUR, on met aussi à jour sa fiche persistante
-                                  if (!target.is_monster) {
-                                    const { data: charData } = await supabase.from('characters').select('details').eq('id', target.id).single();
-                                    if (charData) {
-                                      const existingDetailsConds = charData.details?.conditions || [];
-                                      if (!existingDetailsConds.some((e: any) => e.id === conditionId)) {
-                                        await supabase.from('characters').update({
-                                          details: { ...charData.details, conditions: [...existingDetailsConds, newCondition] }
-                                        }).eq('id', target.id);
-                                      }
-                                    }
-                                  }
-                                  logMsg += `⚠️ État [${def.name}] appliqué à ${target.name} !`;
-                                }
+                                // Sort utilitaire pur (ex: Marque du chasseur)
+                                isHit = true;
                               }
-                            } else if (spellConditionId) {
-                              // ── Cas 3 : Buff ou sort automatique sans Jet de Sauvegarde (ex: Hâte, Vol) ──
-                              const def = CONDITIONS_DB[spellConditionId];
-                              const newCondition = {
-                                id: def.id, name: def.name, startRound: campaign.combat_state.round || 1, durationRounds: def.duration
-                              };
 
+                              if (isHit) {
+                                // Calcul des dégâts
+                                if (spell.damage) {
+                                  const rawDamageStr = getScaledDamage(spell, level, chosenSlot);
+                                  const dmgMatch = rawDamageStr?.match(/(\d+)d(\d+)/);
+                                  if (dmgMatch) {
+                                    let diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
+                                    const face = parseInt(dmgMatch[2]);
+                                    const bonusMatch = rawDamageStr?.match(/\+\s*(\d+|MOD)/i);
+                                    let flatBonus = 0;
+                                    if (bonusMatch) flatBonus = bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(level) : parseInt(bonusMatch[1]);
+                                    
+                                    let rawDmg = flatBonus;
+                                    for (let i = 0; i < diceCount; i++) rawDmg += Math.floor(Math.random() * face) + 1;
+                                    
+                                    // ── APPLICATION DES RÉSISTANCES ──
+                                    damageToApply = applyResistances(rawDmg, damageType, t);
+                                    
+                                    if (damageToApply === 0) logDetail += `🛡️ Immunisé ! (0 dégât) `;
+                                    else if (damageToApply < rawDmg) logDetail += `🩸 Touché (Résistance) : ${damageToApply} dégâts. `;
+                                    else if (damageToApply > rawDmg) logDetail += `🩸 Touché (Vulnérabilité) : ${damageToApply} dégâts ! `;
+                                    else logDetail += isCrit ? `🎯 CRITIQUE : ${damageToApply} dégâts. ` : `🩸 Touché : ${damageToApply} dégâts. `;
+
+                                    t.hp = Math.max(0, (typeof t.hp === 'object' ? t.hp.current : t.hp) - damageToApply);
+                                  }
+                                } else {
+                                  logDetail += `✨ Succès.`;
+                                }
+
+                                // ── APPLICATION CONDITIONS SORT ──
+                                if (spellConditionId && CONDITIONS_DB[spellConditionId]) {
+                                  const def = CONDITIONS_DB[spellConditionId];
+                                  const newCond = { id: def.id, name: def.name, startRound: campaign.combat_state.round || 1, durationRounds: def.duration };
+                                  t.active_conditions = [...(t.active_conditions || []), newCond];
+                                  logDetail += ` [État: ${def.name}]`;
+                                }
+
+                                // ── TEST DE CONCENTRATION (Si la cible prend des dégâts) ──
+                                if (damageToApply > 0 && t.active_conditions?.some((c:any) => c.id === "concentration")) {
+                                  const conMod = Math.floor((((t.stats?.con || t.constitution || 10) - 10) / 2));
+                                  const dc = Math.max(10, Math.floor(damageToApply / 2));
+                                  const roll = Math.floor(Math.random() * 20) + 1;
+                                  if (roll + conMod < dc) {
+                                    t.active_conditions = t.active_conditions.filter((c:any) => c.id !== "concentration");
+                                    logDetail += ` 🧠 Perte de concentration (DD ${dc}) !`;
+                                  } else {
+                                    logDetail += ` 🧠 Concentration maintenue (DD ${dc}).`;
+                                  }
+                                }
+
+                                if (t.is_monster && t.hp <= 0) {
+                                  logDetail += ` 💀 MEURT !`;
+                                  gainedXp += t.xp || 0;
+                                }
+                              } else {
+                                logDetail += spell.dc ? `✅ Réussi ! (Esquivé/Résisté)` : `🛡️ Raté (CA: ${t.ac || 10}).`;
+                              }
+
+                              updatedCombatants[tIndex] = t;
+                              logMsg += logDetail;
+                            }
+
+                            // ── APPLICATION CONCENTRATION LANCEUR ──
+                            if (spell.concentration === true || spell.concentration === "true") {
+                              const def = CONDITIONS_DB["concentration"];
+                              const newCond = { id: def.id, name: def.name, startRound: campaign.combat_state.round || 1, durationRounds: null };
+                              
+                              // 1. Sur la fiche (persistant)
+                              handleAddCondition("concentration"); 
+
+                              // 2. Dans la timeline actuelle (réactif pour les attaques de monstres)
                               updatedCombatants = updatedCombatants.map((c: any) => {
-                                if (c.id === target.id) {
-                                  const existingConds = c.active_conditions || [];
-                                  if (!existingConds.some((e: any) => e.id === spellConditionId)) {
-                                    return { ...c, active_conditions: [...existingConds, newCondition] };
+                                if (c.id === id) { // "id" est l'ID de ton personnage actuel
+                                  const existing = c.active_conditions || [];
+                                  if (!existing.some((ec: any) => ec.id === "concentration")) {
+                                    return { ...c, active_conditions: [...existing, newCond] };
                                   }
                                 }
                                 return c;
                               });
-
-                              if (!target.is_monster) {
-                                const { data: charData } = await supabase.from('characters').select('details').eq('id', target.id).single();
-                                if (charData) {
-                                  const existingDetailsConds = charData.details?.conditions || [];
-                                  if (!existingDetailsConds.some((e: any) => e.id === spellConditionId)) {
-                                    await supabase.from('characters').update({
-                                      details: { ...charData.details, conditions: [...existingDetailsConds, newCondition] }
-                                    }).eq('id', target.id);
-                                  }
-                                }
-                              }
-                              logMsg += `✨ État [${def.name}] appliqué à ${target.name} !`;
                             }
 
-                            if (monsterKilled) {
-                              updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
-                              logMsg += ` 💀 ${target.name} meurt ! ${name} gagne ${gainedXp} XP.`;
-                              const newXp = (xp || 0) + gainedXp;
-                              useCharacterStore.setState({ xp: newXp });
-                              await supabase.from('characters').update({ xp: newXp }).eq('id', id);
-                            }
+                            // ── FIN DU TOUR ET SAUVEGARDE ──
+                            const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
+                            let newTurnIndex = campaign.combat_state.turn_index;
 
-                            const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
                             if (aliveMonsters.length === 0) {
-                              logMsg += ` 🏆 Victoire ! FIN DU COMBAT.`;
+                              logMsg += `\n🏆 Victoire ! FIN DU COMBAT.`;
                               await supabase.from('campaigns').update({
                                 combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants },
                                 in_combat: false
                               }).eq('id', campaign_id);
                             } else {
-                              const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+                              newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
                               await supabase.from('campaigns').update({
-                                combat_state: { ...campaign.combat_state, turn_index: nextIndex, combatants: updatedCombatants }
+                                combat_state: { ...campaign.combat_state, turn_index: newTurnIndex, combatants: updatedCombatants }
                               }).eq('id', campaign_id);
-                              logMsg += ` 🔔 C'est à ${updatedCombatants[nextIndex].name}.`;
+                              logMsg += `\n🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
+                            }
+
+                            if (gainedXp > 0) {
+                              const newXp = (xp || 0) + gainedXp;
+                              useCharacterStore.setState({ xp: newXp });
+                              await supabase.from('characters').update({ xp: newXp }).eq('id', id);
+                              logMsg += ` (+${gainedXp} XP)`;
                             }
 
                             await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
+                            setRollCondition('normal');
                             setHasAttacked(true);
                           }}
                           disabled={!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct}

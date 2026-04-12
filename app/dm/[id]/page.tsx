@@ -3,18 +3,16 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
-
-// ── NOUVEAUX IMPORTS CORRIGÉS ───────────────────────────────────────────
 import {
   CONDITIONS_DB,
   tickConditions,
   getConditionFlags,
   rollConditionOngoingDamage,
   checkAdvantage,
-  combineRollConditions
+  combineRollConditions,
+  applyResistances,
+  ActiveCondition
 } from "../../../lib/conditionEngine";
-import type { ActiveCondition } from "../../../lib/conditionEngine";
-// ────────────────────────────────────────────────────────────────────────
 
 import DMSidebarNav from "../../components/dm/DMSidebarNav";
 import DMSidebarLogs from "../../components/dm/DMSidebarLogs";
@@ -108,10 +106,15 @@ export default function DMDashboard() {
 
     if (inCombat) {
       const playerCombatants = characters.filter(c => !c.is_absent).map(c => ({
-        id: c.id, name: c.name,
+        id: c.id, 
+        name: c.name,
         initiative: Math.floor(Math.random() * 20) + 1 + Math.floor(((c.stats?.dex || 10) - 10) / 2),
-        is_monster: false, hp: c.hp?.current || 0, max_hp: c.hp?.max || 0, ac: c.armorClass || 10,
-        active_conditions: [],
+        is_monster: false, 
+        hp: c.hp?.current || 0, 
+        max_hp: c.hp?.max || 0, 
+        ac: c.armorClass || 10,
+        stats: c.stats, 
+        active_conditions: c.details?.conditions || [], 
       }));
       const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)]
         .sort((a, b) => b.initiative - a.initiative);
@@ -303,16 +306,54 @@ export default function DMDashboard() {
           const flat = action.desc.match(/Hit:\s*(\d+)/i);
           damage = flat ? parseInt(flat[1]) * (isCrit ? 2 : 1) : 1;
         }
-        logMsg += isCrit ? `🎯 CRITIQUE ! Dégâts : ${damage} 🩸.` : `🎯 Touché ! Dégâts : ${damage} 🩸.`;
+        // Type de dégâts par défaut si non spécifié
+        const damageTypeMatch = action.desc.match(/(\w+)\s+damage/i);
+        const damageType = damageTypeMatch ? damageTypeMatch[1].toLowerCase() : "bludgeoning";
+
+        // ── RÉSISTANCES ET VULNÉRABILITÉS ──
+        const actualDamage = applyResistances(damage, damageType, target);
+        
+        if (actualDamage === 0) logMsg += ` 🛡️ Immunisé ! (0 dégât) `;
+        else if (actualDamage < damage) logMsg += ` 🩸 Touché (Résistance) : ${actualDamage} dégâts. `;
+        else if (actualDamage > damage) logMsg += ` 🩸 Touché (Vulnérabilité) : ${actualDamage} dégâts ! `;
+        else logMsg += isCrit ? `🎯 CRITIQUE : ${actualDamage} dégâts. ` : `🎯 Touché : ${actualDamage} dégâts. `;
+
+        // ── TEST DE CONCENTRATION DU JOUEUR ──
+        let concentrationLost = false;
+        if (actualDamage > 0 && target.active_conditions?.some((c:any) => c.id === "concentration")) {
+          const conMod = Math.floor((((target.stats?.con || target.constitution || 10) - 10) / 2));
+          const dc = Math.max(10, Math.floor(actualDamage / 2));
+          const roll = Math.floor(Math.random() * 20) + 1;
+          if (roll + conMod < dc) {
+            concentrationLost = true;
+            logMsg += ` 🧠 Perte de concentration (DD ${dc}) !`;
+          } else {
+            logMsg += ` 🧠 Concentration maintenue (DD ${dc}).`;
+          }
+        }
 
         updatedCombatants = updatedCombatants.map((c: any) => {
           if (c.id !== target.id) return c;
-          const currentHp = typeof c.hp === 'object' ? (c.hp.current || 0) : (c.hp || 0); // Bouclier de sécurité !
-          return { ...c, hp: Math.max(0, currentHp - damage) }; 
+          const currentHp = typeof c.hp === 'object' ? (c.hp.current || 0) : (c.hp || 0);
+          
+          let newConds = c.active_conditions || [];
+          if (concentrationLost) newConds = newConds.filter((cond:any) => cond.id !== "concentration");
+
+          return { ...c, hp: Math.max(0, currentHp - actualDamage), active_conditions: newConds }; 
         });
+
+        // Mise à jour en BDD pour le joueur
         if (!target.is_monster) {
-          const { data: charData } = await supabase.from("characters").select("hp").eq("id", target.id).single();
-          if (charData) await supabase.from("characters").update({ hp: { ...charData.hp, current: Math.max(0, charData.hp.current - damage) } }).eq("id", target.id);
+          const { data: charData } = await supabase.from("characters").select("hp, details").eq("id", target.id).single();
+          if (charData) {
+            let newDetailsConds = charData.details?.conditions || [];
+            if (concentrationLost) newDetailsConds = newDetailsConds.filter((cond:any) => cond.id !== "concentration");
+            
+            await supabase.from("characters").update({ 
+              hp: { ...charData.hp, current: Math.max(0, charData.hp.current - actualDamage) },
+              details: { ...charData.details, conditions: newDetailsConds }
+            }).eq("id", target.id);
+          }
         }
       } else {
         logMsg += `🛡️ Raté ! (CA: ${target.ac || 10}).`;

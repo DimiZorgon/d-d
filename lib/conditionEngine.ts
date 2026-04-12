@@ -123,6 +123,11 @@ export const CONDITIONS_DB: Record<string, any> = {
     description: "Impossible à voir sans magie ou sens particulier. Les jets d'attaque de la créature ont l'avantage, et les attaques contre elle ont un désavantage.",
     effects: { advantage: ["attack"] }
   },
+  "concentration": {
+    id: "concentration", name: "Concentration", icon: "🧠", duration: null,
+    description: "La créature se concentre sur un sort. Si elle subit des dégâts, elle doit réussir un jet de sauvegarde de Constitution (DD 10 ou la moitié des dégâts subis) ou perdre le sort.",
+    effects: {}
+  },
   "paralyzed": {
     id: "paralyzed", name: "Paralysé", icon: "⚡", duration: null,
     description: "La créature est incapable d'agir, ne peut ni bouger ni parler. Échec automatique aux sauvegardes de FOR et DEX. Les attaques contre elle ont l'avantage. Toute attaque qui touche est un critique si l'attaquant est à 1,50m ou moins.",
@@ -589,4 +594,44 @@ export function rollConditionOngoingDamage(cond: ActiveCondition): { damage: num
     damage,
     log: `[${def.name}] ${dmgString} ➔ ${damage} dégâts`
   };
+}
+
+/**
+ * Calcule les dégâts finaux en prenant en compte les immunités, résistances et vulnérabilités.
+ */
+export function applyResistances(damage: number, damageType: string | undefined, target: any): number {
+  if (!damageType || !target || damage <= 0) return damage;
+  const type = damageType.toLowerCase();
+
+  // Helper pour lire les champs de la BDD (qui peuvent être des strings JSON, CSV, ou des tableaux)
+  const parseTraits = (field: any): string[] => {
+    if (!field) return [];
+    if (Array.isArray(field)) return field.map((s: any) => (s?.index || s?.name || s).toLowerCase());
+    if (typeof field === 'string') {
+      try {
+        const parsed = JSON.parse(field);
+        if (Array.isArray(parsed)) return parsed.map((s: any) => (s?.index || s?.name || s).toLowerCase());
+      } catch (e) {
+        return field.toLowerCase().split(',').map((s: string) => s.trim());
+      }
+    }
+    return [];
+  };
+
+  const immunities = parseTraits(target.damage_immunities || target.details?.immunities);
+  const resistances = parseTraits(target.damage_resistances || target.details?.resistances);
+  const vulnerabilities = parseTraits(target.damage_vulnerabilities || target.details?.vulnerabilities);
+
+  // 1. Immunité = 0 dégâts
+  if (immunities.some(i => i.includes(type))) return 0;
+  
+  let finalDamage = damage;
+  
+  // 2. Résistance = Dégâts divisés par 2 (arrondi à l'inférieur)
+  if (resistances.some(r => r.includes(type))) finalDamage = Math.floor(finalDamage / 2);
+  
+  // 3. Vulnérabilité = Dégâts multipliés par 2
+  if (vulnerabilities.some(v => v.includes(type))) finalDamage = finalDamage * 2;
+
+  return finalDamage;
 }
