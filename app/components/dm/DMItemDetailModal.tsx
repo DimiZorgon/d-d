@@ -1,5 +1,4 @@
 import React from "react";
-
 import { CONDITIONS_DB } from "../../../lib/conditionEngine";
 
 export default function DMItemDetailModal({
@@ -20,7 +19,9 @@ export default function DMItemDetailModal({
 }: any) {
   if (!selectedDetail) return null;
 
-  const isMonster = selectedDetail.hit_points !== undefined || selectedDetail.is_monster || selectedDetail.challenge_rating !== undefined;
+  // Extraction intelligente pour la nouvelle base JSON
+  const data = selectedDetail.data || selectedDetail;
+  const isMonster = data.hit_points !== undefined || selectedDetail.is_monster || data.challenge_rating !== undefined || selectedDetail.type === 'Monsters';
   const inTimeline = selectedDetail.initiative !== undefined; 
 
   const formatList = (arr: any) => {
@@ -32,6 +33,9 @@ export default function DMItemDetailModal({
 
   const hasItems = (arr: any) => Array.isArray(arr) && arr.length > 0;
 
+  // Récupération de la description (gestion de l'ancien 'description' et du nouveau 'desc')
+  const descArray = data.desc || data.description || [];
+
   return (
     <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setSelectedDetail(null)}>
       <div className={`bg-slate-900 border-2 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isMonster ? 'border-red-600' : 'border-purple-600'}`} onClick={e => e.stopPropagation()}>
@@ -41,17 +45,19 @@ export default function DMItemDetailModal({
           <>
             <div className="overflow-y-auto custom-scrollbar pr-2 flex-1">
               <h2 className="text-4xl font-black text-red-500 mb-1">{selectedDetail.name}</h2>
-              <p className="text-slate-400 italic mb-4">{selectedDetail.size || "Taille inconnue"} {selectedDetail.type || "Créature"}, {selectedDetail.alignment || "Non aligné"}</p>
+              <p className="text-slate-400 italic mb-4">{data.size || "Taille inconnue"} {data.type || "Créature"}, {data.alignment || "Non aligné"}</p>
               
               <div className="border-y-2 border-red-900/50 py-3 mb-4 space-y-1 text-slate-300">
-                <p><strong className="text-red-400">Classe d'Armure (CA) :</strong> {Array.isArray(selectedDetail.armor_class) ? selectedDetail.armor_class[0]?.value : selectedDetail.ac || 10}</p>
-                <p><strong className="text-red-400">Points de Vie :</strong> {selectedDetail.hp !== undefined ? selectedDetail.hp : selectedDetail.hit_points} {selectedDetail.hit_dice ? `(${selectedDetail.hit_dice})` : ''}</p>
-                <p><strong className="text-red-400">Vitesse :</strong> {Object.entries(selectedDetail.speed || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
+                <p><strong className="text-red-400">Classe d'Armure (CA) :</strong> {Array.isArray(data.armor_class) ? data.armor_class[0]?.value : data.ac || 10}</p>
+                <p><strong className="text-red-400">Points de Vie :</strong> {selectedDetail.hp !== undefined ? (typeof selectedDetail.hp === 'object' ? selectedDetail.hp.current : selectedDetail.hp) : data.hit_points} {data.hit_dice ? `(${data.hit_dice})` : ''}</p>
+                <p><strong className="text-red-400">Vitesse :</strong> {Object.entries(data.speed || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
               </div>
 
               <div className="grid grid-cols-6 gap-2 mb-4 bg-slate-950 p-3 rounded-lg border border-red-900/30 text-center">
                 {['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].map(stat => {
-                  const val = selectedDetail.stats?.[stat.toLowerCase()] || selectedDetail[stat.toLowerCase()] || 10;
+                  const statMap: any = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' };
+                  const fullStat = statMap[stat.toLowerCase()];
+                  const val = selectedDetail.stats?.[stat.toLowerCase()] || data[fullStat] || 10;
                   const mod = Math.floor((val - 10) / 2);
                   return (
                     <div key={stat} className="flex flex-col">
@@ -64,34 +70,34 @@ export default function DMItemDetailModal({
               </div>
 
               <div className="space-y-1 text-sm text-slate-300 mb-6">
-                {hasItems(selectedDetail.proficiencies) && (
-                  <p><strong className="text-red-400">Compétences/Jets :</strong> {selectedDetail.proficiencies.map((p:any) => {
+                {hasItems(data.proficiencies) && (
+                  <p><strong className="text-red-400">Compétences/Jets :</strong> {data.proficiencies.map((p:any) => {
                     if (typeof p === 'string') return p;
                     return `${p.proficiency?.name?.replace('Skill: ', '').replace('Saving Throw: ', '') || "Bonus"} +${p.value}`;
                   }).join(', ')}</p>
                 )}
-                <p><strong className="text-red-400">Vulnérabilités :</strong> {formatList(selectedDetail.damage_vulnerabilities)}</p>
-                <p><strong className="text-red-400">Résistances :</strong> {formatList(selectedDetail.damage_resistances)}</p>
-                <p><strong className="text-red-400">Immunités (Dégâts) :</strong> {formatList(selectedDetail.damage_immunities)}</p>
-                <p><strong className="text-red-400">Immunités (États) :</strong> {formatList(selectedDetail.condition_immunities)}</p>
-                <p><strong className="text-red-400">Sens :</strong> {Object.entries(selectedDetail.senses || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
-                <p><strong className="text-red-400">Langues :</strong> {selectedDetail.languages || "Aucune"}</p>
-                <p><strong className="text-red-400">Puissance :</strong> CR {selectedDetail.challenge_rating || "?"} ({selectedDetail.xp || 0} XP)</p>
+                <p><strong className="text-red-400">Vulnérabilités :</strong> {formatList(data.damage_vulnerabilities)}</p>
+                <p><strong className="text-red-400">Résistances :</strong> {formatList(data.damage_resistances)}</p>
+                <p><strong className="text-red-400">Immunités (Dégâts) :</strong> {formatList(data.damage_immunities)}</p>
+                <p><strong className="text-red-400">Immunités (États) :</strong> {formatList(data.condition_immunities)}</p>
+                <p><strong className="text-red-400">Sens :</strong> {Object.entries(data.senses || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
+                <p><strong className="text-red-400">Langues :</strong> {data.languages || "Aucune"}</p>
+                <p><strong className="text-red-400">Puissance :</strong> CR {data.challenge_rating || "?"} ({data.xp || 0} XP)</p>
               </div>
 
-              {hasItems(selectedDetail.special_abilities) && (
+              {hasItems(data.special_abilities) && (
                 <div className="mb-4">
                   <h3 className="text-xl font-bold border-b border-red-900/50 pb-1 mb-2 text-red-500">Capacités Spéciales</h3>
-                  {selectedDetail.special_abilities.map((abil: any, idx: number) => (
+                  {data.special_abilities.map((abil: any, idx: number) => (
                     <p key={idx} className="text-sm text-slate-300 mb-2"><strong className="text-slate-100">{abil.name || "Capacité"}.</strong> {abil.desc}</p>
                   ))}
                 </div>
               )}
 
-              {hasItems(selectedDetail.actions) && (
+              {hasItems(data.actions) && (
                 <div className="mb-4">
                   <h3 className="text-xl font-bold border-b border-red-900/50 pb-1 mb-2 text-red-500">Actions</h3>
-                  {selectedDetail.actions.map((act: any, idx: number) => (
+                  {data.actions.map((act: any, idx: number) => (
                     <div key={idx} className="mb-3 bg-slate-800 p-3 rounded-lg border border-slate-700">
                       <div className="flex justify-between items-start mb-1">
                         <strong className="text-slate-100">{act.name || "Action"}</strong>
@@ -166,14 +172,29 @@ export default function DMItemDetailModal({
           <>
             <h2 className="text-3xl font-black mb-2 text-purple-500 pr-6">{selectedDetail.name}</h2>
             
-            {selectedDetail.description && (
-              <div className="text-slate-300 text-sm max-h-[30vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 my-4 bg-slate-950 p-4 rounded-lg border border-slate-800 flex-1">
-                {Array.isArray(selectedDetail.description) 
-                  ? selectedDetail.description.map((desc: string, i: number) => <p key={i}>{desc}</p>)
-                  : typeof selectedDetail.description === 'string' 
-                    ? <p>{selectedDetail.description}</p> 
-                    : <p className="italic text-slate-500">Aucune description disponible.</p>}
-              </div>
+            {descArray && (
+              <div className="text-slate-300 text-sm max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 mt-4 bg-slate-800/30 p-3 rounded-lg border border-slate-700/50">
+          {(() => {
+            let finalDesc = data.desc || data.description || [];
+            if (finalDesc.length === 0) {
+              if (data.equipment_category?.name === "Weapon") {
+                finalDesc = [`Arme ${data.weapon_category || ''} (${data.weapon_range || ''})`, `Propriétés: ${data.properties?.map((p:any)=>p.name).join(', ') || 'Aucune'}`];
+              } else if (data.equipment_category?.name === "Armor") {
+                finalDesc = [`Armure ${data.armor_category || ''}`, `CA: ${data.armor_class?.base} ${data.armor_class?.dex_bonus ? '(+ Dex)' : ''}`];
+              } else {
+                finalDesc = ["Équipement standard (aucune description spécifique)."];
+              }
+            }
+            
+            if (Array.isArray(finalDesc)) {
+              return finalDesc.map((desc: string, i: number) => <p key={i}>{desc}</p>);
+            } else if (typeof finalDesc === 'string') {
+              return <p>{finalDesc}</p>;
+            } else {
+              return <p className="italic text-slate-500">Aucune description disponible.</p>;
+            }
+          })()}
+        </div>
             )}
 
             {inTimeline && (

@@ -25,15 +25,18 @@ export default function TabBestiary({
       </form>
       <div className="flex flex-col gap-4">
         {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-slate-400">Aucun monstre trouvé.</p>}
-        {searchResults.map((res: any) => (
-          <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-red-500 transition-colors group">
-            <div>
-              <h3 className="text-lg font-bold text-red-400 group-hover:text-red-300">{res.name}</h3>
-              <p className="text-xs text-slate-500">{res.size} {res.type} • CR {res.challenge_rating} • {res.hit_points} PV</p>
+        {searchResults.map((res: any) => {
+          const data = res.data || res; // Compatibilité avec la nouvelle base
+          return (
+            <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-red-500 transition-colors group">
+              <div>
+                <h3 className="text-lg font-bold text-red-400 group-hover:text-red-300">{res.name}</h3>
+                <p className="text-xs text-slate-500">{data.size} {data.type} • CR {data.challenge_rating} • {data.hit_points} PV</p>
+              </div>
+              <span className="text-red-600 font-bold text-sm">Examiner ➔</span>
             </div>
-            <span className="text-red-600 font-bold text-sm">Examiner ➔</span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

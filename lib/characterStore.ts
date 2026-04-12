@@ -4,16 +4,28 @@ import { supabase } from './supabaseClient';
 import { calculateCharacterResources, ClassResource } from '../app/components/play/resourceCalculator';
 import { ActiveCondition } from './conditionEngine';
 
+// ==========================================
+// NOUVEAU TYPE : La structure de ta table SRD
+// ==========================================
+export interface SRDEntity {
+  id: string;
+  type: string;
+  name: string;
+  data: any;
+}
+
 export interface InventoryItem {
   id: string; name: string; weight: number; isEquipped: boolean;
+  data?: any; // <-- L'intégration de la nouvelle base de données
   equipmentCategory?: string; armorCategory?: string; description?: string[];
   armorClass?: { base: number; dex_bonus: boolean; max_bonus: number | null; };
   damage?: any; properties?: any;
 }
 
 export interface Spell {
-  id: string; name: string; level: number; description: string[];
-  range: string; casting_time: string; damage?: any; properties?: any;
+  id: string; name: string; level: number; 
+  data?: any; // <-- L'intégration de la nouvelle base de données
+  description?: string[]; range?: string; casting_time?: string; damage?: any; properties?: any;
 }
 
 export interface Currency { pc: number; pa: number; pe: number; po: number; pp: number; }
@@ -53,7 +65,7 @@ interface CharacterState {
   addDiceLog: (log: string) => Promise<void>; 
   shortRest: (healedAmount: number) => Promise<void>; 
   longRest: () => Promise<void>;
-castSpell: (spell: Spell, slotLevel?: number) => Promise<void>;
+  castSpell: (spell: Spell, slotLevel?: number) => Promise<void>;
   addItem: (item: InventoryItem) => Promise<void>; 
   removeItem: (id: string) => Promise<void>; 
   toggleEquip: (id: string) => Promise<void>;
@@ -358,18 +370,13 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       if (!newSpellSlots[lvl]) {
         newSpellSlots[lvl] = { current: maxVal, max: maxVal };
       } else {
-        // On augmente le max, et on ajoute la différence au pool actuel
         const diff = maxVal - newSpellSlots[lvl].max;
         newSpellSlots[lvl].max = maxVal;
         newSpellSlots[lvl].current = Math.min(maxVal, newSpellSlots[lvl].current + Math.max(0, diff)); 
-        // Note : On ne recharge pas tous les sorts existants, sauf ceux gagnés par le niveau
       }
     });
 
-    // Soin uniquement à hauteur des PV maximum gagnés (Règle standard D&D)
     const newHp = { ...state.hp, max: newMaxHp, current: state.hp.current + hpIncrease }; 
-    
-    // Un niveau = 1 dé de vie gagné
     const newHitDice = { ...state.hitDice, max: newLevel, current: state.hitDice.current + 1 }; 
 
     set({ level: newLevel, hp: newHp, hitDice: newHitDice, spellSlots: newSpellSlots });
@@ -385,7 +392,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   },
 
   consumeSpellSlot: async (spellLevel) => {
-    if (spellLevel === 0) return true; // Les tours de magie (cantrips) sont gratuits
+    if (spellLevel === 0) return true; // Les tours de magie sont gratuits
     
     const state = get();
     const currentSlots = state.spellSlots[spellLevel]?.current || 0;
@@ -403,6 +410,6 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       }
       return true;
     }
-    return false; // Échec : plus de slots
+    return false;
   },
 }));

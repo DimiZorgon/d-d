@@ -16,25 +16,20 @@ import {
   applyResistances 
 } from "../../../lib/conditionEngine";
 
-
-
 const getScaledDamage = (spell: any, characterLevel: number, slotLevel: number) => {
-  if (!spell.damage) return null;
+  const spellData = spell.data || spell;
+  if (!spellData.damage) return null;
 
-  // Cas des Cantrips (Niveau 0) : Progression par niveau de personnage
-  if (spell.level === 0) {
-    const charLevelMap = spell.damage.damage_at_character_level;
+  if (spellData.level === 0) {
+    const charLevelMap = spellData.damage.damage_at_character_level;
     if (!charLevelMap) return null;
     
-    // On récupère tous les paliers (ex: [1, 5, 11, 17]), on les trie du plus haut au plus bas
     const tiers = Object.keys(charLevelMap).map(Number).sort((a, b) => b - a);
-    // On trouve le premier palier que le joueur a atteint
     const bestTier = tiers.find(t => t <= characterLevel);
     return bestTier ? charLevelMap[bestTier] : null;
   } 
   
-  // Cas des Sorts nivelés (1+) : Progression par niveau d'emplacement (Upcast)
-  const slotLevelMap = spell.damage.damage_at_slot_level;
+  const slotLevelMap = spellData.damage.damage_at_slot_level;
   return slotLevelMap ? slotLevelMap[slotLevel] : null;
 };
 
@@ -63,16 +58,10 @@ export default function CharacterSheetTab({
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const spellStats = getSpellStats();
 
-  // Round courant (pour le calcul des durées restantes)
   const currentRound = campaign?.combat_state?.round || 1;
-
-  // Conditions actives filtrées (purge les expirées pour l'affichage et les calculs)
   const activeConditions = filterActiveConditions(conditions || [], currentRound);
-
-  // Drapeaux consolidés : blocage d'actions, auto-fail saves, etc.
   const condFlags = getConditionFlags(activeConditions);
 
-  // Niveau maximum de sort accessible
   const maxSpellLevel = Object.entries(spellSlots || {})
     .filter(([, slot]: any) => slot.max > 0)
     .reduce((max, [lvl]) => Math.max(max, parseInt(lvl)), 0);
@@ -87,9 +76,6 @@ export default function CharacterSheetTab({
   const nextXpThreshold = XP_THRESHOLDS[level] || XP_THRESHOLDS[19];
   const canLevelUp = xp >= nextXpThreshold && level < 20;
 
-  // ──────────────────────────────────────────────
-  // JET DE MORT
-  // ──────────────────────────────────────────────
   const handleDeathSaveClick = async () => {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour !");
     await rollDeathSave();
@@ -110,9 +96,6 @@ export default function CharacterSheetTab({
     }
   };
 
-  // ──────────────────────────────────────────────
-  // GESTION DES CONDITIONS
-  // ──────────────────────────────────────────────
   const handleAddCondition = async (conditionId: string) => {
     if (!conditionId) return;
     const def = CONDITIONS_DB[conditionId];
@@ -126,10 +109,9 @@ export default function CharacterSheetTab({
     };
     
     const currentConditions = useCharacterStore.getState().conditions || [];
-    // Purger les expirées + éviter les doublons
     const active = filterActiveConditions(currentConditions, currentRound);
     const alreadyActive = active.some(c => c.id === conditionId);
-    if (alreadyActive) return; // La condition est déjà appliquée
+    if (alreadyActive) return; 
 
     const updatedConditions = [...active, newCondition];
 
@@ -156,9 +138,6 @@ export default function CharacterSheetTab({
     addDiceLog(`✨ [${name}] n'est plus : ${conditionName}`);
   };
 
-  // ──────────────────────────────────────────────
-  // ÉTAT MORT (HP ≤ 0)
-  // ──────────────────────────────────────────────
   if (hp?.current <= 0) {
     return (
       <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
@@ -172,6 +151,27 @@ export default function CharacterSheetTab({
             <p className="text-4xl font-mono font-black text-red-600">0 <span className="text-xl text-red-900">/ {hp?.max}</span></p>
           </div>
         </header>
+        {/* STATS RAPIDES (CA, INIT, VITESSE) */}
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center shadow-inner">
+          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Classe d'Armure</span>
+          <p className="text-4xl font-black text-white mt-1">
+            {calculateArmorClass(safeStats.dex, inventory.filter((i: any) => i.isEquipped))}
+          </p>
+        </div>
+        <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center shadow-inner">
+          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Initiative</span>
+          <p className="text-4xl font-black text-white mt-1">
+            {calculateModifier(safeStats.dex) >= 0 ? `+${calculateModifier(safeStats.dex)}` : calculateModifier(safeStats.dex)}
+          </p>
+        </div>
+        <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center shadow-inner">
+          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Vitesse</span>
+          <p className="text-4xl font-black text-white mt-1">
+            {useCharacterStore.getState().details?.speed || 30} <span className="text-lg text-slate-500">ft</span>
+          </p>
+        </div>
+      </div>
 
         <div className="relative z-10 flex flex-col items-center justify-center p-8 bg-black/60 rounded-xl border border-red-900/50 backdrop-blur-sm mt-4">
           <h2 className="text-4xl font-black text-red-600 mb-2">INCONSCIENT</h2>
@@ -212,26 +212,6 @@ export default function CharacterSheetTab({
     );
   }
 
-
-  const checkSpellCondition = async (spell: any) => {
-    // On formate le nom pour qu'il corresponde à notre dictionnaire (ex: "Rayon de givre" -> "rayon-de-givre")
-    const spellKey = spell.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
-    const conditionId = SPELL_TO_CONDITION[spellKey];
-
-    if (conditionId && CONDITIONS_DB[conditionId]) {
-      const cond = CONDITIONS_DB[conditionId];
-      if (campaign_id) {
-        await supabase.from("campaign_logs").insert({
-          campaign_id,
-          message: `🔔 [SYSTÈME] Le sort [${spell.name}] applique l'état ⚠️ ${cond.icon} [${cond.name}]. (MD : pensez à l'appliquer à la cible !)`
-        });
-      }
-    }
-  };
-
-  // ──────────────────────────────────────────────
-  // VUE PRINCIPALE
-  // ──────────────────────────────────────────────
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
       <header className="border-b border-slate-600 pb-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
@@ -367,9 +347,7 @@ export default function CharacterSheetTab({
         </div>
       </section>
 
-      {/* ================================================================
-          SECTION ÉTATS & CONDITIONS
-      ================================================================ */}
+      {/* CONDITIONS */}
       <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700 mb-8 relative">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-3 border-b border-slate-600 pb-2">
           <h2 className="text-xl font-bold text-sky-400">États & Conditions</h2>
@@ -398,48 +376,18 @@ export default function CharacterSheetTab({
           </div>
         </div>
 
-        {/* ── Résumé des drapeaux actifs ── */}
         {activeConditions.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-3">
-            {!condFlags.canAct && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">
-                ⛔ Actions bloquées
-              </span>
-            )}
-            {!condFlags.canMove && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">
-                🚫 Mouvement impossible
-              </span>
-            )}
-            {!condFlags.canReact && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-orange-950 border border-orange-700 text-orange-300">
-                ⚡ Réactions bloquées
-              </span>
-            )}
-            {(condFlags.autoFailStr || condFlags.autoFailDex) && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">
-                💀 Échec auto {condFlags.autoFailStr ? 'FOR' : ''}{condFlags.autoFailStr && condFlags.autoFailDex ? '/' : ''}{condFlags.autoFailDex ? 'DEX' : ''}
-              </span>
-            )}
-            {condFlags.attackersHaveAdvantage && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-yellow-950 border border-yellow-700 text-yellow-300">
-                ⚔️ Attaquants avantagés
-              </span>
-            )}
-            {condFlags.critVulnerability && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-950 border border-purple-700 text-purple-300">
-                🎯 Vulnerable aux critiques
-              </span>
-            )}
-            {condFlags.speedMultiplier < 1 && (
-              <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-700 border border-slate-500 text-slate-300">
-                🐌 Vitesse {condFlags.speedMultiplier === 0 ? '×0' : '×½'}
-              </span>
-            )}
+            {!condFlags.canAct && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">⛔ Actions bloquées</span>}
+            {!condFlags.canMove && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">🚫 Mouvement impossible</span>}
+            {!condFlags.canReact && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-orange-950 border border-orange-700 text-orange-300">⚡ Réactions bloquées</span>}
+            {(condFlags.autoFailStr || condFlags.autoFailDex) && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">💀 Échec auto {condFlags.autoFailStr ? 'FOR' : ''}{condFlags.autoFailStr && condFlags.autoFailDex ? '/' : ''}{condFlags.autoFailDex ? 'DEX' : ''}</span>}
+            {condFlags.attackersHaveAdvantage && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-yellow-950 border border-yellow-700 text-yellow-300">⚔️ Attaquants avantagés</span>}
+            {condFlags.critVulnerability && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-950 border border-purple-700 text-purple-300">🎯 Vulnerable aux critiques</span>}
+            {condFlags.speedMultiplier < 1 && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-700 border border-slate-500 text-slate-300">🐌 Vitesse {condFlags.speedMultiplier === 0 ? '×0' : '×½'}</span>}
           </div>
         )}
 
-        {/* ── Liste des conditions actives ── */}
         <div className="flex flex-wrap gap-2">
           {(!activeConditions || activeConditions.length === 0) ? (
             <span className="text-slate-500 text-sm italic">Aucune condition active.</span>
@@ -448,43 +396,24 @@ export default function CharacterSheetTab({
               const def = CONDITIONS_DB[cond.id];
               if (!def) return null;
               const remaining = getRemainingRounds(cond, currentRound);
-              const isExpiring = remaining !== null && remaining <= 2; // Rouge si ≤ 2 rounds
+              const isExpiring = remaining !== null && remaining <= 2;
               return (
                 <div 
                   key={idx} 
                   onClick={() => setSelectedCondDesc(selectedCondDesc === cond.id ? null : cond.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm shadow-sm cursor-help transition-all border ${
-                    selectedCondDesc === cond.id
-                      ? 'bg-sky-600 border-sky-400 text-white'
-                      : 'bg-slate-800 border-sky-900/50 text-sky-200 hover:border-sky-500'
-                  }`}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm shadow-sm cursor-help transition-all border ${selectedCondDesc === cond.id ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-sky-900/50 text-sky-200 hover:border-sky-500'}`}
                 >
                   <span className="text-base leading-none">{def.icon}</span>
                   <span className="font-bold">{cond.name}</span>
-                  {/* Rounds restants */}
-                  {remaining !== null && (
-                    <span className={`text-[9px] font-mono font-black px-1 py-0.5 rounded ${
-                      isExpiring ? 'bg-red-700 text-white' : 'bg-slate-700 text-slate-300'
-                    }`}>
-                      {remaining}R
-                    </span>
-                  )}
-                  {remaining === null && (
-                    <span className="text-[9px] text-slate-500">∞</span>
-                  )}
-                  <button
-                    onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }}
-                    className="text-slate-400 hover:text-red-400 ml-1 font-black leading-none"
-                  >
-                    ×
-                  </button>
+                  {remaining !== null && <span className={`text-[9px] font-mono font-black px-1 py-0.5 rounded ${isExpiring ? 'bg-red-700 text-white' : 'bg-slate-700 text-slate-300'}`}>{remaining}R</span>}
+                  {remaining === null && <span className="text-[9px] text-slate-500">∞</span>}
+                  <button onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }} className="text-slate-400 hover:text-red-400 ml-1 font-black leading-none">×</button>
                 </div>
               );
             })
           )}
         </div>
 
-        {/* ── Description de la condition sélectionnée ── */}
         {selectedCondDesc && (() => {
           const cond = activeConditions.find((c: any) => c.id === selectedCondDesc);
           const def = cond ? CONDITIONS_DB[cond.id] : null;
@@ -501,35 +430,36 @@ export default function CharacterSheetTab({
 
       {/* INVENTAIRE + SORTS */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+        
         {/* SAC À DOS */}
         <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
           <h2 className="text-xl font-bold text-amber-500 border-b border-slate-600 pb-2 mb-4">Sac à Dos</h2>
           <div className="flex flex-col gap-2">
-            {inventory.map((item: any) => (
-              <div key={item.id} className={`flex justify-between items-center p-2 rounded bg-slate-800 border ${item.isEquipped ? 'border-red-500/50' : 'border-slate-600'}`}>
-                <div className="flex items-center gap-3">
-                  <button onClick={async () => { toggleEquip(item.id); }} className={`w-5 h-5 flex items-center justify-center rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}>⚔️</button>
-                  <span onClick={() => setSelectedDetail(item)} className="cursor-pointer hover:underline text-sm text-slate-300">{item.name}</span>
+            {inventory.map((item: any) => {
+              const itemData = item.data || item;
+              return (
+                <div key={item.id} className={`flex flex-col gap-1 p-2 rounded bg-slate-800 border ${item.isEquipped ? 'border-red-500/50' : 'border-slate-600'}`}>
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-3">
+                      <button onClick={async () => { toggleEquip(item.id); }} className={`w-5 h-5 flex items-center justify-center shrink-0 rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}>⚔️</button>
+                      <span onClick={() => setSelectedDetail(item)} className="cursor-pointer hover:underline text-sm font-bold text-slate-300">{item.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {item.isEquipped && itemData.damage && campaign?.in_combat && (
+                        <button onClick={() => handleWeaponAttack(item)} disabled={!isMyTurn || hasAttacked || !condFlags.canAct} className={`text-[10px] font-black px-2 py-1 rounded ${!isMyTurn || hasAttacked || !condFlags.canAct ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : 'bg-red-600 text-white animate-pulse'}`}>
+                          ATTAQUER
+                        </button>
+                      )}
+                      <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
+                    </div>
+                  </div>
+                  {/* NOUVEAU : Aperçu des stats de l'objet dans le sac */}
+                  <div className="pl-10 text-[10px] text-slate-400 italic line-clamp-1">
+                    {item.data?.desc ? item.data.desc[0] : (item.data?.damage?.damage_dice ? `Arme : ${item.data.damage.damage_dice} dégâts` : (item.data?.armor_class ? `Armure : CA ${item.data.armor_class.base}` : (item.description?.[0] || "Équipement standard")))}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  {item.isEquipped && item.damage && campaign?.in_combat && (
-                    <button
-                      onClick={() => handleWeaponAttack(item)}
-                      disabled={!isMyTurn || hasAttacked || !condFlags.canAct}
-                      className={`text-[10px] font-black px-2 py-1 rounded ${
-                        !isMyTurn || hasAttacked || !condFlags.canAct
-                          ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
-                          : 'bg-red-600 text-white animate-pulse'
-                      }`}
-                      title={!condFlags.canAct ? 'Actions bloquées par une condition' : undefined}
-                    >
-                      ATTAQUER
-                    </button>
-                  )}
-                  <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -537,7 +467,6 @@ export default function CharacterSheetTab({
         <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
           <h2 className="text-xl font-bold text-purple-400 border-b border-slate-600 pb-2 mb-3">Sorts</h2>
 
-          {/* Emplacements de sorts */}
           {spellSlots && Object.keys(spellSlots).length > 0 && (
             <div className="mb-4 p-3 bg-slate-950/60 rounded-lg border border-purple-900/40">
               <p className="text-[10px] text-purple-400 font-black uppercase tracking-wider mb-2">Emplacements de sorts</p>
@@ -569,29 +498,28 @@ export default function CharacterSheetTab({
             </div>
           )}
 
-          {/* Liste des sorts */}
           <div className="flex flex-col gap-2">
             {spells.map((spell: any) => {
-              const isCombatLocked = campaign_id && !campaign?.in_combat && !!spell.damage;
-              const isLevelTooHigh = spell.level > 0 && spell.level > maxSpellLevel;
+              const spellData = spell.data || spell;
+              const isCombatLocked = campaign_id && !campaign?.in_combat && !!spellData.damage;
+              const isLevelTooHigh = spellData.level > 0 && spellData.level > maxSpellLevel;
               
               const availableSlots = Object.entries(spellSlots || {})
-              .filter(([lvl, slot]: any) => parseInt(lvl) >= spell.level && slot.current > 0)
-              .map(([lvl]) => parseInt(lvl))
-              .sort((a, b) => a - b);
+                .filter(([lvl, slot]: any) => parseInt(lvl) >= spellData.level && slot.current > 0)
+                .map(([lvl]) => parseInt(lvl))
+                .sort((a, b) => a - b);
 
-            const isSlotUnavailable = spell.level > 0 && availableSlots.length === 0;
+              const isSlotUnavailable = spellData.level > 0 && availableSlots.length === 0;
               const isBlocked = isLevelTooHigh || isSlotUnavailable;
-              const spellKey = spell.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
+              const spellKey = spellData.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
               const spellConditionId = SPELL_TO_CONDITION[spellKey];
-              const isCombatSpell = spell.damage || spell.dc || spellConditionId;
+              const isCombatSpell = spellData.damage || spellData.dc || spellConditionId;
 
               let hitCondition = null;
-              if (spell.dc?.dc_type?.name) hitCondition = `🛡️ JS : ${spell.dc.dc_type.name} (DD ${spellStats.dc})`;
-              else if (spell.damage && !spell.dc) hitCondition = `🎯 Atq : +${spellStats.attack}`;
-              else if (spell.heal_at_slot_level || (spell.description && spell.description.join(" ").toLowerCase().includes("soigne"))) hitCondition = `💚 Soin`;
+              if (spellData.dc?.dc_type?.name) hitCondition = `🛡️ JS : ${spellData.dc.dc_type.name} (DD ${spellStats.dc})`;
+              else if (spellData.damage && !spellData.dc) hitCondition = `🎯 Atq : +${spellStats.attack}`;
+              else if (spellData.heal_at_slot_level || (spellData.desc && spellData.desc.join(" ").toLowerCase().includes("soigne")) || (spell.description && spell.description.join(" ").toLowerCase().includes("soigne"))) hitCondition = `💚 Soin`;
 
-              // Vérifier l'avantage/désavantage moteur pour les sorts
               const engineSpellAdvantage = checkAdvantage(activeConditions, 'attack.spell');
               const finalSpellCondition = combineRollConditions(rollCondition, engineSpellAdvantage);
               const hasSpellAdv = finalSpellCondition !== 'normal';
@@ -600,31 +528,18 @@ export default function CharacterSheetTab({
                 <div
                   key={spell.id}
                   className={`flex flex-col p-2 rounded border bg-slate-800 transition-all ${
-                    isLevelTooHigh
-                      ? 'border-red-900/50 opacity-40'
-                      : isSlotUnavailable
-                      ? 'border-orange-900/50 opacity-60'
-                      : 'border-slate-600'
+                    isLevelTooHigh ? 'border-red-900/50 opacity-40' : isSlotUnavailable ? 'border-orange-900/50 opacity-60' : 'border-slate-600'
                   }`}
                 >
                   <div className="flex justify-between items-center w-full">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                          spell.level === 0
-                            ? 'bg-slate-700 text-slate-400'
-                            : isLevelTooHigh
-                            ? 'bg-red-900/50 text-red-400'
-                            : isSlotUnavailable
-                            ? 'bg-orange-900/50 text-orange-400'
-                            : 'bg-purple-900/50 text-purple-300'
+                          spellData.level === 0 ? 'bg-slate-700 text-slate-400' : isLevelTooHigh ? 'bg-red-900/50 text-red-400' : isSlotUnavailable ? 'bg-orange-900/50 text-orange-400' : 'bg-purple-900/50 text-purple-300'
                         }`}>
-                          {spell.level === 0 ? 'Tour' : `L${spell.level}`}
+                          {spellData.level === 0 ? 'Tour' : `L${spellData.level}`}
                         </span>
-                        <span
-                          onClick={() => setSelectedDetail(spell)}
-                          className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-slate-500' : 'text-slate-300 hover:text-purple-400'}`}
-                        >
+                        <span onClick={() => setSelectedDetail(spell)} className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-slate-500' : 'text-slate-300 hover:text-purple-400'}`}>
                           {spell.name}
                         </span>
                       </div>
@@ -633,25 +548,18 @@ export default function CharacterSheetTab({
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap justify-end">
-                      {/* SÉLECTEUR D'EMPLACEMENT (Upcast) */}
-                        {spell.level > 0 && availableSlots.length > 0 && !isBlocked && (
-                          <select
-                            id={`slot-select-${spell.id}`}
-                            className="bg-slate-900 border border-purple-700/50 text-purple-300 text-[10px] rounded px-1 py-0.5 outline-none font-bold cursor-pointer"
-                            defaultValue={availableSlots[0]}
-                          >
-                            {availableSlots.map((slotLvl) => (
-                              <option key={slotLvl} value={slotLvl}>
-                                Slot Niv {slotLvl}
-                              </option>
-                            ))}
-                          </select>
-                        )}
+                      {spellData.level > 0 && availableSlots.length > 0 && !isBlocked && (
+                        <select id={`slot-select-${spell.id}`} className="bg-slate-900 border border-purple-700/50 text-purple-300 text-[10px] rounded px-1 py-0.5 outline-none font-bold cursor-pointer" defaultValue={availableSlots[0]}>
+                          {availableSlots.map((slotLvl) => (
+                            <option key={slotLvl} value={slotLvl}>Slot Niv {slotLvl}</option>
+                          ))}
+                        </select>
+                      )}
+                      
                       {hitCondition && !isBlocked && (
                         <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">
                           {hitCondition}
-                          {/* Badge avantage/désavantage pour les sorts d'attaque */}
-                          {spell.damage && !spell.dc && hasSpellAdv && (
+                          {spellData.damage && !spellData.dc && hasSpellAdv && (
                             <span className={`ml-1 font-black ${finalSpellCondition === 'avantage' ? 'text-green-400' : 'text-red-400'}`}>
                               [{finalSpellCondition === 'avantage' ? 'AVT' : 'DES'}]
                             </span>
@@ -659,7 +567,7 @@ export default function CharacterSheetTab({
                         </span>
                       )}
 
-                      {/* BOUTON D'ATTAQUE */}
+                      {/* BOUTON D'ATTAQUE COMBAT */}
                       {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
                           onClick={async () => {
@@ -672,17 +580,15 @@ export default function CharacterSheetTab({
                             if (!initialTarget) return;
 
                             const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
-                            const chosenSlot = selectEl ? parseInt(selectEl.value) : spell.level;
+                            const chosenSlot = selectEl ? parseInt(selectEl.value) : spellData.level;
                             castSpell(spell, chosenSlot);
 
                             let logMsg = `🔥 ${name} incante [${spell.name}]. `;
                             let updatedCombatants = [...campaign.combat_state.combatants];
                             let gainedXp = 0;
 
-                            // ── MULTI-CIBLAGE (AoE) ──
                             let targets = [initialTarget];
-                            // Correction : on utilise .description et on ajoute les termes français
-                            const spellText = spell.description?.join(" ").toLowerCase() || "";
+                            const spellText = (spellData.desc?.join(" ") || spell.description?.join(" ") || "").toLowerCase();
                             const isAoE = spellText.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon)/i);
 
                             if (isAoE) {
@@ -692,32 +598,28 @@ export default function CharacterSheetTab({
                               }
                             }
 
-                            const damageType = spell.damage?.damage_type?.index || spell.damage?.damage_type?.name;
+                            const damageType = spellData.damage?.damage_type?.index || spellData.damage?.damage_type?.name;
 
-                            // ── RÉSOLUTION POUR CHAQUE CIBLE ──
                             for (const target of targets) {
                               const tIndex = updatedCombatants.findIndex(c => c.id === target.id);
-                              let t = { ...updatedCombatants[tIndex] }; // Clone pour muter en sécurité
+                              let t = { ...updatedCombatants[tIndex] }; 
                               let isHit = false;
                               let damageToApply = 0;
                               let isCrit = false;
                               let logDetail = `\n➤ Sur ${t.name}: `;
 
-                              if (spell.damage && !spell.dc) {
-                                // Attaque classique
+                              if (spellData.damage && !spellData.dc) {
                                 const engineCond = checkAdvantage(activeConditions, 'attack.spell');
                                 const finalCond = combineRollConditions(rollCondition, engineCond);
                                 const { baseRoll, logDetail: rollLog } = rollD20Condition(finalCond);
                                 const totalHit = baseRoll + spellStats.attack;
                                 const targetAC = t.ac || 10;
                                 logDetail += `Jet d'attaque ${rollLog} + ${spellStats.attack} = ${totalHit}. `;
-                                
                                 isHit = baseRoll === 20 || totalHit >= targetAC;
                                 isCrit = baseRoll === 20;
 
-                              } else if (spell.dc) {
-                                // Jet de sauvegarde
-                                const statName = spell.dc.dc_type?.name || spell.dc.dc_type?.index || "wis";
+                              } else if (spellData.dc) {
+                                const statName = spellData.dc.dc_type?.name || spellData.dc.dc_type?.index || "wis";
                                 const statKey = statName.toLowerCase().substring(0, 3);
                                 let targetScore = 10;
                                 if (t.stats && t.stats[statKey] !== undefined) targetScore = t.stats[statKey];
@@ -728,15 +630,13 @@ export default function CharacterSheetTab({
                                 const totalSave = d20 + saveMod;
                                 
                                 logDetail += `JS ${statKey.toUpperCase()} (DD ${spellStats.dc}): 🎲 ${d20} ${saveMod >= 0 ? '+' : ''}${saveMod} = ${totalSave}. `;
-                                isHit = totalSave < spellStats.dc; // Si raté, le sort touche !
+                                isHit = totalSave < spellStats.dc;
                               } else {
-                                // Sort utilitaire pur (ex: Marque du chasseur)
                                 isHit = true;
                               }
 
                               if (isHit) {
-                                // Calcul des dégâts
-                                if (spell.damage) {
+                                if (spellData.damage) {
                                   const rawDamageStr = getScaledDamage(spell, level, chosenSlot);
                                   const dmgMatch = rawDamageStr?.match(/(\d+)d(\d+)/);
                                   if (dmgMatch) {
@@ -749,7 +649,6 @@ export default function CharacterSheetTab({
                                     let rawDmg = flatBonus;
                                     for (let i = 0; i < diceCount; i++) rawDmg += Math.floor(Math.random() * face) + 1;
                                     
-                                    // ── APPLICATION DES RÉSISTANCES ──
                                     damageToApply = applyResistances(rawDmg, damageType, t);
                                     
                                     if (damageToApply === 0) logDetail += `🛡️ Immunisé ! (0 dégât) `;
@@ -763,7 +662,6 @@ export default function CharacterSheetTab({
                                   logDetail += `✨ Succès.`;
                                 }
 
-                                // ── APPLICATION CONDITIONS SORT ──
                                 if (spellConditionId && CONDITIONS_DB[spellConditionId]) {
                                   const def = CONDITIONS_DB[spellConditionId];
                                   const newCond = { id: def.id, name: def.name, startRound: campaign.combat_state.round || 1, durationRounds: def.duration };
@@ -771,7 +669,6 @@ export default function CharacterSheetTab({
                                   logDetail += ` [État: ${def.name}]`;
                                 }
 
-                                // ── TEST DE CONCENTRATION  ──
                                 if (damageToApply > 0 && t.active_conditions?.some((c:any) => c.id === "concentration")) {
                                   const conMod = Math.floor((((t.stats?.con || t.constitution || 10) - 10) / 2));
                                   const dc = Math.max(10, Math.floor(damageToApply / 2));
@@ -789,25 +686,19 @@ export default function CharacterSheetTab({
                                   gainedXp += t.xp || 0;
                                 }
                               } else {
-                                logDetail += spell.dc ? `✅ Réussi ! (Esquivé/Résisté)` : `🛡️ Raté (CA: ${t.ac || 10}).`;
+                                logDetail += spellData.dc ? `✅ Réussi ! (Esquivé/Résisté)` : `🛡️ Raté (CA: ${t.ac || 10}).`;
                               }
 
                               updatedCombatants[tIndex] = t;
                               logMsg += logDetail;
                             }
 
-                            // ── APPLICATION CONCENTRATION LANCEUR ──
-                            if (spell.concentration === true || spell.concentration === "true") {
+                            if (spellData.concentration === true || spellData.concentration === "true") {
                               const concDef = CONDITIONS_DB["concentration"];
                               const newConc = { id: concDef.id, name: concDef.name, startRound: campaign.combat_state.round || 1, durationRounds: null };
-                              
-                              // 1. On l'ajoute sur ta fiche (le store de l'application gère déjà les doublons)
                               handleAddCondition("concentration"); 
-
-                              // 2. On met à jour la timeline, en supprimant l'ancienne concentration s'il y en avait une
                               updatedCombatants = updatedCombatants.map((c: any) => {
                                 if (c.id === id) { 
-                                  // Retire l'ancienne concentration et ajoute la nouvelle pour "reset" le compteur
                                   const otherConds = (c.active_conditions || []).filter((e: any) => e.id !== "concentration");
                                   return { ...c, active_conditions: [...otherConds, newConc] };
                                 }
@@ -815,7 +706,6 @@ export default function CharacterSheetTab({
                               });
                             }
 
-                            // ── FIN DU TOUR ET SAUVEGARDE ──
                             const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
                             let newTurnIndex = campaign.combat_state.turn_index;
 
@@ -856,12 +746,12 @@ export default function CharacterSheetTab({
                         </button>
                       )}
 
-                      {/* BOUTON CLASSIQUE (Hors combat, ou sort sans dégâts) */}
+                      {/* BOUTON CLASSIQUE (Hors combat) */}
                       {(!isCombatSpell || (!campaign?.in_combat && isCombatSpell)) && (
                         <button
                           onClick={async () => {
                             const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
-                            const chosenSlot = selectEl ? parseInt(selectEl.value) : spell.level;
+                            const chosenSlot = selectEl ? parseInt(selectEl.value) : spellData.level;
                             castSpell(spell, chosenSlot);
                           }}
                           disabled={isCombatLocked || isBlocked}
@@ -870,20 +760,11 @@ export default function CharacterSheetTab({
                               ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
                               : 'bg-purple-600 hover:bg-purple-500'
                           }`}
-                          title={
-                            isLevelTooHigh
-                              ? "Niveau de sort trop élevé pour ce personnage"
-                              : isSlotUnavailable
-                              ? "Aucun emplacement de sort disponible pour ce niveau"
-                              : isCombatLocked
-                              ? "Sort d'attaque utilisable seulement en combat"
-                              : "Lancer ce sort"
-                          }
+                          title={isLevelTooHigh ? "Niveau de sort trop élevé pour ce personnage" : isSlotUnavailable ? "Aucun emplacement de sort disponible pour ce niveau" : isCombatLocked ? "Sort d'attaque utilisable seulement en combat" : "Lancer ce sort"}
                         >
                           Lancer
                         </button>
                       )}
-
                       <button onClick={async () => { if (window.confirm(`Oublier [${spell.name}] ?`)) removeSpell(spell.id); }} className="text-slate-500 hover:text-red-500 font-bold px-1 ml-1">×</button>
                     </div>
                   </div>
@@ -899,17 +780,13 @@ export default function CharacterSheetTab({
         <div className="grid grid-cols-3 gap-2 md:gap-4">
           {Object.entries(safeStats).map(([statName, score]) => {
             const modifier = calculateModifier(score as number);
-
-            // Calculer l'état du jet (manuel + moteur de conditions)
             const engineCond = checkAdvantage(activeConditions, `roll.${statName}`);
             const finalCond = combineRollConditions(rollCondition, engineCond);
             const adv = finalCond !== 'normal';
 
             return (
               <div key={statName} className={`bg-slate-700 p-2 md:p-4 rounded-lg text-center border transition-all ${
-                adv
-                  ? finalCond === 'avantage' ? 'border-green-500/60' : 'border-red-500/60'
-                  : 'border-slate-600'
+                adv ? finalCond === 'avantage' ? 'border-green-500/60' : 'border-red-500/60' : 'border-slate-600'
               }`}>
                 <h3 className="uppercase font-bold text-slate-400 mb-1 text-xs md:text-base">{statName}</h3>
                 {adv && (

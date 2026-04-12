@@ -14,17 +14,18 @@ export default function ItemDetailModal({
   
   if (!selectedDetail) return null;
 
-  const isSpell = selectedDetail.level !== undefined;
+  const data = selectedDetail.data || selectedDetail;
+  const isSpell = data.level !== undefined;
   const spellStats = getSpellStats();
 
   let weaponHitBonus = null;
   let isWeapon = false;
 
-  if (!isSpell && selectedDetail.damage) {
+  if (!isSpell && data.damage) {
     isWeapon = true;
-    const propsString = JSON.stringify(selectedDetail.properties || []).toLowerCase();
+    const propsString = JSON.stringify(data.properties || []).toLowerCase();
     const isFinesse = propsString.includes("finesse");
-    const isRanged = propsString.includes("range") || selectedDetail.weapon_range === "Ranged";
+    const isRanged = propsString.includes("range") || data.weapon_range === "Ranged";
     
     let statToUse = stats.str;
     let statName = "FOR";
@@ -37,6 +38,8 @@ export default function ItemDetailModal({
     weaponHitBonus = calculateModifier(statToUse) + calculateProficiencyBonus(level);
   }
 
+  const descSource = data.desc || data.description || [];
+
   return (
     <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setSelectedDetail(null)}>
       <div className={`bg-slate-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isSpell ? 'border-purple-600' : 'border-amber-600'}`} onClick={e => e.stopPropagation()}>
@@ -46,17 +49,17 @@ export default function ItemDetailModal({
           <h2 className="text-2xl font-black text-white">{selectedDetail.name}</h2>
           <p className="text-slate-400 font-mono text-xs mt-1">
             {isSpell 
-              ? `Niveau ${selectedDetail.level} - ${selectedDetail.school?.name || selectedDetail.school}` 
-              : selectedDetail.equipment_category?.name || "Équipement"
+              ? `Niveau ${data.level} - ${data.school?.name || data.school}` 
+              : data.equipment_category?.name || "Équipement"
             }
           </p>
         </div>
 
         {isSpell ? (
           <div className="flex gap-4 mb-4 bg-slate-950 p-3 rounded-lg border border-slate-800">
-            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Incantation</span><span className="text-sm font-bold text-white">{selectedDetail.casting_time}</span></div>
-            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Portée</span><span className="text-sm font-bold text-white">{selectedDetail.range}</span></div>
-            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Durée</span><span className="text-sm font-bold text-white">{selectedDetail.duration}</span></div>
+            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Incantation</span><span className="text-sm font-bold text-white">{data.casting_time}</span></div>
+            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Portée</span><span className="text-sm font-bold text-white">{data.range}</span></div>
+            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Durée</span><span className="text-sm font-bold text-white">{data.duration}</span></div>
           </div>
         ) : (
           <div className="flex gap-2 mb-4">
@@ -68,20 +71,34 @@ export default function ItemDetailModal({
                 </div>
                 <div className="flex-1 bg-amber-950/50 p-2 rounded border border-amber-800 text-center">
                   <p className="text-[10px] text-amber-500 uppercase font-black">Dégâts</p>
-                  <p className="text-xl font-bold text-white">{selectedDetail.damage?.damage_dice || "?"}</p>
+                  <p className="text-xl font-bold text-white">{data.damage?.damage_dice || "?"}</p>
                 </div>
               </>
             )}
           </div>
         )}
 
-        {/* 🔴 LECTURE SÉCURISÉE DE LA DESCRIPTION (Array ou String) */}
         <div className="text-slate-300 text-sm max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 mt-4 bg-slate-800/30 p-3 rounded-lg border border-slate-700/50">
-          {Array.isArray(selectedDetail.description) 
-            ? selectedDetail.description.map((desc: string, i: number) => <p key={i}>{desc}</p>)
-            : typeof selectedDetail.description === 'string' 
-              ? <p>{selectedDetail.description}</p>
-              : <p className="italic text-slate-500">Aucune description disponible.</p>}
+          {(() => {
+            let finalDesc = data.desc || data.description || [];
+            if (finalDesc.length === 0) {
+              if (data.equipment_category?.name === "Weapon") {
+                finalDesc = [`Arme ${data.weapon_category || ''} (${data.weapon_range || ''})`, `Propriétés: ${data.properties?.map((p:any)=>p.name).join(', ') || 'Aucune'}`];
+              } else if (data.equipment_category?.name === "Armor") {
+                finalDesc = [`Armure ${data.armor_category || ''}`, `CA: ${data.armor_class?.base} ${data.armor_class?.dex_bonus ? '(+ Dex)' : ''}`];
+              } else {
+                finalDesc = ["Équipement standard (aucune description spécifique)."];
+              }
+            }
+            
+            if (Array.isArray(finalDesc)) {
+              return finalDesc.map((desc: string, i: number) => <p key={i}>{desc}</p>);
+            } else if (typeof finalDesc === 'string') {
+              return <p>{finalDesc}</p>;
+            } else {
+              return <p className="italic text-slate-500">Aucune description disponible.</p>;
+            }
+          })()}
         </div>
         
         {(activeTab === 'compendium' || activeTab === 'grimoire') && (

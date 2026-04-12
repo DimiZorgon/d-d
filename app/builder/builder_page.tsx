@@ -129,8 +129,23 @@ export default function Builder() {
     const englishClass = CLASS_MAP[charClass] || charClass;
     const englishRace = RACE_MAP[race] || race;
     
-    const { data: classData } = await supabase.from('classes').select('*').ilike('name', englishClass).single();
-    const { data: raceData } = await supabase.from('races').select('*').ilike('name', englishRace).single();
+    // --- NOUVELLE REQUÊTE SUPABASE SUR LA TABLE COMPENDIUM ---
+    const { data: classRow, error: classErr } = await supabase
+      .from('srd_compendium')
+      .select('data')
+      .eq('type', 'Classes')
+      .ilike('name', englishClass)
+      .single();
+
+    const { data: raceRow, error: raceErr } = await supabase
+      .from('srd_compendium')
+      .select('data')
+      .eq('type', 'Races')
+      .ilike('name', englishRace)
+      .single();
+
+    const classData = classRow?.data;
+    const raceData = raceRow?.data;
 
     let finalStats: Record<string, number> = {
       str: rolledScores[assignments.str as number],
@@ -156,7 +171,10 @@ export default function Builder() {
       inventory = classData.starting_equipment.map((se: any, idx: number) => ({
         id: `start-${idx}`,
         name: se.equipment?.name || "Objet de classe",
-        weight: 0, isEquipped: false, description: [`Quantité: ${se.quantity}`]
+        weight: 0, 
+        isEquipped: false, 
+        description: [`Quantité: ${se.quantity}`],
+        data: se.equipment // Ajout discret du pointeur JSON pour le futur !
       }));
     }
     if (inventory.length === 0) inventory.push({ id: "start-pack", name: "Pack d'aventurier", weight: 10, isEquipped: false, description: ["Équipement de base."] });

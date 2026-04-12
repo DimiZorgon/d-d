@@ -1,5 +1,5 @@
 import React from "react";
-import { calculateModifier, calculateProficiencyBonus } from "../../../lib/dndMath";
+import { calculateModifier, calculateProficiencyBonus, calculateArmorClass } from "../../../lib/dndMath";
 
 // Table d'XP D&D 5e pour l'affichage de la progression
 const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
@@ -22,6 +22,8 @@ export default function TabPlayer({
   let spellAttr = 'int';
   if (['clerc', 'druide', 'rôdeur', 'moine'].includes(charClass)) spellAttr = 'wis';
   if (['paladin', 'barde', 'sorcier', 'occultiste', 'warlock'].includes(charClass)) spellAttr = 'cha';
+
+  const currentAC = calculateArmorClass(activeChar.stats?.dex || 10, activeChar.inventory?.filter((i:any) => i.isEquipped) || []);
   
   const spellMod = calculateModifier(activeChar.stats?.[spellAttr] || 10);
   const spellDC = 8 + profBonus + spellMod;
@@ -50,8 +52,9 @@ export default function TabPlayer({
               <span className="text-purple-800">|</span>
               <span className="text-purple-400 font-black">Atq Sort : <span className="text-white">+{spellAttack}</span></span>
             </div>
-            <div className="bg-slate-800 border border-slate-700 px-3 py-1 rounded text-sm text-slate-300 font-bold">
-              CA : <span className="text-white">{activeChar.armorClass || 10}</span>
+            <div className="bg-slate-900 border border-slate-700 rounded-xl p-3 text-center">
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">CA</span>
+              <p className="text-3xl font-black text-white">{currentAC}</p>
             </div>
           </div>
           

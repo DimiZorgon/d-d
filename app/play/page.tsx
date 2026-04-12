@@ -67,7 +67,6 @@ export default function Play() {
        const { data: { user } } = await supabase.auth.getUser();
        if (!user) return;
 
-       // On récupère le dernier personnage utilisé par l'utilisateur
        const { data: char } = await supabase.from('characters')
          .select('*')
          .eq('user_id', user.id)
@@ -115,8 +114,6 @@ export default function Play() {
           filter: `id=eq.${id}` 
         }, 
         (payload) => {
-          // payload.new contient les nouvelles données (PV, inventaire, sorts...)
-          // Ta fonction loadCharacter est déjà parfaitement conçue pour fusionner ça !
           loadCharacter(payload.new);
         }
       )
@@ -130,15 +127,12 @@ export default function Play() {
   const activeCombatant = campaign?.combat_state?.combatants?.[campaign?.combat_state?.turn_index];
   const isMyTurn = campaign?.in_combat && activeCombatant?.id === id;
 
-  // On simplifie la validation de la montée de niveau
   const handleConfirmLevelUp = async (hpIncrease: number) => {
     if (!pendingLevelUp || !id) return;
     const newLevel = pendingLevelUp.nextLevel;
     
-    // Le store s'occupe de tout (state local + Supabase)
     await applyLevelUp(newLevel, hpIncrease);
     
-    // On log l'événement
     if (campaign_id) {
       await supabase.from('campaign_logs').insert({ 
         campaign_id, 
@@ -152,28 +146,36 @@ export default function Play() {
     setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats });
   };
 
+  // ── LA NOUVELLE RECHERCHE DANS LE COMPENDIUM ─────────────────────────────
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchTerm) return;
     setIsSearching(true);
 
-    let query = supabase.from(activeTab === 'compendium' ? 'items' : 'spells').select('*').ilike('name', `%${searchTerm}%`);
+    let typesToSearch = activeTab === 'compendium' ? ['Equipment', 'Magic-Items'] : ['Spells'];
     
-    if (activeTab === 'grimoire') {
-      // On traduit le nom français en anglais pour la base de données
-      const englishClass = CLASS_MAP[characterClass] || characterClass;
-      
-      if (englishClass) {
-        query = query.contains('classes', JSON.stringify([englishClass]));
-      }
-      
-      if (spellLevelFilter !== "all") {
-        query = query.eq('level', parseInt(spellLevelFilter));
-      }
+    let query = supabase.from('srd_compendium').select('*').in('type', typesToSearch).ilike('name', `%${searchTerm}%`);
+    
+    // Pour le niveau du sort, on utilise le filtre JSON natif de Supabase
+    if (activeTab === 'grimoire' && spellLevelFilter !== "all") {
+      query = query.filter("data->>level", "eq", spellLevelFilter);
     }
     
     const { data } = await query.limit(30);
-    if (data) setSearchResults(data);
+    let finalData = data || [];
+
+    // Filtrage Javascript post-requête pour la classe des sorts
+    if (activeTab === 'grimoire') {
+      const englishClass = CLASS_MAP[characterClass] || characterClass;
+      if (englishClass) {
+        finalData = finalData.filter((item: any) => {
+          const classes = item.data?.classes || [];
+          return classes.some((c: any) => c.index === englishClass.toLowerCase() || c.name === englishClass);
+        });
+      }
+    }
+
+    setSearchResults(finalData);
     setIsSearching(false);
   };
 
@@ -213,13 +215,12 @@ export default function Play() {
     if (!campaign_id) return;
     setIsActionPending(true);
     
-    // Le trieur intelligent : est-ce un sort ou un objet ?
-    const isSpell = item.level !== undefined || item.school !== undefined;
+    // Le trieur intelligent : est-ce un sort ou un objet ? (Nouvelle base de données)
+    const isSpell = item.type === "Spells";
     
     const newStash = [...campaign.shared_inventory];
     newStash.splice(idx, 1);
     
-    // On l'envoie au bon endroit dans le Zustand store
     if (isSpell) {
       await addSpell(item);
     } else {
@@ -228,7 +229,6 @@ export default function Play() {
     
     await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', campaign_id);
     
-    // Un message de log adapté
     const logMsg = isSpell 
       ? `📖 ${name} a recopié le sort [${item.name}] depuis le coffre vers son grimoire.` 
       : `📦 ${name} a pris l'objet [${item.name}] dans le coffre.`;
@@ -247,9 +247,12 @@ export default function Play() {
     const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
     if (!target) return alert("Cible introuvable.");
 
-    const propsString = JSON.stringify(weapon.properties || []).toLowerCase();
+    // Adapté pour la nouvelle structure JSON des armes
+    const propertiesArray = weapon.data?.properties || weapon.properties || [];
+    const propsString = JSON.stringify(propertiesArray).toLowerCase();
+    
     const isFinesse = propsString.includes("finesse");
-    const isRanged = propsString.includes("range") || weapon.weapon_range === "Ranged";
+    const isRanged = propsString.includes("range") || weapon.data?.weapon_range === "Ranged" || weapon.weapon_range === "Ranged";
 
     let statToUse = stats.str;
     let statName = "str"; 
@@ -283,7 +286,10 @@ export default function Play() {
 
     if (baseRoll === 20 || totalHit >= targetAC) {
       let diceCount = 1, face = 6;
-      const dmgMatch = weapon.damage?.damage_dice?.match(/(\d+)d(\d+)/);
+      
+      // Adapté pour la nouvelle structure JSON des dégâts
+      const damageStr = weapon.data?.damage?.damage_dice || weapon.damage?.damage_dice || "";
+      const dmgMatch = damageStr.match(/(\d+)d(\d+)/);
       if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
       if (baseRoll === 20) diceCount *= 2; 
 
@@ -330,7 +336,6 @@ export default function Play() {
       await supabase.from('characters').update({ xp: newXp }).eq('id', id);
     }
 
-    // PASSAGE AU TOUR SUIVANT AUTOMATIQUE POUR LE JOUEUR
     const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
     if (aliveMonsters.length === 0) {
       logMsg += ` 🏆 Victoire ! FIN DU COMBAT.`;
@@ -354,20 +359,46 @@ export default function Play() {
     addDiceLog(logMsg);
   };
 
-
+  // ── AJOUTER DEPUIS LE COMPENDIUM SANS FETCH EXTERNE ─────────────────────
   const handleAddItemFromCompendium = async (item: any) => {
     setIsActionPending(true);
     try {
-      const res = await fetch(`https://www.dnd5eapi.co/api/equipment/${item.index}`);
-      const d = await res.json();
-      addItem({ id: item.id, name: item.name, weight: item.weight || 0, isEquipped: false, description: d.desc || item.description, damage: d.damage, properties: item.properties } as any);
+      const itemData = item.data || {};
+      
+      // Générateur de description intelligent pour la base de données
+      let smartDesc = itemData.desc || itemData.description;
+      if (!smartDesc || smartDesc.length === 0) {
+         if (itemData.damage?.damage_dice) smartDesc = [`Arme : ${itemData.damage.damage_dice} dégâts`];
+         else if (itemData.armor_class) smartDesc = [`Armure : CA ${itemData.armor_class.base}`];
+         else smartDesc = ["Équipement standard."];
+      }
+
+      addItem({ 
+        id: item.id, 
+        name: item.name, 
+        weight: itemData.weight || 0, 
+        isEquipped: false, 
+        description: smartDesc, 
+        data: itemData 
+      } as any);
       setActiveTab('fiche'); setSelectedDetail(null);
-    } catch (err) {}
+    } catch (err) {
+      console.error(err);
+    }
     setIsActionPending(false);
   };
 
   const handleAddSpellFromGrimoire = (spell: any) => {
-    addSpell({ id: spell.id, name: spell.name, level: spell.level, description: spell.description, range: spell.range, casting_time: spell.casting_time, damage: spell.damage });
+    const spellData = spell.data || {};
+    addSpell({ 
+      id: spell.id, 
+      name: spell.name, 
+      level: spellData.level || 0, 
+      description: spellData.desc || [], 
+      range: spellData.range, 
+      casting_time: spellData.casting_time, 
+      data: spellData // On stocke la mécanique
+    });
     setActiveTab('fiche'); setSelectedDetail(null);
   };
 
