@@ -34,7 +34,7 @@ export default function LandingPage() {
           href="/login"
           className="bg-red-700 hover:bg-red-600 text-white font-black text-xl py-4 px-12 rounded-xl shadow-[0_0_20px_rgba(239,68,68,0.4)] transition-all hover:scale-105 active:scale-95 border border-red-500/50"
         >
-          ENTRER DANS LE DONJON ➔
+          ENTRER DANS LA TARVERNE ➔
         </Link>
 
         {/* Petites cartes de présentation (Features) */}
