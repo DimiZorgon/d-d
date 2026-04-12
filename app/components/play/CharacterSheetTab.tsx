@@ -632,7 +632,6 @@ export default function CharacterSheetTab({
                             if (!target) return;
 
                             castSpell(spell, availableSlotLvl);
-                            await checkSpellCondition(spell);
                             let logMsg = `🔥 ${name} incante [${spell.name}] sur ${target.name}. `;
                             let updatedCombatants = [...campaign.combat_state.combatants];
                             let monsterKilled = false;
@@ -682,11 +681,77 @@ export default function CharacterSheetTab({
                                     }).eq('id', targetId);
                                   }
                                 }
-                              } else {
-                                logMsg += `🛡️ Raté ! (CA de la cible : ${targetAC}).`;
                               }
                             } else if (spell.dc) {
-                              logMsg += `🛡️ La cible doit réussir un Jet de ${spell.dc.dc_type.name} (DD ${spellStats.dc}) !`;
+                              // 1. Déterminer la statistique de sauvegarde demandée (ex: "DEX", "WIS")
+                              const statName = spell.dc.dc_type?.name || spell.dc.dc_type?.index || "wis";
+                              const statKey = statName.toLowerCase().substring(0, 3); // Garde juste "dex", "wis", etc.
+
+                              // 2. Récupérer intelligemment la stat de la cible (Monstre ou Joueur)
+                              let targetScore = 10;
+                              if (target.stats && target.stats[statKey] !== undefined) targetScore = target.stats[statKey];
+                              else if (target[statKey] !== undefined) targetScore = target[statKey];
+                              else if (statKey === 'dex' && target.dexterity) targetScore = target.dexterity;
+                              else if (statKey === 'str' && target.strength) targetScore = target.strength;
+                              else if (statKey === 'con' && target.constitution) targetScore = target.constitution;
+                              else if (statKey === 'int' && target.intelligence) targetScore = target.intelligence;
+                              else if (statKey === 'wis' && target.wisdom) targetScore = target.wisdom;
+                              else if (statKey === 'cha' && target.charisma) targetScore = target.charisma;
+
+                              const saveMod = Math.floor((targetScore - 10) / 2);
+
+                              // 3. Lancer le d20 pour la cible
+                              const d20 = Math.floor(Math.random() * 20) + 1;
+                              const totalSave = d20 + saveMod;
+                              const isSuccess = totalSave >= spellStats.dc;
+
+                              logMsg += `🛡️ JS ${statKey.toUpperCase()} (DD ${spellStats.dc}) : 🎲 ${d20} ${saveMod >= 0 ? '+' : ''}${saveMod} = ${totalSave}. `;
+
+                              // 4. Résolution
+                              if (isSuccess) {
+                                logMsg += `✅ Réussi ! ${target.name} résiste au sort.`;
+                              } else {
+                                logMsg += `❌ Raté ! `;
+
+                                // Application automatique de la condition !
+                                const spellKey = spell.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
+                                const conditionId = SPELL_TO_CONDITION[spellKey];
+
+                                if (conditionId && CONDITIONS_DB[conditionId]) {
+                                  const def = CONDITIONS_DB[conditionId];
+                                  const newCondition = {
+                                    id: def.id,
+                                    name: def.name,
+                                    startRound: campaign.combat_state.round || 1,
+                                    durationRounds: def.duration
+                                  };
+
+                                  // A. Mettre à jour l'état du combat (combatants)
+                                  updatedCombatants = updatedCombatants.map((c: any) => {
+                                    if (c.id === target.id) {
+                                      const existingConds = c.active_conditions || [];
+                                      if (!existingConds.some((e: any) => e.id === conditionId)) {
+                                        return { ...c, active_conditions: [...existingConds, newCondition] };
+                                      }
+                                    }
+                                    return c;
+                                  });
+
+                                  // B. Si la cible est un JOUEUR, on met aussi à jour sa fiche persistante
+                                  if (!target.is_monster) {
+                                    const { data: charData } = await supabase.from('characters').select('details').eq('id', target.id).single();
+                                    if (charData) {
+                                      const existingDetailsConds = charData.details?.conditions || [];
+                                      if (!existingDetailsConds.some((e: any) => e.id === conditionId)) {
+                                        await supabase.from('characters').update({
+                                          details: { ...charData.details, conditions: [...existingDetailsConds, newCondition] }
+                                        }).eq('id', target.id);
+                                      }
+                                    }
+                                  }
+                                  logMsg += `⚠️ État [${def.name}] appliqué à ${target.name} !`;
+                                }
+                              }
                             }
 
                             if (monsterKilled) {

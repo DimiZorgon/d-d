@@ -102,6 +102,31 @@ export default function Play() {
     if (expectedLevel > level && !pendingLevelUp) setPendingLevelUp({ nextLevel: expectedLevel, class: characterClass, stats: safeStats });
   }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
 
+  useEffect(() => {
+    if (!id) return; 
+
+    const characterChannel = supabase.channel(`character-updates-${id}`)
+      .on(
+        'postgres_changes', 
+        { 
+          event: 'UPDATE', 
+          schema: 'public', 
+          table: 'characters', 
+          filter: `id=eq.${id}` 
+        }, 
+        (payload) => {
+          // payload.new contient les nouvelles données (PV, inventaire, sorts...)
+          // Ta fonction loadCharacter est déjà parfaitement conçue pour fusionner ça !
+          loadCharacter(payload.new);
+        }
+      )
+      .subscribe();
+
+    return () => { 
+      supabase.removeChannel(characterChannel); 
+    };
+  }, [id, loadCharacter]);
+
   const activeCombatant = campaign?.combat_state?.combatants?.[campaign?.combat_state?.turn_index];
   const isMyTurn = campaign?.in_combat && activeCombatant?.id === id;
 
