@@ -320,26 +320,26 @@ export default function DMDashboard() {
 
         // ── TEST DE CONCENTRATION DU JOUEUR ──
         let concentrationLost = false;
-        if (actualDamage > 0 && target.active_conditions?.some((c:any) => c.id === "concentration")) {
-          const conMod = Math.floor((((target.stats?.con || target.constitution || 10) - 10) / 2));
-          const dc = Math.max(10, Math.floor(actualDamage / 2));
-          const roll = Math.floor(Math.random() * 20) + 1;
-          if (roll + conMod < dc) {
+        if (damage > 0 && (target.active_conditions || []).some((c:any) => c.id === "concentration")) {
+          // On récupère le modificateur de CON du joueur
+          const conScore = target.stats?.con || 10;
+          const conMod = Math.floor((conScore - 10) / 2);
+          const dc = Math.max(10, Math.floor(damage / 2));
+          const rollCon = Math.floor(Math.random() * 20) + 1;
+          
+          if (rollCon + conMod < dc) {
             concentrationLost = true;
-            logMsg += ` 🧠 Perte de concentration (DD ${dc}) !`;
+            logMsg += ` 🧠 Perte de concentration (Jet: ${rollCon}+${conMod}=${rollCon+conMod} vs DD ${dc}) !`;
           } else {
-            logMsg += ` 🧠 Concentration maintenue (DD ${dc}).`;
+            logMsg += ` 🧠 Concentration maintenue (Jet: ${rollCon}+${conMod}=${rollCon+conMod} vs DD ${dc}).`;
           }
         }
 
         updatedCombatants = updatedCombatants.map((c: any) => {
           if (c.id !== target.id) return c;
-          const currentHp = typeof c.hp === 'object' ? (c.hp.current || 0) : (c.hp || 0);
-          
           let newConds = c.active_conditions || [];
           if (concentrationLost) newConds = newConds.filter((cond:any) => cond.id !== "concentration");
-
-          return { ...c, hp: Math.max(0, currentHp - actualDamage), active_conditions: newConds }; 
+          return { ...c, hp: Math.max(0, c.hp - damage), active_conditions: newConds }; 
         });
 
         // Mise à jour en BDD pour le joueur

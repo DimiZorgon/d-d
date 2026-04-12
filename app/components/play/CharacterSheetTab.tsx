@@ -771,16 +771,16 @@ export default function CharacterSheetTab({
                                   logDetail += ` [État: ${def.name}]`;
                                 }
 
-                                // ── TEST DE CONCENTRATION (Si la cible prend des dégâts) ──
+                                // ── TEST DE CONCENTRATION  ──
                                 if (damageToApply > 0 && t.active_conditions?.some((c:any) => c.id === "concentration")) {
                                   const conMod = Math.floor((((t.stats?.con || t.constitution || 10) - 10) / 2));
                                   const dc = Math.max(10, Math.floor(damageToApply / 2));
                                   const roll = Math.floor(Math.random() * 20) + 1;
                                   if (roll + conMod < dc) {
                                     t.active_conditions = t.active_conditions.filter((c:any) => c.id !== "concentration");
-                                    logDetail += ` 🧠 Perte de concentration (DD ${dc}) !`;
+                                    logDetail += ` 🧠 Perte de concentration (Jet: ${roll}+${conMod}=${roll+conMod} vs DD ${dc}) !`;
                                   } else {
-                                    logDetail += ` 🧠 Concentration maintenue (DD ${dc}).`;
+                                    logDetail += ` 🧠 Concentration maintenue (Jet: ${roll}+${conMod}=${roll+conMod} vs DD ${dc}).`;
                                   }
                                 }
 
@@ -798,19 +798,18 @@ export default function CharacterSheetTab({
 
                             // ── APPLICATION CONCENTRATION LANCEUR ──
                             if (spell.concentration === true || spell.concentration === "true") {
-                              const def = CONDITIONS_DB["concentration"];
-                              const newCond = { id: def.id, name: def.name, startRound: campaign.combat_state.round || 1, durationRounds: null };
+                              const concDef = CONDITIONS_DB["concentration"];
+                              const newConc = { id: concDef.id, name: concDef.name, startRound: campaign.combat_state.round || 1, durationRounds: null };
                               
-                              // 1. Sur la fiche (persistant)
+                              // 1. On l'ajoute sur ta fiche (le store de l'application gère déjà les doublons)
                               handleAddCondition("concentration"); 
 
-                              // 2. Dans la timeline actuelle (réactif pour les attaques de monstres)
+                              // 2. On met à jour la timeline, en supprimant l'ancienne concentration s'il y en avait une
                               updatedCombatants = updatedCombatants.map((c: any) => {
-                                if (c.id === id) { // "id" est l'ID de ton personnage actuel
-                                  const existing = c.active_conditions || [];
-                                  if (!existing.some((ec: any) => ec.id === "concentration")) {
-                                    return { ...c, active_conditions: [...existing, newCond] };
-                                  }
+                                if (c.id === id) { 
+                                  // Retire l'ancienne concentration et ajoute la nouvelle pour "reset" le compteur
+                                  const otherConds = (c.active_conditions || []).filter((e: any) => e.id !== "concentration");
+                                  return { ...c, active_conditions: [...otherConds, newConc] };
                                 }
                                 return c;
                               });
