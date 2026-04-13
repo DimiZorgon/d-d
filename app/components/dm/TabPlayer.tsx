@@ -40,11 +40,27 @@ export default function TabPlayer({
     <div className="max-w-4xl">
       <header className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 border-b border-slate-800 pb-6 gap-6">
         <div className="flex-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-4xl font-black text-red-500">{activeChar.name}</h1>
-            {activeChar.is_absent && <span className="bg-slate-700 text-slate-300 text-xs px-2 py-1 rounded font-bold uppercase tracking-widest">Absent 💤</span>}
+          
+          {/* --- DEBUT DE LA ZONE AVATAR + NOM --- */}
+          <div className="flex items-center gap-4 mb-4">
+            <div className="w-16 h-16 rounded-full overflow-hidden bg-slate-800 border-2 border-slate-600 flex items-center justify-center shrink-0">
+              {activeChar.avatar_url ? (
+                <img src={activeChar.avatar_url} className="w-full h-full object-cover" alt="Avatar" />
+              ) : (
+                <span className="text-2xl">👤</span>
+              )}
+            </div>
+            <div>
+              <div className="flex items-center gap-3">
+                <h1 className="text-4xl font-black text-red-500">{activeChar.name}</h1>
+                {activeChar.is_absent && <span className="bg-slate-700 text-slate-300 text-xs px-2 py-1 rounded font-bold uppercase tracking-widest">Absent 💤</span>}
+              </div>
+              <p className="text-slate-400 mt-1">
+                {activeChar.details?.background || 'Aventurier'} • {activeChar.race} • {activeChar.class} • Niveau {currentLevel}
+              </p>
+            </div>
           </div>
-          <p className="text-slate-400 mb-2">{activeChar.race} • {activeChar.class} • Niveau {currentLevel}</p>
+          {/* --- FIN DE LA ZONE AVATAR + NOM --- */}
           
           <div className="flex gap-4 mb-3">
             <div className="bg-purple-900/30 border border-purple-800/50 px-3 py-1 rounded flex gap-3 text-sm">

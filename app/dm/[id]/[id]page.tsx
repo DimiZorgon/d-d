@@ -23,6 +23,7 @@ import TabStash from "../../components/dm/TabStash";
 import TabGrimoireCompendium from "../../components/dm/TabGrimoireCompendium";
 import TabPlayer from "../../components/dm/TabPlayer";
 import MapTab from "../../components/dm/MapTab";
+import { calculateArmorClass } from "../../../lib/dndMath";
 
 type DMTab = "campaign" | "compendium" | "grimoire" | "stash" | "monsters" | string;
 
@@ -77,7 +78,14 @@ export default function DMDashboard() {
     fetchAll();
 
     const campSub = supabase.channel(`camp_${id}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${id}` }, p => setCampaign(p.new))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${id}` }, p => {
+        setCampaign((prev: any) => ({
+          ...p.new,
+          combat_state: p.new.combat_state || prev?.combat_state,
+          map_state: p.new.map_state || prev?.map_state,
+          shared_inventory: p.new.shared_inventory || prev?.shared_inventory
+        }));
+      })
       .subscribe();
     const charSub = supabase.channel(`chars_${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "characters", filter: `campaign_id=eq.${id}` }, async () => {
@@ -112,7 +120,7 @@ export default function DMDashboard() {
         is_monster: false, 
         hp: c.hp?.current || 0, 
         max_hp: c.hp?.max || 0, 
-        ac: c.armorClass || 10,
+        ac: calculateArmorClass(c.stats?.dex || 10, c.inventory?.filter((i:any) => i.isEquipped) || []),
         stats: c.stats, 
         active_conditions: c.details?.conditions || [], 
       }));
@@ -464,8 +472,20 @@ export default function DMDashboard() {
 
   // ── DONNER DES OBJETS AUX JOUEURS ───────────────────────────────────────
   const handleDistributeLoot = async (item: any) => {
+    const itemData = item.data || {};
+    
+    // Générateur de description intelligent
+    let smartDesc = itemData.desc || itemData.description;
+    if (!smartDesc || smartDesc.length === 0) {
+       if (itemData.damage?.damage_dice) smartDesc = [`Arme : ${itemData.damage.damage_dice} dégâts`];
+       else if (itemData.armor_class) smartDesc = [`Armure : CA ${itemData.armor_class.base}`];
+       else smartDesc = ["Équipement standard."];
+    }
+    
+    const clonedItem = { ...item, description: smartDesc }; // On injecte la vraie description
+
     if (targetPlayerId === "stash") {
-      const newStash = [...(campaign.shared_inventory || []), { ...item, id: `stash-${Date.now()}` }];
+      const newStash = [...(campaign.shared_inventory || []), { ...clonedItem, id: `stash-${Date.now()}` }];
       await supabase.from("campaigns").update({ shared_inventory: newStash }).eq("id", id);
       await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 Le MD a ajouté [${item.name}] au coffre de groupe.` });
     } else {
@@ -473,15 +493,15 @@ export default function DMDashboard() {
       if (!char) return;
       if (transactionMode === "sell") {
         if ((char.currency?.po || 0) < customPrice) return alert(`${char.name} n'a pas assez d'or !`);
-        await supabase.from("characters").update({ currency: { ...char.currency, po: char.currency.po - customPrice }, inventory: [...(char.inventory || []), { ...item, id: `item-${Date.now()}` }] }).eq("id", targetPlayerId);
+        await supabase.from("characters").update({ currency: { ...char.currency, po: char.currency.po - customPrice }, inventory: [...(char.inventory || []), { ...clonedItem, id: `item-${Date.now()}` }] }).eq("id", targetPlayerId);
         await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🛒 ${char.name} a acheté [${item.name}] pour ${customPrice} po.` });
       } else {
-        const isSpell = item.type === "Spells"; // Utilise la nouvelle architecture
+        const isSpell = item.type === "Spells"; 
         if (isSpell) {
-          await supabase.from("characters").update({ spells: [...(char.spells || []), { ...item, id: `spell-${Date.now()}` }] }).eq("id", targetPlayerId);
+          await supabase.from("characters").update({ spells: [...(char.spells || []), { ...clonedItem, id: `spell-${Date.now()}` }] }).eq("id", targetPlayerId);
           await supabase.from("campaign_logs").insert({ campaign_id: id, message: `📖 ${char.name} a appris le sort [${item.name}].` });
         } else {
-          await supabase.from("characters").update({ inventory: [...(char.inventory || []), { ...item, id: `item-${Date.now()}` }] }).eq("id", targetPlayerId);
+          await supabase.from("characters").update({ inventory: [...(char.inventory || []), { ...clonedItem, id: `item-${Date.now()}` }] }).eq("id", targetPlayerId);
           await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🎁 Le MD a donné [${item.name}] à ${char.name}.` });
         }
       }

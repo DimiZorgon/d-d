@@ -4,15 +4,13 @@ import { useState, useEffect } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 
 export default function MapTab({ campaign, playerId }: { campaign: any, playerId: string }) {
-  const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
   const [characters, setCharacters] = useState<any[]>([]);
 
-  // Récupération de la liste des joueurs
   useEffect(() => {
     if (!campaign?.id) return;
     
     const fetchChars = async () => {
-      const { data } = await supabase.from("characters").select("id, name, hp").eq("campaign_id", campaign.id);
+      const { data } = await supabase.from("characters").select("id, name, hp, avatar_url").eq("campaign_id", campaign.id);
       if (data) setCharacters(data);
     };
     fetchChars();
@@ -24,92 +22,87 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
     return () => { supabase.removeChannel(sub); };
   }, [campaign?.id]);
 
-  // Fusion des joueurs et des monstres
   const monsters = (campaign?.combat_state?.combatants || []).filter((c: any) => c.is_monster);
   const players = characters.map((c: any) => ({
-    id: c.id,
-    name: c.name,
-    hp: c.hp?.current || 0,
-    is_monster: false,
-    size: 'Moyen'
+    id: c.id, name: c.name, hp: c.hp?.current || 0, is_monster: false, avatar_url: c.avatar_url
   }));
-  const allEntities = [...players, ...monsters];
+  const allEntities = [...monsters, ...players];
 
   const handleMapClick = async (x: number, y: number) => {
-    if (selectedTokenId !== playerId) return alert("Vous ne pouvez déplacer que votre propre pion !");
+    const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null };
+    const currentTokens = currentMapState.tokens || [];
+    
+    const existingTokenIndex = currentTokens.findIndex((t: any) => t.id === playerId);
+    let newTokens = [...currentTokens];
 
-    let currentTokens = campaign?.map_state?.tokens || [];
-    currentTokens = currentTokens.filter((t: any) => t.id !== playerId);
+    if (existingTokenIndex >= 0) {
+      if (newTokens[existingTokenIndex].x === x && newTokens[existingTokenIndex].y === y) {
+        newTokens.splice(existingTokenIndex, 1);
+      } else {
+        newTokens[existingTokenIndex] = { id: playerId, x, y };
+      }
+    } else {
+      newTokens.push({ id: playerId, x, y });
+    }
 
-    const newToken = { id: playerId, x, y };
-    const newMapState = { ...campaign?.map_state, tokens: [...currentTokens, newToken] };
-
-    await supabase.from("campaigns").update({ map_state: newMapState }).eq("id", campaign.id);
-    setSelectedTokenId(null);
+    await supabase
+      .from('campaigns')
+      .update({ map_state: { ...currentMapState, tokens: newTokens } })
+      .eq('id', campaign.id);
   };
 
-  const gridX = 20;
-  const gridY = 15;
+  const currentImageUrl = campaign?.map_state?.imageUrl;
+  const currentTokens = campaign?.map_state?.tokens || [];
 
   return (
-    <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 animate-in fade-in">
-      <h2 className="text-2xl font-black mb-6 text-blue-500 border-b border-slate-600 pb-2 flex flex-col md:flex-row md:justify-between md:items-center gap-4">
-        <span>Plateau Tactique <span className="text-sm font-normal text-slate-400">(1,5m / case)</span></span>
-
-        <button
-          onClick={() => setSelectedTokenId(playerId)}
-          className={`text-sm px-4 py-2 rounded-lg font-bold transition-all ${selectedTokenId === playerId ? 'bg-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.8)] animate-pulse' : 'bg-slate-700 text-slate-300 hover:bg-slate-600 border border-slate-600'}`}
-        >
-          🖐️ Déplacer mon pion
-        </button>
-      </h2>
-
-      <div className="w-full bg-slate-950 border-2 border-slate-700 rounded-xl overflow-y-auto custom-scrollbar relative h-[400px] md:h-[600px]">
-        {campaign?.map_state?.imageUrl ? (
-          
-          <div className="relative w-full h-auto">
-            {/* Nouveau conteneur relatif qui s'adapte à l'image */}
-            
-            {/* La vraie image qui conserve ses proportions */}
-            <img 
-              src={campaign.map_state.imageUrl} 
-              alt="Carte tactique" 
-              className="w-full h-auto block" 
-            />
-            
-            {/* La grille plaquée par-dessus */}
-            <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${gridX}, 1fr)`, gridTemplateRows: `repeat(${gridY}, 1fr)` }}>
-              {Array.from({ length: gridX * gridY }).map((_, i) => {
-                const x = i % gridX;
-                const y = Math.floor(i / gridX);
-
-                const tokenHere = campaign.map_state.tokens?.find((t: any) => t.x === x && t.y === y);
-                
-                // Recherche dans allEntities
-                const combatantInfo = tokenHere ? allEntities.find((c: any) => c.id === tokenHere.id) : null;
-
-                const isLarge = combatantInfo?.size === 'Grand' || combatantInfo?.size === 'Large';
-                const sizeClass = isLarge ? 'w-16 h-16 z-10' : 'w-8 h-8 z-0';
-
-                return (
-                  <div key={i} onClick={() => handleMapClick(x, y)} className="border border-white/5 hover:bg-white/20 transition-colors flex items-center justify-center cursor-pointer relative">
-                    {combatantInfo && (
-                      <div className={`absolute rounded-full border-2 flex items-center justify-center shadow-black/50 shadow-lg text-lg transition-all duration-300 ${sizeClass} ${combatantInfo.is_monster ? 'bg-red-900 border-red-500' : 'bg-blue-600 border-blue-300'} ${combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${combatantInfo.id === playerId ? 'ring-4 ring-yellow-400' : ''}`} title={combatantInfo.name}>
-                        {combatantInfo.hp <= 0 ? '💀' : (combatantInfo.is_monster ? '👹' : '👤')}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          
-        ) : (
-          <div className="flex h-full min-h-[400px] items-center justify-center text-slate-500 font-bold uppercase tracking-widest text-center p-4">
-            Le Maître du Donjon prépare la carte...
-          </div>
-        )}
+    <div className="bg-slate-900 border border-slate-700 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in">
+      <div className="p-3 bg-slate-800 border-b border-slate-700 flex justify-between items-center shadow-md z-10 shrink-0">
+        <h2 className="text-lg font-black text-blue-400 uppercase tracking-widest flex items-center gap-2">
+          🗺️ Plateau Tactique
+        </h2>
       </div>
+
+      <div className="flex-1 overflow-auto bg-slate-950 p-4 relative custom-scrollbar flex">
+          {currentImageUrl ? (
+            <div className="relative m-auto border-4 border-slate-800 rounded-xl overflow-hidden shadow-2xl shrink-0">
+              {/* L'image est bloquée à 1500px max pour ne pas exploser l'écran, mais reste très grande */}
+              <img src={currentImageUrl} alt="Battlemap" className="w-full max-w-[1500px] h-auto opacity-80 block" />
+              
+              {/* La grille adaptative (minmax à 0 permet de ne pas déborder de l'image) */}
+              <div className="absolute inset-0 grid grid-cols-[repeat(20,minmax(0,1fr))] grid-rows-[repeat(20,minmax(0,1fr))]">
+                {Array.from({ length: 400 }).map((_, i) => {
+                  const x = i % 20; const y = Math.floor(i / 20);
+                  const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
+                  const combatantInfo = tokenHere ? allEntities.find((c: any) => c.id === tokenHere.id) : null;
+                  
+                  const isLarge = combatantInfo?.size === 'Grand' || combatantInfo?.size === 'Large';
+                  // Les pions s'adaptent un peu à la taille de l'écran
+                  const sizeClass = isLarge ? 'w-12 h-12 md:w-16 md:h-16 z-10' : 'w-6 h-6 md:w-8 md:h-8 z-0';
+
+                  return (
+                    <div key={i} onClick={() => handleMapClick(x, y)} className="border border-white/20 hover:bg-white/30 transition-colors flex items-center justify-center cursor-pointer relative">
+                      {combatantInfo && (
+                        <div className={`absolute rounded-full border-2 flex items-center justify-center shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-red-600 border-red-300' : 'bg-blue-600 border-blue-300'} ${combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} title={combatantInfo.name}>
+                          {combatantInfo.hp <= 0 ? '💀' : (
+                            combatantInfo.avatar_url ? (
+                              <img src={combatantInfo.avatar_url} className="w-full h-full object-cover" alt="Avatar" />
+                            ) : (
+                              combatantInfo.is_monster ? '👹' : '👤'
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="flex m-auto items-center justify-center text-slate-600 font-bold uppercase tracking-widest text-center p-8">
+              La table est vide...
+            </div>
+          )}
+        </div>
     </div>
   );
 }

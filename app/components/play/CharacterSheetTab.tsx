@@ -215,30 +215,95 @@ export default function CharacterSheetTab({
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
       <header className="border-b border-slate-600 pb-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-red-500">{name}</h1>
-          <div className="flex items-center gap-6 mt-1">
-            <p className="text-slate-400 font-bold">{characterClass} - Niv {level}</p>
-            <div className="flex flex-col w-48 md:w-64 relative">
-              <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700 shadow-inner mb-1">
-                <div 
-                  className="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.8)]" 
-                  style={{ width: `${Math.min(100, Math.max(0, ((xp - prevXpThreshold) / (nextXpThreshold - prevXpThreshold)) * 100))}%` }}
-                ></div>
-              </div>
-              {canLevelUp && (
-                <button 
-                  onClick={triggerLevelUpModal}
-                  className="w-full mt-1 bg-yellow-500 hover:bg-yellow-400 text-slate-900 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
-                >
-                  ⭐ Monter au niveau {level + 1} !
-                </button>
-              )}
-            </div>
+        <div className="flex items-center gap-4">
+          
+          {/* L'AVATAR (Cliquable) */}
+          <div className="relative group w-20 h-20 rounded-full border-2 border-slate-600 overflow-hidden bg-slate-900 shrink-0">
+            {useCharacterStore.getState().avatarUrl ? (
+               <img src={useCharacterStore.getState().avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
+            ) : (
+               <div className="w-full h-full flex items-center justify-center text-3xl">👤</div>
+            )}
+            <label className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
+               <span className="text-xs font-bold text-white text-center">Changer<br/>Avatar</span>
+               <input 
+                 type="file" 
+                 accept="image/*" 
+                 className="hidden" 
+                 onChange={async (e) => {
+                   if (e.target.files && e.target.files[0]) {
+                     const file = e.target.files[0];
+                     const fileName = `${Date.now()}-${Math.random()}.${file.name.split('.').pop()}`;
+                     const { error } = await supabase.storage.from('avatars').upload(fileName, file);
+                     if (!error) {
+                       const { data } = supabase.storage.from('avatars').getPublicUrl(fileName);
+                       await useCharacterStore.getState().updateProfile({ avatarUrl: data.publicUrl });
+                     }
+                   }
+                 }} 
+               />
+            </label>
+          </div>
+
+          {/* NOM ET BACKGROUND (Éditables) */}
+          <div className="flex flex-col">
+            {/* Petit state local géré par un composant d'édition inline */}
+            {(() => {
+               const [isEditing, setIsEditing] = React.useState(false);
+               const [editName, setEditName] = React.useState(name);
+               const [editBg, setEditBg] = React.useState(useCharacterStore.getState().details?.background || "");
+
+               if (isEditing) {
+                 return (
+                   <div className="flex flex-col gap-2">
+                     <input value={editName} onChange={e=>setEditName(e.target.value)} className="bg-slate-900 text-white font-bold px-2 py-1 rounded border border-slate-600" />
+                     <input value={editBg} onChange={e=>setEditBg(e.target.value)} className="bg-slate-900 text-slate-400 px-2 py-1 rounded border border-slate-600 text-sm" placeholder="Historique..." />
+                     <button 
+                       onClick={async () => {
+                         await useCharacterStore.getState().updateProfile({ name: editName, background: editBg });
+                         setIsEditing(false);
+                       }} 
+                       className="bg-green-600 text-white text-xs px-2 py-1 rounded font-bold w-fit"
+                     >
+                       Sauvegarder
+                     </button>
+                   </div>
+                 )
+               }
+
+               return (
+                 <>
+                   <div className="flex items-center gap-2">
+                     <h1 className="text-3xl font-bold text-red-500">{name}</h1>
+                     <button onClick={() => setIsEditing(true)} className="text-slate-500 hover:text-white text-sm" title="Modifier le profil">✏️</button>
+                   </div>
+                   <div className="flex items-center gap-6 mt-1">
+                     <p className="text-slate-400 font-bold">{useCharacterStore.getState().details?.background || 'Aventurier'} • {characterClass} - Niv {level}</p>
+                     
+                     <div className="flex flex-col w-32 md:w-48 relative">
+                       <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700 shadow-inner mb-1">
+                         <div 
+                           className="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.8)]" 
+                           style={{ width: `${Math.min(100, Math.max(0, ((xp - prevXpThreshold) / (nextXpThreshold - prevXpThreshold)) * 100))}%` }}
+                         ></div>
+                       </div>
+                       {canLevelUp && (
+                         <button 
+                           onClick={triggerLevelUpModal}
+                           className="w-full mt-1 bg-yellow-500 hover:bg-yellow-400 text-slate-900 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
+                         >
+                           ⭐ Niveau {level + 1} !
+                         </button>
+                       )}
+                     </div>
+                   </div>
+                 </>
+               )
+            })()}
           </div>
         </div>
 
-        <div className="flex bg-slate-900/80 rounded-lg border border-slate-700 p-2 gap-3 shadow-inner relative">
+        <div className="flex bg-slate-900/80 rounded-lg border border-slate-700 p-2 gap-3 shadow-inner relative mt-4 md:mt-0">
           {(['pc', 'pa', 'pe', 'po', 'pp'] as (keyof Currency)[]).map((coin) => (
             <div key={coin} className="flex flex-col items-center">
               <span className={`text-[10px] font-black uppercase ${coin==='po'?'text-yellow-400':coin==='pp'?'text-slate-100':coin==='pa'?'text-slate-300':coin==='pe'?'text-blue-200':'text-orange-400'}`}>{coin}</span>

@@ -87,7 +87,14 @@ export default function Play() {
     supabase.from('campaign_logs').select('*').eq('campaign_id', campaign_id).order('created_at', { ascending: false }).limit(30).then(({data}) => setCampaignLogs(data || []));
 
     const campChannel = supabase.channel(`camp-${campaign_id}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${campaign_id}` }, (payload) => setCampaign(payload.new))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${campaign_id}` }, (payload) => {
+        setCampaign((prev: any) => ({
+          ...payload.new,
+          combat_state: payload.new.combat_state || prev?.combat_state,
+          map_state: payload.new.map_state || prev?.map_state,
+          shared_inventory: payload.new.shared_inventory || prev?.shared_inventory
+        }));
+      })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'campaign_logs', filter: `campaign_id=eq.${campaign_id}` }, (payload) => setCampaignLogs(prev => [payload.new, ...prev].slice(0, 30))).subscribe();
     return () => { supabase.removeChannel(campChannel); };
   }, [campaign_id]);
@@ -363,15 +370,23 @@ export default function Play() {
   const handleAddItemFromCompendium = async (item: any) => {
     setIsActionPending(true);
     try {
-      // Plus besoin de fetch l'API dnd5eapi, tout est déjà dans item.data !
       const itemData = item.data || {};
+      
+      // Générateur de description intelligent pour la base de données
+      let smartDesc = itemData.desc || itemData.description;
+      if (!smartDesc || smartDesc.length === 0) {
+         if (itemData.damage?.damage_dice) smartDesc = [`Arme : ${itemData.damage.damage_dice} dégâts`];
+         else if (itemData.armor_class) smartDesc = [`Armure : CA ${itemData.armor_class.base}`];
+         else smartDesc = ["Équipement standard."];
+      }
+
       addItem({ 
         id: item.id, 
         name: item.name, 
         weight: itemData.weight || 0, 
         isEquipped: false, 
-        description: itemData.desc || [item.name], 
-        data: itemData // On stocke la mécanique pour l'automatisation
+        description: smartDesc, 
+        data: itemData 
       } as any);
       setActiveTab('fiche'); setSelectedDetail(null);
     } catch (err) {

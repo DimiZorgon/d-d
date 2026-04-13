@@ -11,27 +11,15 @@ const CLASSES = ["Guerrier", "Mage", "Roublard", "Clerc", "Rôdeur", "Paladin", 
 const BACKGROUNDS = ["Acolyte", "Artisan de guilde", "Charlatan", "Criminel", "Ermite", "Gamin des rues", "Héros du peuple", "Marin", "Noble", "Sage", "Sauvageon", "Soldat"];
 const ALIGNMENTS = ["Loyal Bon", "Neutre Bon", "Chaotique Bon", "Loyal Neutre", "Neutre", "Chaotique Neutre", "Loyal Mauvais", "Neutre Mauvais", "Chaotique Mauvais"];
 
-// Traducteurs
 const CLASS_MAP: Record<string, string> = { "Guerrier": "Fighter", "Mage": "Wizard", "Roublard": "Rogue", "Clerc": "Cleric", "Rôdeur": "Ranger", "Paladin": "Paladin", "Barde": "Bard", "Barbare": "Barbarian", "Druide": "Druid", "Sorcier": "Sorcerer", "Moine": "Monk", "Occultiste": "Warlock" };
 const RACE_MAP: Record<string, string> = { "Humain": "Human", "Elfe": "Elf", "Nain": "Dwarf", "Halfelin": "Halfling", "Sangdragon": "Dragonborn", "Tieffelin": "Tiefling", "Demi-Orc": "Half-Orc", "Gnome": "Gnome", "Demi-Elfe": "Half-Elf" };
 
-// Les 2 compétences bonus fixes selon l'historique
 const BACKGROUND_SKILLS: Record<string, string[]> = {
-  "Acolyte": ["Perspicacité", "Religion"],
-  "Artisan de guilde": ["Perspicacité", "Persuasion"],
-  "Charlatan": ["Tromperie", "Escamotage"],
-  "Criminel": ["Tromperie", "Discrétion"],
-  "Ermite": ["Médecine", "Religion"],
-  "Gamin des rues": ["Escamotage", "Discrétion"],
-  "Héros du peuple": ["Dressage", "Survie"],
-  "Marin": ["Athlétisme", "Perception"],
-  "Noble": ["Histoire", "Persuasion"],
-  "Sage": ["Arcanes", "Histoire"],
-  "Sauvageon": ["Athlétisme", "Survie"],
-  "Soldat": ["Athlétisme", "Intimidation"]
+  "Acolyte": ["Perspicacité", "Religion"], "Artisan de guilde": ["Perspicacité", "Persuasion"], "Charlatan": ["Tromperie", "Escamotage"], "Criminel": ["Tromperie", "Discrétion"],
+  "Ermite": ["Médecine", "Religion"], "Gamin des rues": ["Escamotage", "Discrétion"], "Héros du peuple": ["Dressage", "Survie"], "Marin": ["Athlétisme", "Perception"],
+  "Noble": ["Histoire", "Persuasion"], "Sage": ["Arcanes", "Histoire"], "Sauvageon": ["Athlétisme", "Survie"], "Soldat": ["Athlétisme", "Intimidation"]
 };
 
-// Les choix de compétences selon la classe
 const ALL_SKILLS = ["Acrobaties", "Arcanes", "Athlétisme", "Discrétion", "Dressage", "Escamotage", "Histoire", "Intimidation", "Investigation", "Médecine", "Nature", "Perception", "Perspicacité", "Persuasion", "Religion", "Représentation", "Survie", "Tromperie"];
 const CLASS_SKILL_CHOICES: Record<string, { choose: number, options: string[] }> = {
   "Barbare": { choose: 2, options: ["Dressage", "Athlétisme", "Intimidation", "Nature", "Perception", "Survie"] },
@@ -48,14 +36,10 @@ const CLASS_SKILL_CHOICES: Record<string, { choose: number, options: string[] }>
   "Sorcier": { choose: 2, options: ["Arcanes", "Tromperie", "Perspicacité", "Intimidation", "Persuasion", "Religion"] }
 };
 
-// Traducteur pour que l'API 5e comprenne (ex: "Skill: Athletics")
 const REVERSE_SKILL_MAP: Record<string, string> = {
-  "Acrobaties": "Skill: Acrobatics", "Arcanes": "Skill: Arcana", "Athlétisme": "Skill: Athletics",
-  "Discrétion": "Skill: Stealth", "Dressage": "Skill: Animal Handling", "Escamotage": "Skill: Sleight of Hand",
-  "Histoire": "Skill: History", "Intimidation": "Skill: Intimidation", "Investigation": "Skill: Investigation",
-  "Médecine": "Skill: Medicine", "Nature": "Skill: Nature", "Perception": "Skill: Perception",
-  "Perspicacité": "Skill: Insight", "Persuasion": "Skill: Persuasion", "Religion": "Skill: Religion",
-  "Représentation": "Skill: Performance", "Survie": "Skill: Survival", "Tromperie": "Skill: Deception"
+  "Acrobaties": "Skill: Acrobatics", "Arcanes": "Skill: Arcana", "Athlétisme": "Skill: Athletics", "Discrétion": "Skill: Stealth", "Dressage": "Skill: Animal Handling", "Escamotage": "Skill: Sleight of Hand",
+  "Histoire": "Skill: History", "Intimidation": "Skill: Intimidation", "Investigation": "Skill: Investigation", "Médecine": "Skill: Medicine", "Nature": "Skill: Nature", "Perception": "Skill: Perception",
+  "Perspicacité": "Skill: Insight", "Persuasion": "Skill: Persuasion", "Religion": "Skill: Religion", "Représentation": "Skill: Performance", "Survie": "Skill: Survival", "Tromperie": "Skill: Deception"
 };
 
 const STATS = [
@@ -73,6 +57,10 @@ export default function Builder() {
   const [charClass, setCharClass] = useState(CLASSES[0]);
   const [background, setBackground] = useState(BACKGROUNDS[0]);
   const [alignment, setAlignment] = useState(ALIGNMENTS[4]);
+  
+  // NOUVEAU : AVATAR
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
   const [rolledScores, setRolledScores] = useState<number[]>([]);
   const [assignments, setAssignments] = useState<Record<string, number | null>>({
@@ -82,6 +70,14 @@ export default function Builder() {
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setAvatarFile(file);
+      setAvatarPreview(URL.createObjectURL(file));
+    }
+  };
 
   const handleRollStats = () => {
     const scores = Array.from({ length: 6 }, () => roll4d6DropLowest().total);
@@ -102,19 +98,18 @@ export default function Builder() {
   
   const bgSkills = BACKGROUND_SKILLS[background] || [];
   const classChoiceData = CLASS_SKILL_CHOICES[charClass];
-  // On retire des options de classe les compétences que l'historique donne déjà
   const availableClassOptions = classChoiceData.options.filter(s => !bgSkills.includes(s));
 
   const toggleSkill = (skill: string) => {
     setSelectedSkills(prev => {
       if (prev.includes(skill)) return prev.filter(s => s !== skill);
-      if (prev.length >= classChoiceData.choose) return prev; // Limite atteinte
+      if (prev.length >= classChoiceData.choose) return prev; 
       return [...prev, skill];
     });
   };
 
   const handleGoToStep3 = () => {
-    setSelectedSkills([]); // On réinitialise si on a reculé
+    setSelectedSkills([]); 
     setStep(3);
   };
 
@@ -126,23 +121,22 @@ export default function Builder() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push("/login");
 
+    let avatar_url = "";
+    if (avatarFile) {
+      const fileExt = avatarFile.name.split('.').pop();
+      const fileName = `${Date.now()}-${Math.random()}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(fileName, avatarFile);
+      if (!uploadError) {
+        const { data: publicUrlData } = supabase.storage.from('avatars').getPublicUrl(fileName);
+        avatar_url = publicUrlData.publicUrl;
+      }
+    }
+
     const englishClass = CLASS_MAP[charClass] || charClass;
     const englishRace = RACE_MAP[race] || race;
     
-    // --- NOUVELLE REQUÊTE SUPABASE SUR LA TABLE COMPENDIUM ---
-    const { data: classRow, error: classErr } = await supabase
-      .from('srd_compendium')
-      .select('data')
-      .eq('type', 'Classes')
-      .ilike('name', englishClass)
-      .single();
-
-    const { data: raceRow, error: raceErr } = await supabase
-      .from('srd_compendium')
-      .select('data')
-      .eq('type', 'Races')
-      .ilike('name', englishRace)
-      .single();
+    const { data: classRow } = await supabase.from('srd_compendium').select('data').eq('type', 'Classes').ilike('name', englishClass).single();
+    const { data: raceRow } = await supabase.from('srd_compendium').select('data').eq('type', 'Races').ilike('name', englishRace).single();
 
     const classData = classRow?.data;
     const raceData = raceRow?.data;
@@ -174,17 +168,15 @@ export default function Builder() {
         weight: 0, 
         isEquipped: false, 
         description: [`Quantité: ${se.quantity}`],
-        data: se.equipment // Ajout discret du pointeur JSON pour le futur !
+        data: se.equipment 
       }));
     }
     if (inventory.length === 0) inventory.push({ id: "start-pack", name: "Pack d'aventurier", weight: 10, isEquipped: false, description: ["Équipement de base."] });
 
-    // --- LES MAÎTRISES (PROFICIENCIES) ---
     const proficiencies: string[] = [];
     if (classData?.proficiencies) proficiencies.push(...classData.proficiencies.map((p: any) => p.name));
     if (raceData?.starting_proficiencies) proficiencies.push(...raceData.starting_proficiencies.map((p: any) => p.name));
     
-    // Ajout de nos compétences calculées (Historique + Choix Joueur)
     const allChosenSkills = [...bgSkills, ...selectedSkills];
     allChosenSkills.forEach(skill => {
         const apiName = REVERSE_SKILL_MAP[skill];
@@ -198,6 +190,7 @@ export default function Builder() {
     const newChar = {
       user_id: user.id,
       name, race, class: charClass,
+      avatar_url, // ON SAUVEGARDE L'AVATAR ICI
       level: 1, xp: 0,
       hp: { current: startingHp, max: startingHp },
       hit_dice: { current: 1, max: 1, type: hitDie },
@@ -212,7 +205,7 @@ export default function Builder() {
     const { data, error } = await supabase.from('characters').insert([newChar]).select().single();
 
     if (error) { setErrorMsg(error.message); setIsSaving(false); } 
-    else { setCharStore(data); router.push('/play'); }
+    else { setCharStore(data); router.push(`/play?id=${data.id}`); }
   };
 
   return (
@@ -230,6 +223,18 @@ export default function Builder() {
           {/* ÉTAPE 1 */}
           <div className={`p-8 md:p-12 transition-all duration-500 ${step === 1 ? 'block opacity-100' : 'hidden opacity-0'}`}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              
+              {/* NOUVEAU : MODULE D'AVATAR */}
+              <div className="col-span-1 md:col-span-2 flex items-center gap-6 bg-slate-950 p-6 rounded-xl border border-slate-700 shadow-inner">
+                <div className="w-20 h-20 rounded-full overflow-hidden bg-slate-800 border-2 border-slate-600 flex items-center justify-center shrink-0">
+                  {avatarPreview ? <img src={avatarPreview} className="w-full h-full object-cover" alt="Preview" /> : <span className="text-3xl">👤</span>}
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Portrait du Héros (Optionnel)</label>
+                  <input type="file" accept="image/*" onChange={handleAvatarChange} className="text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-red-900/30 file:text-red-400 hover:file:bg-red-900/50 cursor-pointer transition-colors" />
+                </div>
+              </div>
+
               <div className="space-y-6">
                 <div>
                   <label className="block text-xs font-black text-slate-500 uppercase tracking-widest mb-2">Nom du Personnage</label>
@@ -312,7 +317,7 @@ export default function Builder() {
             </div>
           </div>
 
-          {/* ÉTAPE 3 : LES COMPÉTENCES */}
+          {/* ÉTAPE 3 */}
           <div className={`p-8 md:p-12 transition-all duration-500 ${step === 3 ? 'block opacity-100' : 'hidden opacity-0'}`}>
             <div className="flex items-center gap-4 mb-8">
               <button onClick={() => setStep(2)} className="text-slate-400 hover:text-white font-bold px-4 py-2 bg-slate-800 rounded-lg">← Retour</button>
@@ -320,7 +325,6 @@ export default function Builder() {
             </div>
             
             <div className="bg-slate-950 border border-slate-800 rounded-2xl p-6 md:p-8 mb-8">
-              {/* Compétences acquises via l'historique */}
               <div className="mb-8 border-b border-slate-800 pb-6">
                 <h3 className="text-amber-500 font-bold mb-3 uppercase text-sm">Liées à votre Historique ({background})</h3>
                 <div className="flex gap-3">
@@ -332,7 +336,6 @@ export default function Builder() {
                 </div>
               </div>
 
-              {/* Compétences à choisir via la classe */}
               <div>
                 <h3 className="text-purple-400 font-bold mb-2 uppercase text-sm">Liées à votre Classe ({charClass})</h3>
                 <p className="text-slate-400 text-sm mb-4">Choisissez <span className="text-white font-black">{classChoiceData.choose}</span> compétence(s) parmi les suivantes :</p>

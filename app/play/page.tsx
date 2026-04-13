@@ -16,6 +16,7 @@ import SidebarLogs from "../components/play/SidebarLogs";
 import MapTab from "../components/play/MapTab";
 import LevelUpModal from "../components/play/LevelUpModal"; 
 import { checkAdvantage, getDamageBonus, filterActiveConditions } from "../../lib/conditionEngine";
+import { useSearchParams } from "next/navigation";
 
 const CLASS_MAP: Record<string, string> = {
   "Guerrier": "Fighter",
@@ -33,6 +34,9 @@ const CLASS_MAP: Record<string, string> = {
 };
 
 export default function Play() {
+  const searchParams = useSearchParams();
+  const urlCharId = searchParams ? searchParams.get("id") : null;
+
   const { 
     id, campaign_id, name, level, hp, stats, inventory, xp, 
     class: characterClass, heal, addDiceLog, applyLevelUp, addItem, removeItem, addSpell, loadCharacter
@@ -67,19 +71,27 @@ export default function Play() {
        const { data: { user } } = await supabase.auth.getUser();
        if (!user) return;
 
-       const { data: char } = await supabase.from('characters')
-         .select('*')
-         .eq('user_id', user.id)
-         .order('created_at', { ascending: false })
-         .limit(1)
-         .single();
+       if (urlCharId) {
+         const { data: char } = await supabase.from('characters')
+           .select('*')
+           .eq('id', urlCharId)
+           .eq('user_id', user.id) // Sécurité
+           .single();
 
-       if (char) {
-         loadCharacter(char);
+         if (char) loadCharacter(char);
+       } else {
+         const { data: char } = await supabase.from('characters')
+           .select('*')
+           .eq('user_id', user.id)
+           .order('created_at', { ascending: false })
+           .limit(1)
+           .single();
+
+         if (char) loadCharacter(char);
        }
     };
     initFetch();
-  }, [loadCharacter]);
+  }, [loadCharacter, urlCharId]);
 
   useEffect(() => {
     if (!campaign_id) return;
@@ -87,8 +99,32 @@ export default function Play() {
     supabase.from('campaign_logs').select('*').eq('campaign_id', campaign_id).order('created_at', { ascending: false }).limit(30).then(({data}) => setCampaignLogs(data || []));
 
     const campChannel = supabase.channel(`camp-${campaign_id}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${campaign_id}` }, (payload) => setCampaign(payload.new))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'campaign_logs', filter: `campaign_id=eq.${campaign_id}` }, (payload) => setCampaignLogs(prev => [payload.new, ...prev].slice(0, 30))).subscribe();
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${campaign_id}` }, (p) => {
+        setCampaign((prev: any) => {
+          if (!prev) return p.new;
+          
+          const parseJSON = (val: any) => typeof val === 'string' ? JSON.parse(val) : val;
+          
+          const newCombat = p.new.combat_state ? parseJSON(p.new.combat_state) : null;
+          const newMap = p.new.map_state ? parseJSON(p.new.map_state) : null;
+          const newInv = p.new.shared_inventory ? parseJSON(p.new.shared_inventory) : null;
+
+          const isCombatValid = newCombat && Array.isArray(newCombat.combatants);
+          const isMapValid = newMap && Array.isArray(newMap.tokens);
+          const isInvValid = newInv && Array.isArray(newInv);
+
+          return {
+            ...prev,
+            ...p.new,
+            combat_state: isCombatValid ? newCombat : prev.combat_state,
+            map_state: isMapValid ? newMap : prev.map_state,
+            shared_inventory: isInvValid ? newInv : prev.shared_inventory
+          };
+        });
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'campaign_logs', filter: `campaign_id=eq.${campaign_id}` }, (payload) => setCampaignLogs(prev => [payload.new, ...prev].slice(0, 30)))
+      .subscribe();
+
     return () => { supabase.removeChannel(campChannel); };
   }, [campaign_id]);
 

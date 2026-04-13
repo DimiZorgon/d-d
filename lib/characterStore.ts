@@ -74,6 +74,7 @@ interface CharacterState {
   recalculateSpellSlots: () => void;
   applyLevelUp: (newLevel: number, hpIncrease: number) => Promise<void>;
   consumeSpellSlot: (spellLevel: number) => Promise<boolean>;
+  updateProfile: (updates: { name?: string; background?: string; avatarUrl?: string }) => Promise<void>;
   
   [key: string]: any; 
 }
@@ -135,7 +136,8 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
 
     const newState = { 
       ...state, 
-      ...data, 
+      ...data,
+      avatarUrl: data.avatar_url || data.avatarUrl || state.avatarUrl,
       deathSaves: ds,
       conditions: cond,
       hp: newHp,
@@ -211,6 +213,31 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     }
     get().addDiceLog(logMsg);
     return roll;
+  },
+
+  updateProfile: async (updates) => {
+    const state = get();
+    if (!state.id) return;
+    
+    const dbUpdates: any = {};
+    const stateUpdates: any = {};
+
+    if (updates.name !== undefined) {
+      dbUpdates.name = updates.name;
+      stateUpdates.name = updates.name;
+    }
+    if (updates.background !== undefined) {
+      const newDetails = { ...state.details, background: updates.background };
+      dbUpdates.details = newDetails;
+      stateUpdates.details = newDetails;
+    }
+    if (updates.avatarUrl !== undefined) {
+      dbUpdates.avatar_url = updates.avatarUrl;
+      stateUpdates.avatarUrl = updates.avatarUrl;
+    }
+
+    set(stateUpdates);
+    await supabase.from('characters').update(dbUpdates).eq('id', state.id);
   },
 
   setName: (name) => set({ name }),

@@ -45,94 +45,49 @@ export default function Dashboard() {
     }
   };
 
-  // Supprimer un personnage
-  const handleDeleteCharacter = async (e: React.MouseEvent, charId: string, charName: string) => {
-    e.stopPropagation(); // Empêche de déclencher le clic sur la carte
-    
-    const confirm = window.confirm(`⚠️ ATTENTION ⚠️\nVoulez-vous vraiment supprimer définitivement ${charName} ?\nCette action est irréversible.`);
-    if (!confirm) return;
-
-    try {
-      const { error } = await supabase
-        .from("characters")
-        .delete()
-        .eq("id", charId);
-
-      if (error) throw error;
-
-      alert(`${charName} a quitté l'aventure définitivement.`);
-      fetchCharacters(); // Rafraîchir la liste
-    } catch (error: any) {
-      alert("Erreur lors de la suppression : " + error.message);
-    }
+  const handlePlay = (char: any) => {
+    loadCharacter(char);
+    // 🟢 MODIFICATION ICI : On ajoute l'ID dans l'URL
+    router.push(`/play?id=${char.id}`);
   };
 
   const handleJoinCampaign = async (charId: string) => {
-    const code = window.prompt("Entrez le code de la campagne (6 lettres) fourni par votre MD :");
+    const code = prompt("Entrez le code d'invitation de la campagne :");
     if (!code) return;
 
     try {
-      const { data: campData, error: campErr } = await supabase
-        .from("campaigns")
-        .select("id, name")
-        .eq("join_code", code.toUpperCase())
+      const { data: camp, error: campErr } = await supabase
+        .from('campaigns')
+        .select('id')
+        .eq('join_code', code.toUpperCase())
         .single();
-
-      if (campErr || !campData) {
-        alert("❌ Campagne introuvable. Vérifiez le code !");
+      
+      if (campErr || !camp) {
+        alert("Code invalide ou campagne introuvable.");
         return;
       }
 
-      const { error: updateErr } = await supabase
-        .from("characters")
-        .update({ campaign_id: campData.id })
-        .eq("id", charId);
-
-      if (updateErr) throw updateErr;
-
-      alert(`✅ Félicitations ! Vous avez rejoint la campagne : ${campData.name}`);
-      fetchCharacters(); 
-    } catch (error: any) {
-      alert("Erreur lors de la jonction : " + error.message);
+      await supabase.from('characters').update({ campaign_id: camp.id }).eq('id', charId);
+      alert("Campagne rejointe avec succès !");
+      fetchCharacters();
+    } catch (error) {
+      console.error(error);
     }
   };
 
   const handleLeaveCampaign = async (charId: string) => {
-    const confirmLeave = window.confirm("Voulez-vous vraiment quitter la campagne actuelle ? Vous devrez redemander le code au MD pour revenir.");
-    if (!confirmLeave) return;
-
-    try {
-      const { error } = await supabase
-        .from("characters")
-        .update({ campaign_id: null })
-        .eq("id", charId);
-
-      if (error) throw error;
-      
-      alert("Vous avez quitté la campagne et êtes de retour à l'Auberge.");
-      fetchCharacters(); 
-    } catch (error: any) {
-      alert("Erreur en quittant la campagne : " + error.message);
+    if (confirm("Voulez-vous vraiment quitter cette campagne ?")) {
+      await supabase.from('characters').update({ campaign_id: null }).eq('id', charId);
+      alert("Vous avez quitté la campagne.");
+      fetchCharacters();
     }
   };
 
-  const handlePlay = (char: any) => {
-    loadCharacter({
-      id: char.id,
-      campaign_id: char.campaign_id,
-      name: char.name,
-      level: char.level,
-      race: char.race,
-      class: char.class,
-      hp: char.hp,
-      stats: char.stats,
-      inventory: char.inventory || [],
-      spells: char.spells || [], 
-      currency: char.currency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 },
-      xp: char.xp || 0,
-      spellSlots: char.spell_slots || {},
-    });
-    router.push("/play");
+  const handleDeleteCharacter = async (charId: string, charName: string) => {
+    if (confirm(`⚠️ Voulez-vous vraiment supprimer définitivement ${charName} ?`)) {
+      await supabase.from('characters').delete().eq('id', charId);
+      fetchCharacters();
+    }
   };
 
   const handleLogout = async () => {
@@ -141,11 +96,12 @@ export default function Dashboard() {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white">Chargement de la taverne...</div>;
+    return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-bold tracking-widest uppercase">Chargement de la taverne...</div>;
   }
 
   return (
-    <main className="min-h-screen bg-slate-900 p-8">
+    <main className="min-h-screen bg-slate-950 text-slate-200 p-4 md:p-12 font-sans relative overflow-hidden">
+      
       <SettingsModal 
         isOpen={isSettingsOpen} 
         onClose={() => setIsSettingsOpen(false)} 
@@ -153,56 +109,59 @@ export default function Dashboard() {
         fetchCharacters={fetchCharacters} 
       />
 
-      <div className="max-w-5xl mx-auto">
-        <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 border-b border-slate-700 pb-4 gap-4">
-          <h1 className="text-3xl font-black text-white">Sélection du Héros</h1>
-          <div className="flex flex-wrap gap-3 items-center">
-            <button onClick={() => router.push("/dm")} className="bg-purple-700 hover:bg-purple-600 text-white px-4 py-2 rounded-lg transition-colors font-bold shadow-lg">
-              🏰 Maîtriser une table
-            </button>
-            <div className="h-8 w-px bg-slate-700 hidden md:block mx-2"></div>
-            <button onClick={() => setIsSettingsOpen(true)} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg transition-colors font-bold flex items-center gap-2 border border-slate-700">
-              ⚙️ Paramètres
-            </button>
-            <button onClick={handleLogout} className="text-slate-400 hover:text-red-400 font-bold transition-colors ml-2">
-              Déconnexion
-            </button>
-          </div>
-        </header>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <header className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center mb-12 gap-6 relative z-10">
+        <div>
+          <h1 className="text-4xl md:text-5xl font-black text-white mb-2">La Taverne</h1>
+          <p className="text-slate-400">Sélectionnez votre Héros ou créez une nouvelle légende.</p>
+        </div>
+        <div className="flex gap-4">
           <button 
-            onClick={() => router.push("/builder")}
-            className="h-48 border-2 border-dashed border-slate-600 hover:border-amber-500 bg-slate-800/50 hover:bg-slate-800 rounded-xl flex flex-col items-center justify-center text-slate-400 hover:text-amber-500 transition-all group shadow-lg"
+            onClick={() => setIsSettingsOpen(true)}
+            className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-4 py-2 rounded-lg transition-colors flex items-center gap-2 border border-slate-700"
           >
-            <span className="text-5xl mb-2 group-hover:scale-110 transition-transform">+</span>
-            <span className="font-bold">Nouveau Personnage</span>
+            ⚙️ Paramètres
           </button>
+          <button onClick={() => router.push("/builder")} className="bg-red-600 hover:bg-red-500 text-white font-bold px-6 py-2 rounded-lg shadow-lg transition-colors">
+            + NOUVEAU HÉROS
+          </button>
+          <button onClick={() => router.push("/dm")} className="bg-purple-700 hover:bg-purple-600 text-white font-bold px-6 py-2 rounded-lg shadow-lg transition-colors">
+            👑 ESPACE MD
+          </button>
+          <button onClick={handleLogout} className="bg-slate-800 hover:bg-red-900/50 hover:text-red-400 border border-slate-700 text-slate-400 font-bold px-4 py-2 rounded-lg transition-colors">
+            Quitter
+          </button>
+        </div>
+      </header>
 
-          {characters.map((char) => (
-            <div key={char.id} className="h-48 bg-slate-800 border border-slate-700 rounded-xl p-4 flex flex-col justify-between shadow-xl hover:border-slate-500 transition-colors relative group">
+      <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
+        {characters.length === 0 ? (
+          <div className="col-span-full text-center py-24 bg-slate-900/50 border border-slate-800 rounded-2xl">
+            <p className="text-slate-400 text-lg mb-4">Aucun héros n'est attablé pour le moment.</p>
+            <button onClick={() => router.push("/builder")} className="text-red-500 font-black hover:underline">Créer mon premier personnage</button>
+          </div>
+        ) : (
+          characters.map((char) => (
+            <div key={char.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl hover:border-slate-600 transition-all flex flex-col group relative">
               
-              {/* BOUTON DE SUPPRESSION (X) */}
               <button 
-                onClick={(e) => handleDeleteCharacter(e, char.id, char.name)}
-                className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center text-slate-600 hover:text-red-500 font-black text-xl opacity-0 group-hover:opacity-100 transition-opacity z-10"
-                title="Supprimer ce héros"
+                onClick={() => handleDeleteCharacter(char.id, char.name)}
+                className="absolute top-4 right-4 text-slate-600 hover:text-red-500 font-black opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Supprimer le personnage"
               >
                 ×
               </button>
 
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-full border-2 border-slate-600 bg-slate-900 shrink-0 overflow-hidden mt-1 shadow-inner">
+              <div className="flex items-center gap-4 mb-6">
+                <div className="w-16 h-16 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
                   {char.avatar_url ? (
-                    <img src={char.avatar_url} alt="" className="w-full h-full object-cover" />
+                    <img src={char.avatar_url} alt={char.name} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-600 font-bold">?</div>
+                    <span className="text-2xl">👤</span>
                   )}
                 </div>
-
-                <div className="flex-1 truncate">
-                  <h2 className="text-xl font-bold text-red-500 mb-1 truncate">{char.name}</h2>
-                  <p className="text-slate-300 font-medium text-sm">{char.race} • {char.class}</p>
+                <div>
+                  <h2 className="text-2xl font-black text-white">{char.name}</h2>
+                  <p className="text-slate-400 text-sm">{char.race} • {char.class}</p>
                   <p className="text-slate-500 text-xs mt-1 font-bold">Niveau {char.level}</p>
                 </div>
               </div>
@@ -233,8 +192,8 @@ export default function Dashboard() {
                 )}
               </div>
             </div>
-          ))}
-        </div>
+          ))
+        )}
       </div>
     </main>
   );

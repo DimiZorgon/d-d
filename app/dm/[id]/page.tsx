@@ -78,8 +78,35 @@ export default function DMDashboard() {
     fetchAll();
 
     const campSub = supabase.channel(`camp_${id}`)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${id}` }, p => setCampaign(p.new))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${id}` }, p => {
+        setCampaign((prev: any) => {
+          if (!prev) return p.new; // Sécurité si la page vient de charger
+
+          // Parseur sécurisé : Supabase peut parfois renvoyer le JSON sous forme de texte
+          const parseJSON = (val: any) => typeof val === 'string' ? JSON.parse(val) : val;
+          
+          const newCombat = p.new.combat_state ? parseJSON(p.new.combat_state) : null;
+          const newMap = p.new.map_state ? parseJSON(p.new.map_state) : null;
+          const newInv = p.new.shared_inventory ? parseJSON(p.new.shared_inventory) : null;
+
+          // On vérifie que le JSON contient bien nos vraies données, sinon on l'ignore !
+          const isCombatValid = newCombat && Array.isArray(newCombat.combatants);
+          const isMapValid = newMap && Array.isArray(newMap.tokens);
+          const isInvValid = newInv && Array.isArray(newInv);
+
+          return {
+            ...prev,   // 1. On garde TOUTES les données précédentes (nom, in_combat, etc.)
+            ...p.new,  // 2. On écrase avec les nouvelles variables simples
+            
+            // 3. On fusionne intelligemment les gros objets JSON !
+            combat_state: isCombatValid ? newCombat : prev.combat_state,
+            map_state: isMapValid ? newMap : prev.map_state,
+            shared_inventory: isInvValid ? newInv : prev.shared_inventory
+          };
+        });
+      })
       .subscribe();
+
     const charSub = supabase.channel(`chars_${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "characters", filter: `campaign_id=eq.${id}` }, async () => {
         const { data } = await supabase.from("characters").select("*").eq("campaign_id", id);
