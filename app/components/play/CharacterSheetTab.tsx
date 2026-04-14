@@ -1,8 +1,9 @@
 import React from "react";
 import { useCharacterStore, Currency } from "../../../lib/characterStore";
-import { calculateModifier, rollD20Condition, rollDice, calculateProficiencyBonus, calculateArmorClass } from "../../../lib/dndMath";
+import { calculateModifier, rollD20Condition, rollDice, calculateProficiencyBonus, calculateArmorClass, extractRangeInCases, calculateDistance } from "../../../lib/dndMath";
 import { supabase } from "../../../lib/supabaseClient";
 import { XP_THRESHOLDS } from "./constants";
+import { getItemIcon, getSpellIcon } from "../../../lib/iconEngine";
 import {
   RESOURCE_TO_CONDITION,
   CONDITIONS_DB,
@@ -76,6 +77,11 @@ export default function CharacterSheetTab({
   const nextXpThreshold = XP_THRESHOLDS[level] || XP_THRESHOLDS[19];
   const canLevelUp = xp >= nextXpThreshold && level < 20;
 
+  // Calcul de la distance avec la cible
+  const myToken = campaign?.map_state?.tokens?.find((t:any) => t.id === id);
+  const targetToken = campaign?.map_state?.tokens?.find((t:any) => t.id === targetId);
+  const distanceToTarget = calculateDistance(myToken, targetToken);
+
   const handleDeathSaveClick = async () => {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour !");
     await rollDeathSave();
@@ -138,6 +144,15 @@ export default function CharacterSheetTab({
     addDiceLog(`✨ [${name}] n'est plus : ${conditionName}`);
   };
 
+  const handleDash = async () => {
+    setHasAttacked(true);
+    const newCond = { id: "dash", name: "Dash (Vitesse x2)", startRound: currentRound, durationRounds: 1 };
+    const updatedConds = [...activeConditions, newCond];
+    useCharacterStore.setState({ conditions: updatedConds });
+    await supabase.from('characters').update({ details: { ...useCharacterStore.getState().details, conditions: updatedConds } }).eq('id', id);
+    await supabase.from('campaign_logs').insert({ campaign_id, message: `💨 ${name} utilise l'action Se Précipiter (Dash) ! Sa vitesse de déplacement est doublée ce tour-ci.` });
+  };
+
   if (hp?.current <= 0) {
     return (
       <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
@@ -151,7 +166,6 @@ export default function CharacterSheetTab({
             <p className="text-4xl font-mono font-black text-red-600">0 <span className="text-xl text-red-900">/ {hp?.max}</span></p>
           </div>
         </header>
-        {/* STATS RAPIDES (CA, INIT, VITESSE) */}
       <div className="grid grid-cols-3 gap-4 mb-6">
         <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center shadow-inner">
           <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Classe d'Armure</span>
@@ -216,8 +230,6 @@ export default function CharacterSheetTab({
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
       <header className="border-b border-slate-600 pb-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div className="flex items-center gap-4">
-          
-          {/* L'AVATAR (Cliquable) */}
           <div className="relative group w-20 h-20 rounded-full border-2 border-slate-600 overflow-hidden bg-slate-900 shrink-0">
             {useCharacterStore.getState().avatarUrl ? (
                <img src={useCharacterStore.getState().avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
@@ -245,9 +257,7 @@ export default function CharacterSheetTab({
             </label>
           </div>
 
-          {/* NOM ET BACKGROUND (Éditables) */}
           <div className="flex flex-col">
-            {/* Petit state local géré par un composant d'édition inline */}
             {(() => {
                const [isEditing, setIsEditing] = React.useState(false);
                const [editName, setEditName] = React.useState(name);
@@ -312,6 +322,13 @@ export default function CharacterSheetTab({
           ))}
         </div>
       </header>
+
+      {/* BOUTON SE PRÉCIPITER (DASH) */}
+      {campaign?.in_combat && isMyTurn && !hasAttacked && condFlags.canAct && (
+        <button onClick={handleDash} className="w-full bg-sky-600 hover:bg-sky-500 text-white font-black py-3 rounded-lg shadow-[0_0_15px_rgba(2,132,199,0.5)] mb-6 border-2 border-sky-400 transition-all active:scale-95 flex items-center justify-center gap-2">
+          <span className="text-xl">💨</span> SE PRÉCIPITER (DASH) - Doubler le déplacement
+        </button>
+      )}
 
       {/* RESSOURCES DE CLASSE */}
       {resources && resources.length > 0 && (
@@ -502,23 +519,33 @@ export default function CharacterSheetTab({
           <div className="flex flex-col gap-2">
             {inventory.map((item: any) => {
               const itemData = item.data || item;
+              const descText = (itemData.desc || []).join(" ") + " " + (item.desc || "");
+              const maxRange = extractRangeInCases(descText);
+              const outOfRange = distanceToTarget !== null && distanceToTarget > maxRange;
+
               return (
                 <div key={item.id} className={`flex flex-col gap-1 p-2 rounded bg-slate-800 border ${item.isEquipped ? 'border-red-500/50' : 'border-slate-600'}`}>
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-3">
                       <button onClick={async () => { toggleEquip(item.id); }} className={`w-5 h-5 flex items-center justify-center shrink-0 rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}>⚔️</button>
-                      <span onClick={() => setSelectedDetail(item)} className="cursor-pointer hover:underline text-sm font-bold text-slate-300">{item.name}</span>
+                      <div className="shrink-0 opacity-80">{getItemIcon(item, "w-5 h-5")}</div>
+                      <span onClick={() => setSelectedDetail(item)} className="cursor-pointer hover:underline text-sm font-bold text-slate-300 truncate max-w-[120px] md:max-w-none">
+                        {item.name}
+                      </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {item.isEquipped && itemData.damage && campaign?.in_combat && (
-                        <button onClick={() => handleWeaponAttack(item)} disabled={!isMyTurn || hasAttacked || !condFlags.canAct} className={`text-[10px] font-black px-2 py-1 rounded ${!isMyTurn || hasAttacked || !condFlags.canAct ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : 'bg-red-600 text-white animate-pulse'}`}>
-                          ATTAQUER
+                        <button 
+                          onClick={() => handleWeaponAttack(item)} 
+                          disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange} 
+                          className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : outOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-600 text-white animate-pulse'}`}
+                        >
+                          {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
                         </button>
                       )}
                       <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
                     </div>
                   </div>
-                  {/* NOUVEAU : Aperçu des stats de l'objet dans le sac */}
                   <div className="pl-10 text-[10px] text-slate-400 italic line-clamp-1">
                     {item.data?.desc ? item.data.desc[0] : (item.data?.damage?.damage_dice ? `Arme : ${item.data.damage.damage_dice} dégâts` : (item.data?.armor_class ? `Armure : CA ${item.data.armor_class.base}` : (item.description?.[0] || "Équipement standard")))}
                   </div>
@@ -580,6 +607,10 @@ export default function CharacterSheetTab({
               const spellConditionId = SPELL_TO_CONDITION[spellKey];
               const isCombatSpell = spellData.damage || spellData.dc || spellConditionId;
 
+              const spellDescText = (spellData.desc || []).join(" ");
+              const spellMaxRange = extractRangeInCases(spellDescText);
+              const spellOutOfRange = distanceToTarget !== null && distanceToTarget > spellMaxRange;
+
               let hitCondition = null;
               if (spellData.dc?.dc_type?.name) hitCondition = `🛡️ JS : ${spellData.dc.dc_type.name} (DD ${spellStats.dc})`;
               else if (spellData.damage && !spellData.dc) hitCondition = `🎯 Atq : +${spellStats.attack}`;
@@ -590,20 +621,16 @@ export default function CharacterSheetTab({
               const hasSpellAdv = finalSpellCondition !== 'normal';
 
               return (
-                <div
-                  key={spell.id}
-                  className={`flex flex-col p-2 rounded border bg-slate-800 transition-all ${
-                    isLevelTooHigh ? 'border-red-900/50 opacity-40' : isSlotUnavailable ? 'border-orange-900/50 opacity-60' : 'border-slate-600'
-                  }`}
-                >
+                <div key={spell.id} className={`flex flex-col p-2 rounded border bg-slate-800 transition-all ${isLevelTooHigh ? 'border-red-900/50 opacity-40' : 'border-slate-600'}`}>
                   <div className="flex justify-between items-center w-full">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                          spellData.level === 0 ? 'bg-slate-700 text-slate-400' : isLevelTooHigh ? 'bg-red-900/50 text-red-400' : isSlotUnavailable ? 'bg-orange-900/50 text-orange-400' : 'bg-purple-900/50 text-purple-300'
+                          spellData.level === 0 ? 'bg-slate-700 text-slate-400' : 'bg-purple-900/50 text-purple-300'
                         }`}>
                           {spellData.level === 0 ? 'Tour' : `L${spellData.level}`}
                         </span>
+                        <div className="shrink-0 opacity-90">{getSpellIcon(spell, "w-5 h-5")}</div>
                         <span onClick={() => setSelectedDetail(spell)} className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-slate-500' : 'text-slate-300 hover:text-purple-400'}`}>
                           {spell.name}
                         </span>
@@ -632,7 +659,6 @@ export default function CharacterSheetTab({
                         </span>
                       )}
 
-                      {/* BOUTON D'ATTAQUE COMBAT */}
                       {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
                           onClick={async () => {
@@ -799,19 +825,18 @@ export default function CharacterSheetTab({
                             setRollCondition('normal');
                             setHasAttacked(true);
                           }}
-                          disabled={!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct}
+                          disabled={!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct || spellOutOfRange}
                           className={`text-[10px] font-black px-2 py-1 rounded shadow ${
-                            !isMyTurn || hasAttacked || isBlocked || !condFlags.canAct
+                            (!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct)
                               ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
-                              : 'bg-purple-600 hover:bg-purple-500 text-white animate-pulse'
+                              : spellOutOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-500 text-white animate-pulse'
                           }`}
-                          title={!condFlags.canAct ? 'Actions bloquées par une condition' : undefined}
+                          title={!condFlags.canAct ? 'Actions bloquées' : spellOutOfRange ? 'Cible hors de portée' : undefined}
                         >
-                          INCANTER
+                          {spellOutOfRange ? `TROP LOIN (${spellMaxRange}c)` : 'INCANTER'}
                         </button>
                       )}
 
-                      {/* BOUTON CLASSIQUE (Hors combat) */}
                       {(!isCombatSpell || (!campaign?.in_combat && isCombatSpell)) && (
                         <button
                           onClick={async () => {
@@ -825,7 +850,6 @@ export default function CharacterSheetTab({
                               ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
                               : 'bg-purple-600 hover:bg-purple-500'
                           }`}
-                          title={isLevelTooHigh ? "Niveau de sort trop élevé pour ce personnage" : isSlotUnavailable ? "Aucun emplacement de sort disponible pour ce niveau" : isCombatLocked ? "Sort d'attaque utilisable seulement en combat" : "Lancer ce sort"}
                         >
                           Lancer
                         </button>

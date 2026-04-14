@@ -1,4 +1,5 @@
 import React from "react";
+import { getTokenImage } from "../../../lib/tokenUtils";
 
 export default function TabBestiary({
   searchTerm,
@@ -27,11 +28,39 @@ export default function TabBestiary({
         {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-slate-400">Aucun monstre trouvé.</p>}
         {searchResults.map((res: any) => {
           const data = res.data || res; // Compatibilité avec la nouvelle base
+          
+          // Recherche du token correspondant dans l'index Forgotten Adventures
+          const tokenUrl = getTokenImage(res.name, res.id);
+
           return (
-            <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-red-500 transition-colors group">
-              <div>
-                <h3 className="text-lg font-bold text-red-400 group-hover:text-red-300">{res.name}</h3>
-                <p className="text-xs text-slate-500">{data.size} {data.type} • CR {data.challenge_rating} • {data.hit_points} PV</p>
+            <div 
+              key={res.id} 
+              onClick={() => setSelectedDetail(res)} 
+              className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-red-500 transition-colors group"
+            >
+              <div className="flex items-center gap-4">
+                {/* Bulle d'aperçu du Token */}
+                <div className="w-12 h-12 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center shrink-0 overflow-hidden shadow-inner group-hover:border-red-500/50 transition-colors">
+                  {tokenUrl ? (
+                    <img 
+                      src={tokenUrl} 
+                      className="w-full h-full object-cover" 
+                      alt="" 
+                      onError={(e: any) => { 
+                        e.currentTarget.style.display = 'none'; 
+                        e.currentTarget.nextElementSibling.style.display = 'flex'; 
+                      }}
+                    />
+                  ) : null}
+                  <span className={`${tokenUrl ? 'hidden' : 'flex'} items-center justify-center text-xl`}>👹</span>
+                </div>
+
+                <div>
+                  <h3 className="text-lg font-bold text-red-400 group-hover:text-red-300">{res.name}</h3>
+                  <p className="text-xs text-slate-500">
+                    {data.size} {data.type} • CR {data.challenge_rating} • {data.hit_points || data.hp} PV
+                  </p>
+                </div>
               </div>
               <span className="text-red-600 font-bold text-sm">Examiner ➔</span>
             </div>

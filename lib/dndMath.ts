@@ -43,18 +43,16 @@ export function calculateArmorClass(dexScore: number, equippedItems: any[]): num
   let dexBonus = dexMod;
   let shieldBonus = 0;
 
-  // On cherche l'armure principale (Détection 100% fiable)
   const armor = equippedItems.find(i => {
      const isArmor = i.equipmentCategory === 'armor' || 
                      i.data?.equipment_category?.name === 'Armor' || 
                      i.data?.equipment_category?.index === 'armor' || 
-                     i.data?.armor_category; // S'il a une catégorie d'armure (ex: "Light"), c'est une armure !
+                     i.data?.armor_category; 
      
      const isNotShield = i.armorCategory !== 'Shield' && i.data?.armor_category !== 'Shield';
      return isArmor && isNotShield;
   });
 
-  // On cherche le bouclier
   const shield = equippedItems.find(i => 
     i.armorCategory === 'Shield' || 
     i.data?.armor_category === 'Shield' ||
@@ -71,13 +69,13 @@ export function calculateArmorClass(dexScore: number, equippedItems: any[]): num
           ? Math.min(dexMod, acData.max_bonus) 
           : dexMod;
       } else {
-        dexBonus = 0; // Armure lourde = Pas de bonus DEX
+        dexBonus = 0; 
       }
     }
   }
 
   if (shield) {
-    shieldBonus = 2; // Un bouclier donne +2
+    shieldBonus = 2; 
   }
 
   return baseAC + dexBonus + shieldBonus;
@@ -135,4 +133,25 @@ export function getHitDieType(className: string): number {
   if (['fighter', 'paladin', 'ranger', 'guerrier', 'rôdeur'].includes(c)) return 10;
   if (['barbarian', 'barbare'].includes(c)) return 12;
   return 8; 
+}
+
+export function extractRangeInCases(text: string): number {
+  if (!text) return 1; // Mêlée par défaut (1 case = 5ft)
+  const match = text.match(/(?:reach|range|portée|distance)\s*(\d+)/i) || text.match(/(\d+)\s*(?:ft|feet|mètres|m)/i);
+  if (match) {
+    const val = parseInt(match[1], 10);
+    return Math.max(1, Math.floor(val / 5)); // 5ft = 1 case
+  }
+  return 1;
+}
+
+export function isAoEAttack(text: string): boolean {
+  if (!text) return false;
+  return /(sphere|cone|cube|line|radius|each creature|chaque créature|sphère|cône|ligne|rayon)/i.test(text);
+}
+
+// Calculateur de distance exacte sur la grille (Losange / Manhattan)
+export function calculateDistance(tokenA: {x: number, y: number} | null | undefined, tokenB: {x: number, y: number} | null | undefined): number | null {
+  if (!tokenA || !tokenB) return null;
+  return Math.abs(tokenA.x - tokenB.x) + Math.abs(tokenA.y - tokenB.y);
 }

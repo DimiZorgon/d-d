@@ -1,6 +1,7 @@
 import React from "react";
 import { useCharacterStore } from "../../../lib/characterStore";
 import { calculateModifier, calculateProficiencyBonus } from "../../../lib/dndMath";
+import { getItemIcon, getSpellIcon } from "../../../lib/iconEngine";
 
 export default function ItemDetailModal({
   selectedDetail,
@@ -45,14 +46,21 @@ export default function ItemDetailModal({
       <div className={`bg-slate-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isSpell ? 'border-purple-600' : 'border-amber-600'}`} onClick={e => e.stopPropagation()}>
         <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-slate-800 text-slate-400 hover:text-white rounded-full hover:bg-red-600 transition-colors">×</button>
         
-        <div className="mb-4 pr-8">
-          <h2 className="text-2xl font-black text-white">{selectedDetail.name}</h2>
-          <p className="text-slate-400 font-mono text-xs mt-1">
-            {isSpell 
-              ? `Niveau ${data.level} - ${data.school?.name || data.school}` 
-              : data.equipment_category?.name || "Équipement"
-            }
-          </p>
+        <div className="mb-4 pr-8 flex items-center gap-4">
+          {/* GRANDE ICÔNE DÉCORATIVE */}
+          <div className={`p-3 rounded-xl bg-slate-800 border ${isSpell ? 'border-purple-500/30 shadow-[0_0_15px_rgba(168,85,247,0.2)]' : 'border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.2)]'}`}>
+            {isSpell ? getSpellIcon(selectedDetail, "w-10 h-10") : getItemIcon(selectedDetail, "w-10 h-10")}
+          </div>
+
+          <div>
+            <h2 className="text-2xl font-black text-white">{selectedDetail.name}</h2>
+            <p className="text-slate-400 font-mono text-xs mt-1">
+              {isSpell 
+                ? `Niveau ${data.level} — ${data.school?.name || data.school}` 
+                : data.equipment_category?.name || "Équipement"
+              }
+            </p>
+          </div>
         </div>
 
         {isSpell ? (

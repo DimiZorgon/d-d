@@ -4,14 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import {
-  CONDITIONS_DB,
-  tickConditions,
-  getConditionFlags,
-  rollConditionOngoingDamage,
-  checkAdvantage,
-  combineRollConditions,
-  applyResistances,
-  ActiveCondition
+  CONDITIONS_DB, tickConditions, getConditionFlags, rollConditionOngoingDamage, checkAdvantage, combineRollConditions, applyResistances, ActiveCondition
 } from "../../../lib/conditionEngine";
 
 import DMSidebarNav from "../../components/dm/DMSidebarNav";
@@ -23,7 +16,9 @@ import TabStash from "../../components/dm/TabStash";
 import TabGrimoireCompendium from "../../components/dm/TabGrimoireCompendium";
 import TabPlayer from "../../components/dm/TabPlayer";
 import MapTab from "../../components/dm/MapTab";
-import { calculateArmorClass } from "../../../lib/dndMath";
+
+// NOUVEAU IMPORT : Nos super outils mathématiques
+import { calculateArmorClass, extractRangeInCases, isAoEAttack } from "../../../lib/dndMath";
 
 type DMTab = "campaign" | "compendium" | "grimoire" | "stash" | "monsters" | string;
 
@@ -60,7 +55,6 @@ export default function DMDashboard() {
   const [showItemCreator, setShowItemCreator] = useState(false);
   const [newItem, setNewItem] = useState({ name: "", price: 0, weight: 0, damage: "", description: "" });
 
-  // ── Fetch initial + subscriptions temps réel ────────────────────────────
   useEffect(() => {
     if (!id) return;
     const fetchAll = async () => {
@@ -80,38 +74,26 @@ export default function DMDashboard() {
     const campSub = supabase.channel(`camp_${id}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "campaigns", filter: `id=eq.${id}` }, p => {
         setCampaign((prev: any) => {
-          if (!prev) return p.new; // Sécurité si la page vient de charger
-
-          // Parseur sécurisé : Supabase peut parfois renvoyer le JSON sous forme de texte
+          if (!prev) return p.new;
           const parseJSON = (val: any) => typeof val === 'string' ? JSON.parse(val) : val;
-          
           const newCombat = p.new.combat_state ? parseJSON(p.new.combat_state) : null;
           const newMap = p.new.map_state ? parseJSON(p.new.map_state) : null;
           const newInv = p.new.shared_inventory ? parseJSON(p.new.shared_inventory) : null;
-
-          // On vérifie que le JSON contient bien nos vraies données, sinon on l'ignore !
-          const isCombatValid = newCombat && Array.isArray(newCombat.combatants);
-          const isMapValid = newMap && Array.isArray(newMap.tokens);
-          const isInvValid = newInv && Array.isArray(newInv);
-
           return {
-            ...prev,   // 1. On garde TOUTES les données précédentes (nom, in_combat, etc.)
-            ...p.new,  // 2. On écrase avec les nouvelles variables simples
-            
-            // 3. On fusionne intelligemment les gros objets JSON !
-            combat_state: isCombatValid ? newCombat : prev.combat_state,
-            map_state: isMapValid ? newMap : prev.map_state,
-            shared_inventory: isInvValid ? newInv : prev.shared_inventory
+            ...prev, ...p.new,
+            combat_state: (newCombat && Array.isArray(newCombat.combatants)) ? newCombat : prev.combat_state,
+            map_state: (newMap && Array.isArray(newMap.tokens)) ? newMap : prev.map_state,
+            shared_inventory: (newInv && Array.isArray(newInv)) ? newInv : prev.shared_inventory
           };
         });
-      })
-      .subscribe();
+      }).subscribe();
 
     const charSub = supabase.channel(`chars_${id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "characters", filter: `campaign_id=eq.${id}` }, async () => {
         const { data } = await supabase.from("characters").select("*").eq("campaign_id", id);
         if (data) setCharacters(data);
       }).subscribe();
+      
     const logSub = supabase.channel(`logs_${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "campaign_logs", filter: `campaign_id=eq.${id}` }, p => {
         setLogs(prev => [...prev, p.new].slice(-50));
@@ -123,10 +105,8 @@ export default function DMDashboard() {
   useEffect(() => {
     if (activeTab !== "grimoire") return;
     handleSearch({ preventDefault: () => {} } as React.FormEvent, "spells");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spellLevelFilter, spellClassFilter]);
 
-  // ── Lancer / terminer le combat ─────────────────────────────────────────
   const toggleCombat = async () => {
     setIsActionPending(true);
     const inCombat = !campaign?.in_combat;
@@ -134,18 +114,13 @@ export default function DMDashboard() {
 
     if (inCombat) {
       const playerCombatants = characters.filter(c => !c.is_absent).map(c => ({
-        id: c.id, 
-        name: c.name,
+        id: c.id, name: c.name,
         initiative: Math.floor(Math.random() * 20) + 1 + Math.floor(((c.stats?.dex || 10) - 10) / 2),
-        is_monster: false, 
-        hp: c.hp?.current || 0, 
-        max_hp: c.hp?.max || 0, 
+        is_monster: false, hp: c.hp?.current || 0, max_hp: c.hp?.max || 0, 
         ac: calculateArmorClass(c.stats?.dex || 10, c.inventory?.filter((i:any) => i.isEquipped) || []),
-        stats: c.stats, 
-        active_conditions: c.details?.conditions || [], 
+        stats: c.stats, active_conditions: c.details?.conditions || [], 
       }));
-      const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)]
-        .sort((a, b) => b.initiative - a.initiative);
+      const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
       combatState = { combatants: allCombatants, turn_index: 0, round: 1 };
     } else {
       combatState = { combatants: combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0), turn_index: 0, round: 1 };
@@ -155,10 +130,9 @@ export default function DMDashboard() {
     setIsActionPending(false);
   };
 
-  // ── Spawner un monstre ──────────────────────────────────────────────────
   const handleSpawnMonster = async (monsterInfo: any) => {
     setIsActionPending(true);
-    const monsterData = monsterInfo.data || monsterInfo; // Sécurité si c'est le nouveau format
+    const monsterData = monsterInfo.data || monsterInfo; 
     const dexMod = Math.floor(((monsterData.dexterity || 10) - 10) / 2);
     const newMonster = {
       ...monsterInfo,
@@ -167,14 +141,12 @@ export default function DMDashboard() {
       ac: Array.isArray(monsterData.armor_class) ? monsterData.armor_class[0]?.value : (monsterData.ac || 10),
       active_conditions: [],
     };
-    const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster]
-      .sort((a, b) => b.initiative - a.initiative);
+    const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
     await supabase.from("campaigns").update({ combat_state: { ...campaign?.combat_state, combatants: newCombatants } }).eq("id", id);
     setSelectedDetail(null);
     setIsActionPending(false);
   };
 
-  // ── PV monstre ──────────────────────────────────────────────────────────
   const updateMonsterHp = async (combatantId: string, delta: number) => {
     if (!campaign?.combat_state) return;
     const updated = campaign.combat_state.combatants.map((c: any) => {
@@ -194,7 +166,6 @@ export default function DMDashboard() {
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated, turn_index: newIndex } }).eq("id", id);
   };
 
-  // ── Tour suivant ────────────────────────────────────────────────────────
   const nextTurn = async () => {
     if (!campaign?.combat_state?.combatants?.length) return;
     const combatants: any[] = campaign.combat_state.combatants;
@@ -225,10 +196,7 @@ export default function DMDashboard() {
 
     nextConds.forEach((cond: ActiveCondition) => {
       const result = rollConditionOngoingDamage(cond);
-      if (result) { 
-        totalDmg += result.damage; 
-        ongoingLogs.push(result.log); 
-      }
+      if (result) { totalDmg += result.damage; ongoingLogs.push(result.log); }
     });
 
     if (totalDmg > 0) {
@@ -244,20 +212,18 @@ export default function DMDashboard() {
     }
 
     const newCombatState = { ...campaign.combat_state, turn_index: nextIdx, round: currentRound, combatants: updatedCombatants };
-    
     await supabase.from("campaigns").update({ combat_state: newCombatState }).eq("id", id);
     setCampaign({ ...campaign, combat_state: newCombatState });
 
     const allLogs: string[] = [];
     if (nextIdx === 0) allLogs.push(`🔔 -- DÉBUT DU ROUND ${currentRound} --`);
     allLogs.push(...expiryLogs);
-    if (ongoingLogs.length > 0)
-      allLogs.push(`⚡ [${nextCombatant.name}] subit ${totalDmg} dégâts : ${ongoingLogs.join(" | ")}`);
+    if (ongoingLogs.length > 0) allLogs.push(`⚡ [${nextCombatant.name}] subit ${totalDmg} dégâts : ${ongoingLogs.join(" | ")}`);
 
     for (const msg of allLogs) await supabase.from("campaign_logs").insert({ campaign_id: id, message: msg });
   };
 
-  // ── Attaque de monstre ──────────────────────────────────────────────────
+  // ─── LE CŒUR DE LA LOGIQUE DU MD (PORTÉE & AOE) ────────────────────────
   const handleMonsterAttack = async (action: any, monster: any) => {
     if (campaign?.in_combat) {
       const currentActor = campaign.combat_state.combatants[campaign.combat_state.turn_index];
@@ -266,115 +232,142 @@ export default function DMDashboard() {
 
     const attackerConds = (monster.active_conditions || []) as ActiveCondition[];
     const attackerFlags = getConditionFlags(attackerConds);
-    if (!attackerFlags.canAct) {
-      return alert(`❌ Impossible ! ${monster.name} est incapable d'agir à cause de ses conditions.`);
-    }
+    if (!attackerFlags.canAct) return alert(`❌ Impossible ! ${monster.name} est incapable d'agir.`);
 
     if (!dmTargetId) return alert("Ciblez un joueur dans la timeline d'abord !");
     const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === dmTargetId);
     if (!target) return;
 
-    let logMsg = `⚔️ ${monster.name} utilise [${action.name}] sur ${target.name}. `;
+    const currentTokens = campaign?.map_state?.tokens || [];
+    const monsterToken = currentTokens.find((t: any) => t.id === monster.id);
+    const targetToken = currentTokens.find((t: any) => t.id === dmTargetId);
+
+    const descText = action.desc || "";
+    const maxRange = extractRangeInCases(descText);
+
+    // 1. Vérification de la Portée
+    if (monsterToken && targetToken) {
+      const distance = Math.abs(monsterToken.x - targetToken.x) + Math.abs(monsterToken.y - targetToken.y);
+      if (distance > maxRange) {
+        if (!confirm(`🚫 Cible hors de portée !\n${target.name} est à ${distance} cases, mais la portée max de l'attaque est de ${maxRange} cases.\n\nVoulez-vous forcer l'attaque ?`)) {
+          return;
+        }
+      }
+    }
+
+    // 2. Détection AoE (Attaque de Zone)
+    let targetsToHit = [target];
+    if (isAoEAttack(descText)) {
+      if (confirm(`💥 Attaque de Zone (AoE) détectée !\nVoulez-vous cibler toutes les entités autour de la cible principale ?`)) {
+        if (targetToken) {
+          targetsToHit = campaign.combat_state.combatants.filter((c: any) => {
+            const t = currentTokens.find((tok: any) => tok.id === c.id);
+            if (!t) return false;
+            const dist = Math.abs(t.x - targetToken.x) + Math.abs(t.y - targetToken.y);
+            return dist <= 3; // 15 ft radius
+          });
+        }
+      }
+    }
+
+    let logMsg = `⚔️ ${monster.name} utilise [${action.name}].\n`;
     let updatedCombatants = [...(campaign?.combat_state?.combatants || [])];
 
     const attackMatch = action.desc.match(/([+-]\d+)\s+to\s+hit/i);
 
     if (attackMatch) {
+      // Configuration et jet de l'attaquant
       const bonus = parseInt(attackMatch[1]);
-      
       const targetConds = (target.active_conditions || []) as ActiveCondition[];
       const targetFlags = getConditionFlags(targetConds);
       
       const targetIncomingAdv = targetFlags.attackersHaveAdvantage ? "avantage" : "normal";
       const attackerAdv = checkAdvantage(attackerConds, "attack"); 
-      
       const finalAdv = combineRollConditions(targetIncomingAdv, attackerAdv) as "normal" | "avantage" | "desavantage";
       const autoCrit = targetFlags.critVulnerability;
 
       let roll: number;
       if (finalAdv === "avantage") {
-        const r1 = Math.floor(Math.random() * 20) + 1;
-        const r2 = Math.floor(Math.random() * 20) + 1;
-        roll = Math.max(r1, r2);
+        const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.max(r1, r2);
         logMsg += `(Avantage ↑ ${r1},${r2}→${roll}) `;
       } else if (finalAdv === "desavantage") {
-        const r1 = Math.floor(Math.random() * 20) + 1;
-        const r2 = Math.floor(Math.random() * 20) + 1;
-        roll = Math.min(r1, r2);
+        const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.min(r1, r2);
         logMsg += `(Désavantage ↓ ${r1},${r2}→${roll}) `;
-      } else {
-        roll = Math.floor(Math.random() * 20) + 1;
-      }
+      } else roll = Math.floor(Math.random() * 20) + 1;
 
       const total = roll + bonus;
-      logMsg += `Jet: ${roll}${bonus >= 0 ? "+" : ""}${bonus} = ${total}. `;
+      logMsg += `Jet: ${roll}${bonus >= 0 ? "+" : ""}${bonus} = ${total}.\n`;
 
-      const isHit = roll === 20 || total >= (target.ac || 10);
-      const isCrit = roll === 20 || (autoCrit && isHit);
-      if (autoCrit && isHit && roll !== 20) logMsg += `🎯 Critique auto (${targetConds.map((c: any)=>c.name).join("/")}) ! `;
+      // 3. Boucle de Résolution des Dégâts sur TOUTES les cibles
+      for (const tgt of targetsToHit) {
+        const isHit = roll === 20 || total >= (tgt.ac || 10);
+        const isCrit = roll === 20 || (autoCrit && isHit);
 
-      if (isHit) {
-        const dmgMatch = action.desc.match(/\(([\d]+)d([\d]+)\s*([+-]\s*[\d]+)?\)/i);
-        let damage = 0;
-        if (dmgMatch) {
-          const diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
-          const face = parseInt(dmgMatch[2]);
-          const mod = dmgMatch[3] ? parseInt(dmgMatch[3].replace(/\s+/g, "")) : 0;
-          for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
-          damage = Math.max(0, damage + mod);
-        } else {
-          const flat = action.desc.match(/Hit:\s*(\d+)/i);
-          damage = flat ? parseInt(flat[1]) * (isCrit ? 2 : 1) : 1;
-        }
-        const damageTypeMatch = action.desc.match(/(\w+)\s+damage/i);
-        const damageType = damageTypeMatch ? damageTypeMatch[1].toLowerCase() : "bludgeoning";
-
-        const actualDamage = applyResistances(damage, damageType, target);
-        
-        if (actualDamage === 0) logMsg += ` 🛡️ Immunisé ! (0 dégât) `;
-        else if (actualDamage < damage) logMsg += ` 🩸 Touché (Résistance) : ${actualDamage} dégâts. `;
-        else if (actualDamage > damage) logMsg += ` 🩸 Touché (Vulnérabilité) : ${actualDamage} dégâts ! `;
-        else logMsg += isCrit ? `🎯 CRITIQUE : ${actualDamage} dégâts. ` : `🎯 Touché : ${actualDamage} dégâts. `;
-
-        let concentrationLost = false;
-        if (damage > 0 && (target.active_conditions || []).some((c:any) => c.id === "concentration")) {
-          const conScore = target.stats?.con || 10;
-          const conMod = Math.floor((conScore - 10) / 2);
-          const dc = Math.max(10, Math.floor(damage / 2));
-          const rollCon = Math.floor(Math.random() * 20) + 1;
-          
-          if (rollCon + conMod < dc) {
-            concentrationLost = true;
-            logMsg += ` 🧠 Perte de concentration (Jet: ${rollCon}+${conMod}=${rollCon+conMod} vs DD ${dc}) !`;
+        if (isHit) {
+          const dmgMatch = action.desc.match(/\(([\d]+)d([\d]+)\s*([+-]\s*[\d]+)?\)/i);
+          let damage = 0;
+          if (dmgMatch) {
+            const diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
+            const face = parseInt(dmgMatch[2]);
+            const mod = dmgMatch[3] ? parseInt(dmgMatch[3].replace(/\s+/g, "")) : 0;
+            for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+            damage = Math.max(0, damage + mod);
           } else {
-            logMsg += ` 🧠 Concentration maintenue (Jet: ${rollCon}+${conMod}=${rollCon+conMod} vs DD ${dc}).`;
+            const flat = action.desc.match(/Hit:\s*(\d+)/i);
+            damage = flat ? parseInt(flat[1]) * (isCrit ? 2 : 1) : 1;
           }
-        }
 
-        updatedCombatants = updatedCombatants.map((c: any) => {
-          if (c.id !== target.id) return c;
-          let newConds = c.active_conditions || [];
-          if (concentrationLost) newConds = newConds.filter((cond:any) => cond.id !== "concentration");
-          return { ...c, hp: Math.max(0, c.hp - damage), active_conditions: newConds }; 
-        });
+          const damageTypeMatch = action.desc.match(/(\w+)\s+damage/i);
+          const damageType = damageTypeMatch ? damageTypeMatch[1].toLowerCase() : "bludgeoning";
 
-        if (!target.is_monster) {
-          const { data: charData } = await supabase.from("characters").select("hp, details").eq("id", target.id).single();
-          if (charData) {
-            let newDetailsConds = charData.details?.conditions || [];
-            if (concentrationLost) newDetailsConds = newDetailsConds.filter((cond:any) => cond.id !== "concentration");
+          const actualDamage = applyResistances(damage, damageType, tgt);
+          
+          if (actualDamage === 0) logMsg += ` 🛡️ ${tgt.name} est Immunisé ! (0 dégât) `;
+          else if (actualDamage < damage) logMsg += ` 🩸 ${tgt.name} (Résistance) : ${actualDamage} dmg. `;
+          else if (actualDamage > damage) logMsg += ` 🩸 ${tgt.name} (Vulnérabilité) : ${actualDamage} dmg ! `;
+          else logMsg += isCrit ? `🎯 CRITIQUE sur ${tgt.name} : ${actualDamage} dmg. ` : `🩸 ${tgt.name} Touché : ${actualDamage} dmg. `;
+
+          // Test de concentration pour les joueurs
+          let concentrationLost = false;
+          if (damage > 0 && (tgt.active_conditions || []).some((c:any) => c.id === "concentration")) {
+            const conScore = tgt.stats?.con || 10;
+            const conMod = Math.floor((conScore - 10) / 2);
+            const dc = Math.max(10, Math.floor(damage / 2));
+            const rollCon = Math.floor(Math.random() * 20) + 1;
             
-            await supabase.from("characters").update({ 
-              hp: { ...charData.hp, current: Math.max(0, charData.hp.current - actualDamage) },
-              details: { ...charData.details, conditions: newDetailsConds }
-            }).eq("id", target.id);
+            if (rollCon + conMod < dc) {
+              concentrationLost = true;
+              logMsg += ` (Concentration brisée) `;
+            }
           }
+
+          // Mise à jour de la cible
+          updatedCombatants = updatedCombatants.map((c: any) => {
+            if (c.id !== tgt.id) return c;
+            let newConds = c.active_conditions || [];
+            if (concentrationLost) newConds = newConds.filter((cond:any) => cond.id !== "concentration");
+            return { ...c, hp: Math.max(0, c.hp - damage), active_conditions: newConds }; 
+          });
+
+          // Sauvegarde en base si c'est un joueur
+          if (!tgt.is_monster) {
+            const { data: charData } = await supabase.from("characters").select("hp, details").eq("id", tgt.id).single();
+            if (charData) {
+              let newDetailsConds = charData.details?.conditions || [];
+              if (concentrationLost) newDetailsConds = newDetailsConds.filter((cond:any) => cond.id !== "concentration");
+              
+              await supabase.from("characters").update({ 
+                hp: { ...charData.hp, current: Math.max(0, charData.hp.current - actualDamage) },
+                details: { ...charData.details, conditions: newDetailsConds }
+              }).eq("id", tgt.id);
+            }
+          }
+        } else {
+          logMsg += `🛡️ Raté sur ${tgt.name} (CA: ${tgt.ac || 10}). `;
         }
-      } else {
-        logMsg += `🛡️ Raté ! (CA: ${target.ac || 10}).`;
       }
     } else {
-      logMsg += "⚡ Capacité spéciale. (La cible doit faire un jet de Sauvegarde).";
+      logMsg += `⚡ Capacité spéciale sur ${targetsToHit.map((t:any) => t.name).join(", ")}. (Jet de Sauvegarde requis).`;
     }
 
     let newTurnIndex = campaign.combat_state.turn_index;
@@ -382,7 +375,7 @@ export default function DMDashboard() {
     if (campaign?.in_combat && updatedCombatants.length > 0) {
       newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
       if (newTurnIndex === 0) currentRound++;
-      logMsg += ` 🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
+      logMsg += `\n🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
     }
 
     await supabase.from("campaigns").update({
@@ -401,7 +394,7 @@ export default function DMDashboard() {
     const updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
       if (c.id !== combatantId) return c;
       const existing: ActiveCondition[] = c.active_conditions || [];
-      if (existing.some(e => e.id === def.id)) return c;
+      if (existing.some((e:any) => e.id === def.id)) return c;
       return { ...c, active_conditions: [...existing, newCondition] };
     });
 
@@ -414,7 +407,7 @@ export default function DMDashboard() {
       const { data: charData } = await supabase.from("characters").select("details").eq("id", combatantId).single();
       if (charData) {
         const existing: ActiveCondition[] = charData.details?.conditions || [];
-        await supabase.from("characters").update({ details: { ...charData.details, conditions: [...existing.filter(e => e.id !== def.id), newCondition] } }).eq("id", combatantId);
+        await supabase.from("characters").update({ details: { ...charData.details, conditions: [...existing.filter((e:any) => e.id !== def.id), newCondition] } }).eq("id", combatantId);
       }
     }
     await supabase.from("campaign_logs").insert({ campaign_id: id, message: `⚠️ ${def.icon} MD applique [${def.name}] à ${combatant?.name || combatantId}.${def.duration ? ` (${def.duration} rounds)` : ""}` });
@@ -450,7 +443,6 @@ export default function DMDashboard() {
 
   const openMonsterDetail = (combatant: any) => setSelectedDetail(combatant);
 
-  // ── LA RECHERCHE MAGIQUE DANS LE SRD COMPENDIUM ──────────────────────────
   const handleSearch = async (e: React.FormEvent, category: string) => {
     e.preventDefault();
     const hasSearchText = searchTerm.trim() !== "";
@@ -460,25 +452,19 @@ export default function DMDashboard() {
     if (!hasSearchText && !hasLevelFilter && !hasClassFilter) return;
     setIsSearching(true);
     
-    // Traduction de la catégorie (onglets) vers le "type" de notre compendium
     let typesToSearch = ["Equipment"];
     if (category === "monsters") typesToSearch = ["Monsters"];
     if (category === "spells") typesToSearch = ["Spells"];
-    if (category === "items") typesToSearch = ["Equipment", "Magic-Items"]; // L'équipement peut-être dans les deux !
+    if (category === "items") typesToSearch = ["Equipment", "Magic-Items"]; 
 
     let query = supabase.from("srd_compendium").select("*").in("type", typesToSearch);
 
     if (hasSearchText) query = query.ilike("name", `%${searchTerm}%`);
-
-    // Pour le niveau du sort, on utilise le filtre JSON natif de Supabase
-    if (category === "spells" && hasLevelFilter) {
-      query = query.filter("data->>level", "eq", spellLevelFilter);
-    }
+    if (category === "spells" && hasLevelFilter) query = query.filter("data->>level", "eq", spellLevelFilter);
 
     const { data } = await query.limit(100);
     let finalData = data || [];
 
-    // Filtrage Javascript post-requête pour la classe des sorts
     if (category === "spells" && hasClassFilter) {
       finalData = finalData.filter((item: any) => {
         const classes = item.data?.classes || [];
@@ -490,11 +476,8 @@ export default function DMDashboard() {
     setIsSearching(false);
   };
 
-  // ── DONNER DES OBJETS AUX JOUEURS ───────────────────────────────────────
   const handleDistributeLoot = async (item: any) => {
     const itemData = item.data || {};
-    
-    // Générateur de description intelligent
     let smartDesc = itemData.desc || itemData.description;
     if (!smartDesc || smartDesc.length === 0) {
        if (itemData.damage?.damage_dice) smartDesc = [`Arme : ${itemData.damage.damage_dice} dégâts`];
@@ -502,7 +485,7 @@ export default function DMDashboard() {
        else smartDesc = ["Équipement standard."];
     }
     
-    const clonedItem = { ...item, description: smartDesc }; // On injecte la vraie description
+    const clonedItem = { ...item, description: smartDesc }; 
 
     if (targetPlayerId === "stash") {
       const newStash = [...(campaign.shared_inventory || []), { ...clonedItem, id: `stash-${Date.now()}` }];
@@ -559,10 +542,8 @@ export default function DMDashboard() {
     if (char?.inventory) await supabase.from("characters").update({ inventory: char.inventory.filter((i: any) => i.id !== itemId) }).eq("id", charId);
   };
 
-  // ── CRÉATEUR D'OBJET CUSTOM ─────────────────────────────────────────────
   const handleCreateCustomItem = async (e: React.FormEvent) => {
     e.preventDefault();
-
     const customData = {
       index: `custom-${Date.now()}`,
       name: newItem.name,
@@ -571,23 +552,12 @@ export default function DMDashboard() {
       equipment_category: { name: "Custom" },
       desc: [...(newItem.description ? [newItem.description] : []), ...(newItem.damage ? [`Soin/Dégâts : ${newItem.damage}`] : [])]
     };
-
-    const { error } = await supabase.from("srd_compendium").insert({
-      type: "Equipment",
-      name: newItem.name,
-      data: customData
-    });
-
+    const { error } = await supabase.from("srd_compendium").insert({ type: "Equipment", name: newItem.name, data: customData });
     if (error) alert("Erreur : " + error.message);
-    else { 
-      alert(`⚒️ "${newItem.name}" forgé et ajouté au Compendium !`); 
-      setNewItem({ name: "", price: 0, weight: 0, damage: "", description: "" }); 
-      setShowItemCreator(false); 
-    }
+    else { alert(`⚒️ "${newItem.name}" forgé et ajouté au Compendium !`); setNewItem({ name: "", price: 0, weight: 0, damage: "", description: "" }); setShowItemCreator(false); }
   };
 
   if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-purple-500 font-black text-2xl animate-pulse">Chargement du Donjon...</div>;
-
   const activeChar = characters.find(c => c.id === activeTab);
 
   return (
@@ -617,7 +587,42 @@ export default function DMDashboard() {
         <DMSidebarLogs logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog} />
       </div>
 
-      <DMItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} handleSpawnMonster={handleSpawnMonster} handleDistributeLoot={handleDistributeLoot} transactionMode={transactionMode} setTransactionMode={setTransactionMode} customPrice={customPrice} setCustomPrice={setCustomPrice} targetPlayerId={targetPlayerId} setTargetPlayerId={setTargetPlayerId} characters={characters} handleMonsterAttack={handleMonsterAttack} handleAddConditionToCombatant={handleAddConditionToCombatant} handleRemoveConditionFromCombatant={handleRemoveConditionFromCombatant} />
+      <DMItemDetailModal 
+              campaign={campaign}
+              dmTargetId={dmTargetId}
+              handleMonsterDash={async (monster: any) => {
+                if (campaign?.in_combat) {
+                  const currentActor = campaign.combat_state.combatants[campaign.combat_state.turn_index];
+                  if (currentActor?.id !== monster.id) return alert(`Ce n'est pas le tour de ${monster.name} !`);
+                }
+                const newCond = { id: "dash", name: "Dash (Vitesse x2)", startRound: campaign.combat_state.round || 1, durationRounds: 1 };
+                let updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
+                  if (c.id !== monster.id) return c;
+                  return { ...c, active_conditions: [...(c.active_conditions || []), newCond] };
+                });
+                let newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+                let currentRound = campaign.combat_state.round || 1;
+                if (newTurnIndex === 0) currentRound++;
+                
+                await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updatedCombatants, turn_index: newTurnIndex, round: currentRound } }).eq("id", id);
+                await supabase.from("campaign_logs").insert({ campaign_id: id, message: `💨 ${monster.name} utilise l'action Se Précipiter (Dash) ! Sa vitesse est doublée.` });
+                setSelectedDetail(null);
+              }}
+              selectedDetail={selectedDetail} 
+              setSelectedDetail={setSelectedDetail} 
+              handleSpawnMonster={handleSpawnMonster} 
+              handleDistributeLoot={handleDistributeLoot} 
+              transactionMode={transactionMode} 
+              setTransactionMode={setTransactionMode} 
+              customPrice={customPrice} 
+              setCustomPrice={setCustomPrice} 
+              targetPlayerId={targetPlayerId} 
+              setTargetPlayerId={setTargetPlayerId} 
+              characters={characters} 
+              handleMonsterAttack={handleMonsterAttack} 
+              handleAddConditionToCombatant={handleAddConditionToCombatant} 
+              handleRemoveConditionFromCombatant={handleRemoveConditionFromCombatant} 
+            />    
     </main>
   );
 }
