@@ -64,7 +64,8 @@ export default function DMDashboard() {
       setCampaign(camp);
       const { data: chars } = await supabase.from("characters").select("*").eq("campaign_id", id);
       if (chars) setCharacters(chars);
-      const { data: logData } = await supabase.from("campaign_logs").select("*").eq("campaign_id", id).order("created_at", { ascending: false }).limit(50);
+      // On passe la limite à 100 pour avoir une bonne réserve de messages RP et Combat
+      const { data: logData } = await supabase.from("campaign_logs").select("*").eq("campaign_id", id).order("created_at", { ascending: false }).limit(100);
       if (logData) setLogs(logData.reverse());
       setLoading(false);
     };
@@ -95,7 +96,7 @@ export default function DMDashboard() {
       
     const logSub = supabase.channel(`logs_${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "campaign_logs", filter: `campaign_id=eq.${id}` }, p => {
-        setLogs(prev => [...prev, p.new].slice(-50));
+        setLogs(prev => [...prev, p.new].slice(-100)); // Limite locale à 100
       }).subscribe();
 
     return () => { supabase.removeChannel(campSub); supabase.removeChannel(charSub); supabase.removeChannel(logSub); };
@@ -235,15 +236,14 @@ export default function DMDashboard() {
     for (const msg of allLogs) await supabase.from("campaign_logs").insert({ campaign_id: id, message: msg });
   };
 
-  // NOUVEAU : Fonction d'analyse des dégâts et jets de sauvegarde
   const executeAutoSave = async (desc: string, tgt: any, damage: number, isHit: boolean) => {
     let currentLog = "";
     let finalDamage = damage;
     let concentrationLost = false;
 
-    // Détection d'un jet de sauvegarde (ex: "DC 13 Constitution") et d'une condition (ex: "poisoned")
     const saveMatch = desc.match(/(?:DC|DD)\s*(\d+)\s*(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma|Force|Dext[ée]rit[ée]|Constitution|Intelligence|Sagesse|Charisme)/i);
-    const condMatch = desc.match(/(poisoned|paralyzed|blinded|deafened|frightened|stunned|restrained|prone|unconscious|empoisonn[ée]|paralys[ée]|aveugl[ée]|assourdi|effray[ée]|étourdi|entrav[ée]|à terre|inconscient)/i);
+    // NOUVEAU : Regex élargie pour inclure la maladie et la pétrification
+    const condMatch = desc.match(/(poisoned|paralyzed|blinded|deafened|frightened|stunned|restrained|prone|unconscious|petrified|diseased|disease|maladie|empoisonn[ée]|paralys[ée]|aveugl[ée]|assourdi|effray[ée]|étourdi|entrav[ée]|à terre|inconscient|p[é]trifi[ée])/i);
 
     if (saveMatch && !tgt.is_monster) {
       const dc = parseInt(saveMatch[1]);
@@ -259,12 +259,25 @@ export default function DMDashboard() {
 
       if (saved) {
         currentLog += ` 🛡️ JS ${stat.toUpperCase()} réussi (${d20}${saveMod>=0?'+':''}${saveMod}=${saveTotal} vs DD ${dc}).`;
-        if (!isHit) finalDamage = Math.floor(finalDamage / 2); // Moitié des dégâts si sort de zone
+        if (!isHit) finalDamage = Math.floor(finalDamage / 2); 
       } else {
         currentLog += ` 💥 JS ${stat.toUpperCase()} raté (${d20}${saveMod>=0?'+':''}${saveMod}=${saveTotal} vs DD ${dc}).`;
         if (condMatch) {
           const rawCond = condMatch[1].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          const condMap: any = { poisoned: 'poisoned', empoisonne: 'poisoned', paralyzed: 'paralyzed', paralyse: 'paralyzed', blinded: 'blinded', aveugle: 'blinded', deafened: 'deafened', assourdi: 'deafened', frightened: 'frightened', effraye: 'frightened', stunned: 'stunned', etourdi: 'stunned', restrained: 'restrained', entrave: 'restrained', prone: 'prone', 'a terre': 'prone', unconscious: 'unconscious', inconscient: 'unconscious' };
+          // NOUVEAU : Mapping mis à jour pour "diseased"
+          const condMap: Record<string, string> = { 
+            poisoned: 'poisoned', empoisonne: 'poisoned', empoisonnee: 'poisoned',
+            paralyzed: 'paralyzed', paralyse: 'paralyzed', paralysee: 'paralyzed',
+            blinded: 'blinded', aveugle: 'blinded', aveuglee: 'blinded',
+            deafened: 'deafened', assourdi: 'deafened',
+            frightened: 'frightened', effraye: 'frightened', effrayee: 'frightened',
+            stunned: 'stunned', etourdi: 'stunned', etourdie: 'stunned',
+            restrained: 'restrained', entrave: 'restrained', entravee: 'restrained',
+            prone: 'prone', 'a terre': 'prone',
+            unconscious: 'unconscious', inconscient: 'unconscious',
+            petrified: 'petrified', petrifie: 'petrified', petrifiee: 'petrified',
+            diseased: 'diseased', disease: 'diseased', maladie: 'diseased'
+          };
           const condId = condMap[rawCond];
           if (condId && CONDITIONS_DB[condId]) {
             const def = CONDITIONS_DB[condId];
@@ -388,7 +401,6 @@ export default function DMDashboard() {
             rawDamage = flat ? parseInt(flat[1]) * (isCrit ? 2 : 1) : 0;
           }
 
-          // NOUVEAU : On exécute l'analyseur de sauvegarde
           const { finalDamage, currentLog, concentrationLost, updatedTgt } = await executeAutoSave(action.desc, tgt, rawDamage, !!attackMatch);
           tgt = updatedTgt;
 
@@ -402,7 +414,7 @@ export default function DMDashboard() {
           else if (actualDamage > rawDamage) logMsg += ` 🩸 ${tgt.name} (Vulnérabilité) : ${actualDamage} dmg ! `;
           else logMsg += isCrit ? `🎯 CRITIQUE sur ${tgt.name} : ${actualDamage} dmg. ` : `🩸 ${tgt.name} Touché : ${actualDamage} dmg. `;
 
-          logMsg += currentLog; // Ajout des logs de jets de sauvegarde
+          logMsg += currentLog; 
 
           updatedCombatants = updatedCombatants.map((c: any) => {
             if (c.id !== tgt.id) return c;
@@ -498,7 +510,7 @@ export default function DMDashboard() {
 
   const handleSendLog = async () => {
     if (!dmMessage.trim()) return;
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 MD: ${dmMessage}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🗣️ MD: ${dmMessage}` });
     setDmMessage("");
   };
 
