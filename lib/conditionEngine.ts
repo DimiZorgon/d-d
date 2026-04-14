@@ -1,9 +1,5 @@
 // lib/conditionEngine.ts
 
-// =============================================================================
-// TYPES
-// =============================================================================
-
 export interface ConditionEffect {
   advantage?: string[];
   disadvantage?: string[];
@@ -28,6 +24,7 @@ export interface ConditionDefinition {
   description: string;
   effects: ConditionEffect;
   hasLevels?: boolean;
+  autoSave?: { stat: string; dc: number };
 }
 
 export interface ActiveCondition {
@@ -37,6 +34,7 @@ export interface ActiveCondition {
   durationRounds: number | null;
   level?: number;
   source?: string;
+  saveDc?: number; 
 }
 
 export interface TickResult {
@@ -57,20 +55,18 @@ export interface ConditionFlags {
   attackersHaveAdvantage: boolean;
 }
 
-// =============================================================================
-// BASE DE DONNÉES DES CONDITIONS
-// =============================================================================
-
-export const CONDITIONS_DB: Record<string, any> = {
+export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "blinded": {
     id: "blinded", name: "Aveuglé", icon: "👁️‍🗨️", duration: null,
     description: "La créature ne voit rien et rate automatiquement tout jet de caractéristique basé sur la vue. Ses attaques ont un désavantage, et les attaques contre elle ont un avantage.",
-    effects: { disadvantage: ["attack"], attackersHaveAdvantage: true }
+    effects: { disadvantage: ["attack"], attackersHaveAdvantage: true },
+    autoSave: { stat: 'con', dc: 13 }
   },
   "charmed": {
     id: "charmed", name: "Charmé", icon: "💖", duration: null,
     description: "La créature ne peut pas attaquer le charmeur ni le cibler avec des capacités nuisibles. Le charmeur a l'avantage à tous ses jets d'interaction sociale avec la créature.",
-    effects: {}
+    effects: {},
+    autoSave: { stat: 'wis', dc: 13 }
   },
   "deafened": {
     id: "deafened", name: "Assourdi", icon: "🙉", duration: null,
@@ -80,12 +76,14 @@ export const CONDITIONS_DB: Record<string, any> = {
   "frightened": {
     id: "frightened", name: "Effrayé", icon: "👻", duration: null,
     description: "Désavantage aux jets de caractéristique et d'attaque tant que la source de la peur est dans son champ de vision. Impossible de se rapprocher volontairement de la source.",
-    effects: { disadvantage: ["attack", "roll"] }
+    effects: { disadvantage: ["attack", "roll"] },
+    autoSave: { stat: 'wis', dc: 13 }
   },
   "grappled": {
     id: "grappled", name: "Agrippé", icon: "🤼", duration: null,
     description: "La vitesse de la créature passe à 0. L'état prend fin si l'agrippeur est neutralisé ou si un effet éloigne la créature agrippée.",
-    effects: { speedMultiplier: 0 }
+    effects: { speedMultiplier: 0 },
+    autoSave: { stat: 'str', dc: 13 }
   },
   "incapacitated": {
     id: "incapacitated", name: "Incapable d'agir", icon: "😵", duration: null,
@@ -105,7 +103,8 @@ export const CONDITIONS_DB: Record<string, any> = {
   "paralyzed": {
     id: "paralyzed", name: "Paralysé", icon: "⚡", duration: null,
     description: "La créature est incapable d'agir, ne peut ni bouger ni parler. Échec automatique aux sauvegardes de FOR et DEX. Les attaques contre elle ont l'avantage. Toute attaque qui touche est un critique si l'attaquant est à 1,50m ou moins.",
-    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true, critVulnerability: true }
+    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true, critVulnerability: true },
+    autoSave: { stat: 'con', dc: 13 }
   },
   "petrified": {
     id: "petrified", name: "Pétrifié", icon: "🗿", duration: null,
@@ -115,7 +114,8 @@ export const CONDITIONS_DB: Record<string, any> = {
   "poisoned": {
     id: "poisoned", name: "Empoisonné", icon: "🤢", duration: null,
     description: "Désavantage aux jets d'attaque et de caractéristique.",
-    effects: { disadvantage: ["attack", "roll"] }
+    effects: { disadvantage: ["attack", "roll"] },
+    autoSave: { stat: 'con', dc: 13 }
   },
   "prone": {
     id: "prone", name: "À terre", icon: "🛌", duration: null,
@@ -125,12 +125,14 @@ export const CONDITIONS_DB: Record<string, any> = {
   "restrained": {
     id: "restrained", name: "Entravé", icon: "⛓️", duration: null,
     description: "Vitesse à 0. Les attaques de la créature ont un désavantage, et les attaques contre elle ont un avantage. Désavantage aux sauvegardes de DEX.",
-    effects: { speedMultiplier: 0, disadvantage: ["attack", "save.dex"], attackersHaveAdvantage: true }
+    effects: { speedMultiplier: 0, disadvantage: ["attack", "save.dex"], attackersHaveAdvantage: true },
+    autoSave: { stat: 'str', dc: 13 }
   },
   "stunned": {
     id: "stunned", name: "Étourdi", icon: "💫", duration: null,
     description: "Incapable d'agir, ne peut pas bouger, parle de façon hésitante. Échec automatique aux sauvegardes de FOR et DEX. Les attaques contre la créature ont l'avantage.",
-    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true }
+    effects: { preventsAction: true, preventsReaction: true, speedMultiplier: 0, autoFailSave: ["str", "dex"], attackersHaveAdvantage: true },
+    autoSave: { stat: 'con', dc: 13 }
   },
   "unconscious": {
     id: "unconscious", name: "Inconscient", icon: "💤", duration: null,
@@ -142,7 +144,11 @@ export const CONDITIONS_DB: Record<string, any> = {
     description: "Niveau 1: Désavantage carac. Niv 2: Vitesse /2. Niv 3: Désavantage attaques/sauvegardes. Niv 4: PV max /2. Niv 5: Vitesse 0. Niv 6: Mort.",
     effects: {} 
   },
-
+  "diseased": {
+    id: "diseased", name: "Malade", icon: "🦠", duration: null,
+    description: "La créature est infectée par une maladie. Les effets précis dépendent du type de maladie.",
+    effects: {}
+  },
   "blessed": {
     id: "blessed", name: "Béni", icon: "✨", duration: 10,
     description: "La créature peut ajouter 1d4 à ses jets d'attaque et de sauvegarde.",
@@ -213,14 +219,10 @@ export const CONDITIONS_DB: Record<string, any> = {
     description: "Désavantage aux attaques des aberrations, célestes, élémentaires, fées, fiélons et morts-vivants. Ne peut être charmé, effrayé ou possédé par eux.",
     effects: {}
   },
-
   "raging": {
     id: "raging", name: "En Rage", icon: "💢", duration: 10,
     description: "Avantage aux jets de Force et sauvegardes de Force. Résistance aux dégâts contondants, perçants et tranchants.",
-    effects: {
-      advantage: ["roll.str", "save.str"],
-      resistance: ["bludgeoning", "piercing", "slashing"]
-    }
+    effects: { advantage: ["roll.str", "save.str"], resistance: ["bludgeoning", "piercing", "slashing"] }
   },
   "reckless": {
     id: "reckless", name: "Téméraire", icon: "🩸", duration: 1,
@@ -272,7 +274,6 @@ export const CONDITIONS_DB: Record<string, any> = {
     description: "L'attaquant inflige 1d6 dégâts supplémentaires à cette cible. Avantage pour la pister (Survie/Perception).",
     effects: {}
   },
-
   "burning": {
     id: "burning", name: "En Feu", icon: "🔥", duration: null,
     description: "La créature est en feu. Elle subit 1d4 dégâts de feu au début de chacun de ses tours.",
@@ -286,59 +287,42 @@ export const CONDITIONS_DB: Record<string, any> = {
 };
 
 export const RESOURCE_TO_CONDITION: Record<string, string> = {
-  "dodge": "dodging",               
-  "dash": "dashing",                
-  "disengage": "disengaged",        
-  "hide": "hidden",                 
-  "rage": "raging",                 
-  "reckless-attack": "reckless",    
-  "patient-defense": "dodging",     
-  "step-of-the-wind": "dashing",    
-  "wild-shape": "wild_shaped",      
-  "turn-undead": "turned",          
-  "channel-divinity-turn-undead": "turned",
-  "bladesong": "bladesinging",      
-  "hexblades-curse": "hexed",       
-  "hunters-mark": "hunters_mark"    
+  "dodge": "dodging", "dash": "dashing", "disengage": "disengaged", "hide": "hidden", "rage": "raging", "reckless-attack": "reckless", "patient-defense": "dodging", "step-of-the-wind": "dashing", "wild-shape": "wild_shaped", "turn-undead": "turned", "channel-divinity-turn-undead": "turned", "bladesong": "bladesinging", "hexblades-curse": "hexed", "hunters-mark": "hunters_mark"    
 };
 
 export const SPELL_TO_CONDITION: Record<string, string> = {
-  "bless": "blessed",               
-  "haste": "hasted",                
-  "invisibility": "invisible",      
-  "greater-invisibility": "invisible", 
-  "true-strike": "true_strike",     
-  "fly": "flying",                  
-  "protection-from-evil-and-good": "protected_evil_good", 
-  "bane": "baned",                  
-  "slow": "slowed",                 
-  "vicious-mockery": "mocked",      
-  "ray-of-frost": "speed_reduced",  
-  "ray-of-enfeeblement": "enfeebled", 
-  "faerie-fire": "faerie_fire",     
-  "guiding-bolt": "guiding_bolt",   
-  "hold-person": "paralyzed",       
-  "hold-monster": "paralyzed",      
-  "blindness-deafness": "blinded",  
-  "color-spray": "blinded",         
-  "sunburst": "blinded",            
-  "fear": "frightened",             
-  "eyebite": "frightened",          
-  "hypnotic-pattern": "charmed",    
-  "charm-person": "charmed",        
-  "dominate-person": "charmed",     
-  "dominate-beast": "charmed",      
-  "dominate-monster": "charmed",    
-  "web": "restrained",              
-  "entangle": "restrained",         
-  "sleep": "unconscious",           
-  "grease": "prone",                
-  "hideous-laughter": "prone",      
-  "flesh-to-stone": "petrified",    
-  "levitate": "levitating",         
-  "contagion": "poisoned",          
-  "confusion": "confused"           
+  "bless": "blessed", "haste": "hasted", "invisibility": "invisible", "greater-invisibility": "invisible", "true-strike": "true_strike", "fly": "flying", "protection-from-evil-and-good": "protected_evil_good", "bane": "baned", "slow": "slowed", "vicious-mockery": "mocked", "ray-of-frost": "speed_reduced", "ray-of-enfeeblement": "enfeebled", "faerie-fire": "faerie_fire", "guiding-bolt": "guiding_bolt", "hold-person": "paralyzed", "hold-monster": "paralyzed", "blindness-deafness": "blinded", "color-spray": "blinded", "sunburst": "blinded", "fear": "frightened", "eyebite": "frightened", "hypnotic-pattern": "charmed", "charm-person": "charmed", "dominate-person": "charmed", "dominate-beast": "charmed", "dominate-monster": "charmed", "web": "restrained", "entangle": "restrained", "sleep": "unconscious", "grease": "prone", "hideous-laughter": "prone", "flesh-to-stone": "petrified", "levitate": "levitating", "contagion": "poisoned", "confusion": "confused"           
 };
+
+export function rollAutomaticSaves(combatant: any, conditions: ActiveCondition[]): { kept: ActiveCondition[], logs: string[] } {
+  const kept: ActiveCondition[] = [];
+  const logs: string[] = [];
+  
+  for (const cond of conditions) {
+    const def = CONDITIONS_DB[cond.id];
+    if (def && def.autoSave) {
+      const statKey = def.autoSave.stat.toLowerCase().substring(0, 3);
+      let score = 10;
+      if (combatant.stats && combatant.stats[statKey] !== undefined) score = combatant.stats[statKey];
+      else if (combatant[statKey] !== undefined) score = combatant[statKey];
+      
+      const mod = Math.floor((score - 10) / 2);
+      const roll = Math.floor(Math.random() * 20) + 1;
+      const total = roll + mod;
+      const dc = cond.saveDc || def.autoSave.dc || 13;
+      
+      if (total >= dc) {
+        logs.push(`🛡️ ${combatant.name} a réussi son JS ${statKey.toUpperCase()} contre [${def.name}] (Jet: ${roll}${mod>=0?'+':''}${mod}=${total} vs DD ${dc}). L'état se dissipe !`);
+      } else {
+        kept.push(cond);
+        logs.push(`💥 ${combatant.name} a raté son JS ${statKey.toUpperCase()} contre [${def.name}] (Jet: ${roll}${mod>=0?'+':''}${mod}=${total} vs DD ${dc}). L'état persiste.`);
+      }
+    } else {
+      kept.push(cond);
+    }
+  }
+  return { kept, logs };
+}
 
 export function tickConditions(conditions: ActiveCondition[], currentRound: number) {
   const active: ActiveCondition[] = [];
@@ -346,11 +330,8 @@ export function tickConditions(conditions: ActiveCondition[], currentRound: numb
   
   for (const cond of conditions) {
     const remaining = getRemainingRounds(cond, currentRound);
-    if (remaining !== null && remaining <= 0) {
-      expired.push(cond);
-    } else {
-      active.push(cond);
-    }
+    if (remaining !== null && remaining <= 0) expired.push(cond);
+    else active.push(cond);
   }
   return { active, expired };
 }
@@ -359,34 +340,22 @@ export function filterActiveConditions(conditions: ActiveCondition[], currentRou
   return tickConditions(conditions, currentRound).active;
 }
 
-export function checkAdvantage(
-  conditions: ActiveCondition[],
-  actionType: string
-): 'normal' | 'avantage' | 'desavantage' {
+export function checkAdvantage(conditions: ActiveCondition[], actionType: string): 'normal' | 'avantage' | 'desavantage' {
   let hasAdvantage = false;
   let hasDisadvantage = false;
-
-  const matches = (keyword: string, action: string) =>
-    action === keyword || action.startsWith(keyword + '.');
+  const matches = (keyword: string, action: string) => action === keyword || action.startsWith(keyword + '.');
 
   conditions.forEach(cond => {
     const def = CONDITIONS_DB[cond.id];
     if (!def) return;
-
     if (cond.id === 'exhaustion') {
       const lvl = cond.level || 1;
-      if (lvl >= 1 && (matches('roll', actionType) && !actionType.startsWith('attack') && !actionType.startsWith('save'))) {
-        hasDisadvantage = true;
-      }
-      if (lvl >= 3 && (matches('attack', actionType) || matches('save', actionType))) {
-        hasDisadvantage = true;
-      }
+      if (lvl >= 1 && (matches('roll', actionType) && !actionType.startsWith('attack') && !actionType.startsWith('save'))) hasDisadvantage = true;
+      if (lvl >= 3 && (matches('attack', actionType) || matches('save', actionType))) hasDisadvantage = true;
       return;
     }
-
     const adv = def.effects?.advantage ?? [];
     const disadv = def.effects?.disadvantage ?? [];
-
     if (adv.some((kw: string) => matches(kw, actionType))) hasAdvantage = true;
     if (disadv.some((kw: string) => matches(kw, actionType))) hasDisadvantage = true;
   });
@@ -397,10 +366,7 @@ export function checkAdvantage(
   return 'normal';
 }
 
-export function combineRollConditions(
-  manual: 'normal' | 'avantage' | 'desavantage',
-  engine: 'normal' | 'avantage' | 'desavantage'
-): 'normal' | 'avantage' | 'desavantage' {
+export function combineRollConditions(manual: 'normal' | 'avantage' | 'desavantage', engine: 'normal' | 'avantage' | 'desavantage'): 'normal' | 'avantage' | 'desavantage' {
   const hasAdv = manual === 'avantage' || engine === 'avantage';
   const hasDisadv = manual === 'desavantage' || engine === 'desavantage';
   if (hasAdv && hasDisadv) return 'normal';
@@ -412,45 +378,31 @@ export function combineRollConditions(
 export function getDamageBonus(conditions: ActiveCondition[], attackType: string): number {
   return conditions.reduce((total, cond) => {
     const def = CONDITIONS_DB[cond.id];
-    if (def?.effects?.damageBonus?.type === attackType) {
-      return total + def.effects.damageBonus.value;
-    }
+    if (def?.effects?.damageBonus?.type === attackType) return total + def.effects.damageBonus.value;
     return total;
   }, 0);
 }
 
 export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags {
   const flags: ConditionFlags = {
-    canAct: true,
-    canMove: true,
-    canReact: true,
-    autoFailStr: false,
-    autoFailDex: false,
-    speedMultiplier: 1,
-    resistances: [],
-    immunities: [],
-    critVulnerability: false,
-    attackersHaveAdvantage: false,
+    canAct: true, canMove: true, canReact: true, autoFailStr: false, autoFailDex: false,
+    speedMultiplier: 1, resistances: [], immunities: [], critVulnerability: false, attackersHaveAdvantage: false,
   };
 
   conditions.forEach(cond => {
     const def = CONDITIONS_DB[cond.id];
     if (!def) return;
-
     const e = def.effects;
-
-    if (e.preventsAction)           flags.canAct = false;
-    if (e.preventsMovement)         flags.canMove = false;
-    if (e.preventsReaction)         flags.canReact = false;
+    if (e.preventsAction) flags.canAct = false;
+    if (e.preventsMovement) flags.canMove = false;
+    if (e.preventsReaction) flags.canReact = false;
     if (e.autoFailSave?.includes('str')) flags.autoFailStr = true;
     if (e.autoFailSave?.includes('dex')) flags.autoFailDex = true;
-    if (e.critVulnerability)        flags.critVulnerability = true;
-    if (e.attackersHaveAdvantage)   flags.attackersHaveAdvantage = true;
-    if (e.resistance)               flags.resistances.push(...e.resistance);
-    if (e.immunity)                 flags.immunities.push(...e.immunity);
-    if (e.speedMultiplier !== undefined) {
-      flags.speedMultiplier = Math.min(flags.speedMultiplier, e.speedMultiplier);
-    }
+    if (e.critVulnerability) flags.critVulnerability = true;
+    if (e.attackersHaveAdvantage) flags.attackersHaveAdvantage = true;
+    if (e.resistance) flags.resistances.push(...e.resistance);
+    if (e.immunity) flags.immunities.push(...e.immunity);
+    if (e.speedMultiplier !== undefined) flags.speedMultiplier = Math.min(flags.speedMultiplier, e.speedMultiplier);
 
     if (cond.id === 'exhaustion') {
       const lvl = cond.level || 1;
@@ -470,7 +422,6 @@ export function getRemainingRounds(cond: ActiveCondition, currentRound: number):
 export function rollConditionOngoingDamage(cond: ActiveCondition): { damage: number, log: string } | null {
   const def = CONDITIONS_DB[cond.id];
   if (!def || !def.effects?.ongoingDamage) return null;
-
   const dmgString = def.effects.ongoingDamage;
   const diceMatch = dmgString.match(/(\d+)d(\d+)/i);
   let damage = 0;
@@ -478,19 +429,12 @@ export function rollConditionOngoingDamage(cond: ActiveCondition): { damage: num
   if (diceMatch) {
     const count = parseInt(diceMatch[1], 10);
     const face = parseInt(diceMatch[2], 10);
-    for (let i = 0; i < count; i++) {
-      damage += Math.floor(Math.random() * face) + 1;
-    }
+    for (let i = 0; i < count; i++) damage += Math.floor(Math.random() * face) + 1;
   } else {
     damage = parseInt(dmgString, 10) || 0;
   }
-
   if (damage <= 0) return null;
-
-  return {
-    damage,
-    log: `[${def.name}] ${dmgString} ➔ ${damage} dégâts`
-  };
+  return { damage, log: `[${def.name}] ${dmgString} ➔ ${damage} dégâts` };
 }
 
 export function applyResistances(damage: number, damageType: string | undefined, target: any): number {
@@ -511,13 +455,11 @@ export function applyResistances(damage: number, damageType: string | undefined,
     return [];
   };
 
-  // MET À JOUR : Cherche d'abord dans target.data pour la nouvelle base JSON, puis target en direct.
   const immunities = parseTraits(target.data?.damage_immunities || target.damage_immunities || target.details?.immunities);
   const resistances = parseTraits(target.data?.damage_resistances || target.damage_resistances || target.details?.resistances);
   const vulnerabilities = parseTraits(target.data?.damage_vulnerabilities || target.damage_vulnerabilities || target.details?.vulnerabilities);
 
   if (immunities.some(i => i.includes(type))) return 0;
-  
   let finalDamage = damage;
   if (resistances.some(r => r.includes(type))) finalDamage = Math.floor(finalDamage / 2);
   if (vulnerabilities.some(v => v.includes(type))) finalDamage = finalDamage * 2;

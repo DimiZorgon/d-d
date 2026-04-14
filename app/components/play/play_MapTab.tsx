@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
 
@@ -24,8 +24,11 @@ const getSpeedInCases = (combatant: any) => {
   else if (typeof combatant.data?.speed === 'string') speedStr = String(combatant.data.speed);
 
   const match = speedStr.match(/(\d+)/);
-  if (match) return Math.max(1, Math.floor(parseInt(match[1], 10) / 5));
-  return 6;
+  let baseCases = 6;
+  if (match) baseCases = Math.max(1, Math.floor(parseInt(match[1], 10) / 5));
+  
+  const hasDashed = (combatant.active_conditions || []).some((c:any) => c.id === "dash" || c.name?.includes("Dash"));
+  return hasDashed ? baseCases * 2 : baseCases;
 };
 
 const getHpValue = (hpData: any) => {
@@ -39,14 +42,16 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
   const [characters, setCharacters] = useState<any[]>([]);
   const [inspectedEntity, setInspectedEntity] = useState<any | null>(null);
   const [zoomLevel, setZoomLevel] = useState(100);
-  
-  // NOUVEAU : Le joueur sélectionne son token avant d'agir
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
+
+  // NOUVEAU : État et référence pour le système de Ping
+  const [pings, setPings] = useState<{x: number, y: number, id: string, color: string}[]>([]);
+  const pingChannelRef = useRef<any>(null);
 
   useEffect(() => {
     if (!campaign?.id) return;
     const fetchChars = async () => {
-      const { data, error } = await supabase.from("characters").select("id, name, hp, avatar_url").eq("campaign_id", campaign.id);
+      const { data, error } = await supabase.from("characters").select("id, name, hp, avatar_url, currency").eq("campaign_id", campaign.id);
       if (error) console.error("Erreur de chargement des joueurs", error);
       if (data) setCharacters(data);
     };
@@ -59,6 +64,45 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
     return () => { supabase.removeChannel(sub); };
   }, [campaign?.id]);
 
+  // NOUVEAU : Écouteur en temps réel pour les Pings (Broadcast)
+  useEffect(() => {
+    if (!campaign?.id) return;
+    pingChannelRef.current = supabase.channel(`map-pings-${campaign.id}`)
+      .on('broadcast', { event: 'ping' }, (payload) => {
+        const newPing = payload.payload;
+        setPings((prev) => [...prev, newPing]);
+        // Disparition automatique après 2s
+        setTimeout(() => {
+          setPings((prev) => prev.filter(p => p.id !== newPing.id));
+        }, 2000);
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(pingChannelRef.current); };
+  }, [campaign?.id]);
+
+  // NOUVEAU : Fonction pour émettre un ping
+  const handlePing = (x: number, y: number) => {
+    const pingId = Date.now().toString() + Math.random().toString();
+    const color = 'bg-blue-500'; // Le Joueur fait des pings Bleus
+    const payload = { x, y, id: pingId, color };
+
+    // Ajout local instantané
+    setPings((prev) => [...prev, payload]);
+    setTimeout(() => {
+      setPings((prev) => prev.filter(p => p.id !== pingId));
+    }, 2000);
+
+    // Envoi aux autres joueurs (Broadcast)
+    if (pingChannelRef.current) {
+      pingChannelRef.current.send({
+        type: 'broadcast',
+        event: 'ping',
+        payload: payload
+      });
+    }
+  };
+
   const monsters = (campaign?.combat_state?.combatants || []).filter((c: any) => c.is_monster);
   const players = characters.map((c: any) => ({
     id: c.id, name: c.name, hp: getHpValue(c.hp), is_monster: false, avatar_url: c.avatar_url, speed: "30"
@@ -66,15 +110,16 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
   const allEntities = [...monsters, ...players];
 
   const handleMapClick = async (x: number, y: number) => {
-    const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null };
+    const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
+    
+    if (currentMapState.fog?.includes(`${x}-${y}`)) return;
+
     const currentTokens = currentMapState.tokens || [];
     
-    // Si aucun token n'est sélectionné, le clic sur un joueur le sélectionne
     if (!selectedTokenId) {
       const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
       if (tokenHere) {
         const entInfo = allEntities.find((c: any) => c.id === tokenHere.id);
-        // Les joueurs ne peuvent sélectionner que d'autres joueurs (pas les monstres)
         if (entInfo && !entInfo.is_monster) {
            setSelectedTokenId(tokenHere.id);
         }
@@ -85,17 +130,15 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
     const existingTokenIndex = currentTokens.findIndex((t: any) => t.id === selectedTokenId);
     let newTokens = [...currentTokens];
     const playerInfo = allEntities.find((c: any) => c.id === selectedTokenId);
+    const maxCases = getSpeedInCases(playerInfo);
 
     if (existingTokenIndex >= 0) {
       const existing = newTokens[existingTokenIndex];
       if (existing.x === x && existing.y === y) {
-        // Clic sur sa propre case : On désélectionne
         setSelectedTokenId(null);
         return;
       } else {
-        // NOUVEAU : Calcul de la distance de Manhattan (Losange)
         const dist = Math.abs(x - existing.x) + Math.abs(y - existing.y);
-        const maxCases = getSpeedInCases(playerInfo);
 
         if (dist > maxCases) {
           alert(`🚫 Déplacement impossible !\nVotre vitesse vous limite à ${maxCases} cases maximum par déplacement (vous avez tenté ${dist} cases).`);
@@ -104,18 +147,60 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
         newTokens[existingTokenIndex] = { id: selectedTokenId, x, y };
       }
     } else {
-      // S'il n'est pas encore sur la carte, il peut le poser
       newTokens.push({ id: selectedTokenId, x, y });
     }
 
-    await supabase.from('campaigns').update({ map_state: { ...currentMapState, tokens: newTokens } }).eq('id', campaign.id);
-    setSelectedTokenId(null); // On désélectionne après le déplacement
+    let updatedFog = currentMapState.fog || [];
+    updatedFog = updatedFog.filter((fKey: string) => {
+      const [fx, fy] = fKey.split('-').map(Number);
+      const distToFog = Math.abs(fx - x) + Math.abs(fy - y);
+      return distToFog > maxCases; 
+    });
+
+    await supabase.from('campaigns').update({ map_state: { ...currentMapState, tokens: newTokens, fog: updatedFog } }).eq('id', campaign.id);
+    setSelectedTokenId(null); 
   };
 
-  const currentImageUrl = campaign?.map_state?.imageUrl;
-  const currentTokens = campaign?.map_state?.tokens || [];
-  const gridX = campaign?.map_state?.gridX || 20;
-  const gridY = campaign?.map_state?.gridY || 20;
+  const handleLootMonster = async () => {
+    if (!inspectedEntity || !campaign?.id) return;
+    
+    const myToken = campaign.map_state?.tokens?.find((t:any) => t.id === playerId);
+    const monsterToken = campaign.map_state?.tokens?.find((t:any) => t.id === inspectedEntity.id);
+    
+    if (myToken && monsterToken) {
+      const dist = Math.abs(myToken.x - monsterToken.x) + Math.abs(myToken.y - monsterToken.y);
+      if (dist > 1) {
+        alert("❌ Vous êtes trop loin pour fouiller ce cadavre ! Rapprochez-vous (1 case max).");
+        return;
+      }
+    }
+
+    const xp = inspectedEntity.xp || 10;
+    const goldFound = Math.max(1, Math.floor(xp / 10) * (Math.floor(Math.random() * 6) + 1));
+    
+    const char = characters.find(c => c.id === playerId);
+    if (char) {
+      const newPo = (char.currency?.po || 0) + goldFound;
+      await supabase.from('characters').update({ currency: { ...char.currency, po: newPo } }).eq('id', playerId);
+    }
+
+    const updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
+      if (c.id === inspectedEntity.id) return { ...c, is_looted: true };
+      return c;
+    });
+    
+    await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, combatants: updatedCombatants } }).eq('id', campaign.id);
+    await supabase.from('campaign_logs').insert({ campaign_id: campaign.id, message: `💰 **${char?.name}** a fouillé le cadavre de ${inspectedEntity.name} et trouvé **${goldFound} pièces d'or** !` });
+    
+    setInspectedEntity({ ...inspectedEntity, is_looted: true });
+  };
+
+  const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
+  const currentImageUrl = currentMapState.imageUrl;
+  const currentTokens = currentMapState.tokens || [];
+  const fog = currentMapState.fog || [];
+  const gridX = currentMapState.gridX || 20;
+  const gridY = currentMapState.gridY || 20;
 
   useEffect(() => { setZoomLevel(100); }, [currentImageUrl]);
 
@@ -150,24 +235,48 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                     const combatantInfo = tokenHere ? allEntities.find((c: any) => c.id === tokenHere.id) : null;
                     const sizeClass = combatantInfo ? getSizeClass(combatantInfo.size || combatantInfo.data?.size) : '';
 
+                    const isFogged = fog.includes(`${x}-${y}`);
+                    const tilePings = pings.filter(p => p.x === x && p.y === y);
+
                     let isReachable = false;
                     let isSelf = false;
-                    if (activeTokenOnMap) {
-                      // NOUVEAU : Calcul en losange (Distance Manhattan)
+                    if (activeTokenOnMap && !isFogged) {
                       const dist = Math.abs(x - activeTokenOnMap.x) + Math.abs(y - activeTokenOnMap.y);
                       if (dist > 0 && dist <= activeMaxCases) isReachable = true;
                       if (dist === 0) isSelf = true;
                     }
 
-                    const tileBg = isSelf 
-                      ? "bg-blue-500/40 border-blue-400 z-10" 
-                      : isReachable 
-                        ? "bg-emerald-500/30 hover:bg-emerald-500/50 border-emerald-500/50 z-0" 
-                        : "border-white/5 hover:bg-white/20 z-0";
+                    let tileBg = "border-white/5 hover:bg-white/20 cursor-pointer";
+                    if (isFogged) {
+                      tileBg = "bg-slate-200/95 backdrop-blur-md border-slate-200 cursor-not-allowed z-50";
+                    } else if (isSelf) {
+                      tileBg = "bg-blue-500/40 border-blue-400 z-10 cursor-pointer hover:bg-blue-500/60";
+                    } else if (isReachable) {
+                      tileBg = "bg-emerald-500/30 border-emerald-500/50 z-0 cursor-pointer hover:bg-emerald-500/50";
+                    }
 
                     return (
-                      <div key={i} onClick={() => handleMapClick(x, y)} className={`border transition-colors cursor-pointer relative ${tileBg}`}>
-                        {combatantInfo && (
+                      <div 
+                        key={i} 
+                        onClick={(e) => {
+                          // NOUVEAU : Maj + Clic déclenche le Ping (prioritaire)
+                          if (e.shiftKey) {
+                            handlePing(x, y);
+                            return;
+                          }
+                          if (!isFogged) handleMapClick(x, y);
+                        }} 
+                        className={`border transition-colors relative ${tileBg}`}
+                      >
+                        {/* ANIMATION DU PING */}
+                        {tilePings.map(ping => (
+                          <div key={ping.id} className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none">
+                            <div className={`absolute w-full h-full rounded-full opacity-75 animate-ping ${ping.color}`}></div>
+                            <div className={`w-4 h-4 rounded-full shadow-[0_0_10px_rgba(0,0,0,0.8)] border-2 border-white ${ping.color}`}></div>
+                          </div>
+                        ))}
+
+                        {combatantInfo && !isFogged && (
                           <div 
                             className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500 hover:scale-110 z-20' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} 
                             title={combatantInfo.name}
@@ -178,22 +287,16 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                               }
                             }}
                           >
-                            
                             {combatantInfo.is_monster && combatantInfo.hp <= 0 ? (
                                <div className="w-full h-full flex items-center justify-center">💀</div>
                             ) : (
                               (() => {
-                                if (combatantInfo.avatar_url) {
-                                  return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-slate-800" alt="" />;
-                                }
+                                if (combatantInfo.avatar_url) return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-slate-800" alt="" />;
                                 const faToken = getTokenImage(combatantInfo.name, combatantInfo.id, combatantInfo.is_monster);
-                                if (faToken) {
-                                  return <img src={faToken} className="w-full h-full object-cover bg-slate-800" alt="" />;
-                                }
+                                if (faToken) return <img src={faToken} className="w-full h-full object-cover bg-slate-800" alt="" />;
                                 return <div className="w-full h-full flex items-center justify-center font-bold bg-slate-800 text-white">{combatantInfo.is_monster ? '👹' : '👤'}</div>;
                               })()
                             )}
-
                           </div>
                         )}
                       </div>
@@ -219,7 +322,6 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
           )}
         </div>
 
-        {/* NOUVEAU : MENU DES JOUEURS EN BAS DE LA CARTE */}
         <div className="bg-slate-900 border-t border-slate-800 p-3 flex items-center gap-4 overflow-x-auto shrink-0 z-10 shadow-xl">
           <span className="text-xs font-black text-slate-500 uppercase tracking-widest whitespace-nowrap hidden md:block">Les Héros :</span>
           {players.map((ent: any) => {
@@ -252,9 +354,27 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                   return <span className="text-8xl">👹</span>;
                 })()}
               </div>
+
               {inspectedEntity.hp <= 0 && (
-                <div className="mt-6 bg-red-950/50 border border-red-900 text-red-500 font-bold px-4 py-2 rounded-lg flex items-center gap-2">
-                  <span>💀</span> Créature vaincue
+                <div className="mt-6 flex flex-col gap-2 w-full">
+                  <div className="bg-red-950/50 border border-red-900 text-red-500 font-bold px-4 py-2 rounded-lg flex items-center justify-center gap-2">
+                    <span>💀</span> Créature vaincue
+                  </div>
+                  
+                  {inspectedEntity.is_monster && !inspectedEntity.is_looted && (
+                    <button 
+                      onClick={handleLootMonster}
+                      className="bg-yellow-600 hover:bg-yellow-500 text-white font-black px-4 py-3 rounded-lg shadow-[0_0_15px_rgba(202,138,4,0.5)] transition-all active:scale-95"
+                    >
+                      💰 Fouiller le cadavre
+                    </button>
+                  )}
+                  
+                  {inspectedEntity.is_monster && inspectedEntity.is_looted && (
+                    <div className="bg-slate-800 border border-slate-700 text-slate-500 font-bold px-4 py-2 rounded-lg text-center text-sm">
+                      Sac vide (Déjà fouillé)
+                    </div>
+                  )}
                 </div>
               )}
             </div>

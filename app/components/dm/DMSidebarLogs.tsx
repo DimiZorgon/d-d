@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 export default function DMSidebarLogs({
   logs,
@@ -6,14 +6,32 @@ export default function DMSidebarLogs({
   setDmMessage,
   handleSendLog
 }: any) {
+  const [tab, setTab] = useState<"system" | "chat">("system");
+
+  const chatLogs = (logs || []).filter((l: any) => l.message.startsWith("🗣️") || l.message.startsWith("📢"));
+  const systemLogs = (logs || []).filter((l: any) => !l.message.startsWith("🗣️") && !l.message.startsWith("📢"));
+
+  const displayedLogs = tab === "chat" ? chatLogs : systemLogs;
+
   return (
     <aside className="w-full h-full md:w-80 bg-slate-900 border-l border-purple-900/30 p-6 flex flex-col z-50 relative">
-      <h2 className="text-xl font-black text-purple-500 mb-4 uppercase tracking-widest border-b border-purple-900/30 pb-2 shrink-0">
-        Journal de Table
-      </h2>
+      <div className="flex gap-2 mb-4 shrink-0">
+        <button 
+          onClick={() => setTab('system')} 
+          className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'system' ? 'bg-purple-600 text-white shadow-lg' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
+        >
+          ⚔️ Combat & Dés
+        </button>
+        <button 
+          onClick={() => setTab('chat')} 
+          className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'chat' ? 'bg-purple-600 text-white shadow-lg' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
+        >
+          💬 Discussion
+        </button>
+      </div>
       
       <div className="flex-1 overflow-y-auto flex flex-col gap-2 pr-2 custom-scrollbar mb-4">
-        {[...(logs || [])].reverse().map((log: any, i: number) => (
+        {[...displayedLogs].reverse().map((log: any, i: number) => (
           <div 
             key={`${log.id}-${i}`} 
             className={`p-3 rounded font-mono text-xs ${i === 0 ? 'bg-purple-900/40 border border-purple-500/30 text-purple-200' : 'bg-slate-800 text-slate-400'}`}
@@ -21,6 +39,9 @@ export default function DMSidebarLogs({
             {log.message}
           </div>
         ))}
+        {displayedLogs.length === 0 && (
+          <div className="text-center text-slate-600 text-xs italic mt-4">Aucun message pour le moment.</div>
+        )}
       </div>
 
       <form 

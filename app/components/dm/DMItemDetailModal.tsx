@@ -2,6 +2,7 @@ import React from "react";
 import { CONDITIONS_DB } from "../../../lib/conditionEngine";
 import { getTokenImage } from "../../../lib/tokenUtils";
 import { extractRangeInCases, calculateDistance } from "../../../lib/dndMath";
+import { supabase } from "../../../lib/supabaseClient";
 
 export default function DMItemDetailModal({
   campaign,
@@ -24,15 +25,12 @@ export default function DMItemDetailModal({
 }: any) {
   if (!selectedDetail) return null;
 
-  // Extraction intelligente pour la nouvelle base JSON
   const data = selectedDetail.data || selectedDetail;
   const isMonster = data.hit_points !== undefined || selectedDetail.is_monster || data.challenge_rating !== undefined || selectedDetail.type === 'Monsters';
   const inTimeline = selectedDetail.initiative !== undefined; 
 
-  // Récupération de la grande image pour le monstre
   const tokenUrl = isMonster ? getTokenImage(selectedDetail.name, selectedDetail.id) : null;
 
-  // Calcul de la distance avec la cible
   const myToken = campaign?.map_state?.tokens?.find((t:any) => t.id === selectedDetail.id);
   const targetToken = campaign?.map_state?.tokens?.find((t:any) => t.id === dmTargetId);
   const distanceToTarget = calculateDistance(myToken, targetToken);
@@ -46,8 +44,14 @@ export default function DMItemDetailModal({
 
   const hasItems = (arr: any) => Array.isArray(arr) && arr.length > 0;
 
-  // Récupération de la description
   const descArray = data.desc || data.description || [];
+
+  const shareToChat = async (actionName: string, descText: string) => {
+    if (!campaign?.id) return;
+    const cleanDesc = descText.length > 200 ? descText.substring(0, 200) + '...' : descText;
+    const msg = `📢 **${selectedDetail.name}** partage les informations de : **💥 ${actionName}**\n*« ${cleanDesc} »*`;
+    await supabase.from('campaign_logs').insert({ campaign_id: campaign.id, message: msg });
+  };
 
   return (
     <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setSelectedDetail(null)}>
@@ -58,12 +62,10 @@ export default function DMItemDetailModal({
           <>
             <div className="overflow-y-auto custom-scrollbar pr-2 flex-1 flex flex-col md:flex-row gap-8">
               
-              {/* COLONNE GAUCHE : STATISTIQUES */}
               <div className="flex-1">
                 <h2 className="text-4xl font-black text-red-500 mb-1">{selectedDetail.name}</h2>
                 <p className="text-slate-400 italic mb-4">{data.size || "Taille inconnue"} {data.type || "Créature"}, {data.alignment || "Non aligné"}</p>
                 
-                {/* BOUTON SE PRÉCIPITER POUR LE MONSTRE */}
                 {inTimeline && handleMonsterDash && (
                    <div className="mb-6">
                      <button 
@@ -133,15 +135,18 @@ export default function DMItemDetailModal({
                         <div key={idx} className={`mb-3 p-3 rounded-lg border ${outOfRange ? 'bg-slate-900 border-slate-800 opacity-60' : 'bg-slate-800 border-slate-700'}`}>
                           <div className="flex justify-between items-start mb-1">
                             <strong className="text-slate-100">{act.name || "Action"}</strong>
-                            {inTimeline && handleMonsterAttack && (
-                              <button 
-                                onClick={() => handleMonsterAttack(act, selectedDetail)} 
-                                disabled={outOfRange}
-                                className={`text-[10px] px-2 py-1 rounded font-black shadow transition-colors ${outOfRange ? 'bg-red-950 text-red-500 cursor-not-allowed border border-red-900' : 'bg-red-700 hover:bg-red-600 text-white'}`}
-                              >
-                                {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER CIBLE'}
-                              </button>
-                            )}
+                            <div className="flex items-center gap-2">
+                              <button onClick={() => shareToChat(act.name, act.desc)} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
+                              {inTimeline && handleMonsterAttack && (
+                                <button 
+                                  onClick={() => handleMonsterAttack(act, selectedDetail)} 
+                                  disabled={outOfRange}
+                                  className={`text-[10px] px-2 py-1 rounded font-black shadow transition-colors ${outOfRange ? 'bg-red-950 text-red-500 cursor-not-allowed border border-red-900' : 'bg-red-700 hover:bg-red-600 text-white'}`}
+                                >
+                                  {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER CIBLE'}
+                                </button>
+                              )}
+                            </div>
                           </div>
                           <p className="text-sm text-slate-400">{act.desc}</p>
                         </div>
@@ -196,7 +201,6 @@ export default function DMItemDetailModal({
                 )}
               </div>
 
-              {/* COLONNE DROITE : GRANDE IMAGE */}
               <div className="w-full md:w-1/3 flex flex-col items-center shrink-0 mb-6 md:mb-0">
                 <div className="w-48 h-48 md:w-full md:h-auto aspect-square rounded-2xl bg-slate-950 border-4 border-red-900/50 flex items-center justify-center overflow-hidden shadow-[0_0_30px_rgba(220,38,38,0.15)] sticky top-0">
                   {tokenUrl ? (

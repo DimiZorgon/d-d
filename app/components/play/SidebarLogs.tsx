@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { rollDice } from "../../../lib/dndMath";
 
 export default function SidebarLogs({
@@ -10,6 +10,13 @@ export default function SidebarLogs({
   handleSendMessage,
   addDiceLog,
 }: any) {
+  const [tab, setTab] = useState<"system" | "chat">("system");
+
+  const chatLogs = (campaignLogs || []).filter((l: any) => l.message.startsWith("🗣️") || l.message.startsWith("📢"));
+  const systemLogs = (campaignLogs || []).filter((l: any) => !l.message.startsWith("🗣️") && !l.message.startsWith("📢"));
+
+  const displayedLogs = tab === "chat" ? chatLogs : systemLogs;
+
   return (
     <div className="w-full h-full flex flex-col gap-4">
       <section className="bg-slate-800 p-4 rounded-xl shadow-2xl border border-slate-700 text-center">
@@ -28,10 +35,27 @@ export default function SidebarLogs({
       </section>
 
       <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 flex-1 flex flex-col max-h-[600px]">
-        <h2 className="text-xl font-bold mb-4 border-b border-slate-600 pb-2">Journal de Table</h2>
+        
+        {campaign_id && (
+          <div className="flex gap-2 mb-4 shrink-0">
+            <button 
+              onClick={() => setTab('system')} 
+              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'system' ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-700'}`}
+            >
+              ⚔️ Combat & Dés
+            </button>
+            <button 
+              onClick={() => setTab('chat')} 
+              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'chat' ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-700'}`}
+            >
+              💬 Discussion
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-col gap-2 overflow-y-auto pr-2 flex-1 custom-scrollbar mb-4">
           {campaign_id ? (
-            campaignLogs.map((log: any, i: number) => (
+            displayedLogs.map((log: any, i: number) => (
               <div
                 key={log.id}
                 className={`p-3 rounded font-mono text-xs ${
@@ -52,6 +76,9 @@ export default function SidebarLogs({
                 {log}
               </div>
             ))
+          )}
+          {campaign_id && displayedLogs.length === 0 && (
+            <div className="text-center text-slate-500 text-xs italic mt-4">Aucun message.</div>
           )}
         </div>
 

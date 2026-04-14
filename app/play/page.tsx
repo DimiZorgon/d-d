@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useCharacterStore } from "../../lib/characterStore";
 import { calculateModifier, RollCondition, rollD20Condition, calculateProficiencyBonus, extractRangeInCases, isAoEAttack } from "../../lib/dndMath";
 import { supabase } from "../../lib/supabaseClient";
@@ -15,7 +15,7 @@ import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
 import MapTab from "../components/play/MapTab";
 import LevelUpModal from "../components/play/LevelUpModal"; 
-import { checkAdvantage, getDamageBonus, filterActiveConditions } from "../../lib/conditionEngine";
+import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine"; 
 import { useSearchParams } from "next/navigation";
 
 const CLASS_MAP: Record<string, string> = {
@@ -24,7 +24,8 @@ const CLASS_MAP: Record<string, string> = {
   "Moine": "Monk", "Occultiste": "Warlock"
 };
 
-export default function Play() {
+// 1. On renomme le composant interne sans le "export default"
+function PlayContent() {
   const searchParams = useSearchParams();
   const urlCharId = searchParams ? searchParams.get("id") : null;
 
@@ -75,7 +76,7 @@ export default function Play() {
   useEffect(() => {
     if (!campaign_id) return;
     supabase.from('campaigns').select('*').eq('id', campaign_id).single().then(({data}) => setCampaign(data));
-    supabase.from('campaign_logs').select('*').eq('campaign_id', campaign_id).order('created_at', { ascending: false }).limit(30).then(({data}) => setCampaignLogs(data || []));
+    supabase.from('campaign_logs').select('*').eq('campaign_id', campaign_id).order('created_at', { ascending: false }).limit(100).then(({data}) => setCampaignLogs(data || []));
 
     const campChannel = supabase.channel(`camp-${campaign_id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${campaign_id}` }, (p) => {
@@ -93,7 +94,7 @@ export default function Play() {
           };
         });
       })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'campaign_logs', filter: `campaign_id=eq.${campaign_id}` }, (payload) => setCampaignLogs(prev => [payload.new, ...prev].slice(0, 30)))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'campaign_logs', filter: `campaign_id=eq.${campaign_id}` }, (payload) => setCampaignLogs(prev => [payload.new, ...prev].slice(0, 100)))
       .subscribe();
     return () => { supabase.removeChannel(campChannel); };
   }, [campaign_id]);
@@ -159,18 +160,38 @@ export default function Play() {
   const handleEndTurn = async () => {
     if (!campaign?.combat_state || !campaign_id) return;
     setIsActionPending(true);
+    
     const combatants = campaign.combat_state.combatants;
-    const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
+    const currentIndex = campaign.combat_state.turn_index;
+    const currentActor = combatants[currentIndex];
+    
+    let logsToAdd: string[] = [];
+    let updatedCombatants = [...combatants];
+    
+    if (currentActor && currentActor.id === id && currentActor.active_conditions?.length) {
+       const { kept, logs: saveLogs } = rollAutomaticSaves(currentActor, currentActor.active_conditions);
+       updatedCombatants[currentIndex] = { ...currentActor, active_conditions: kept };
+       logsToAdd.push(...saveLogs);
+       
+       await supabase.from("characters").update({ details: { ...useCharacterStore.getState().details, conditions: kept } }).eq("id", id);
+       useCharacterStore.setState({ conditions: kept });
+    }
+
+    const nextIndex = (currentIndex + 1) % updatedCombatants.length;
     let currentRound = campaign.combat_state.round || 1;
     if (nextIndex === 0) currentRound++;
 
-    const newState = { ...campaign.combat_state, turn_index: nextIndex, round: currentRound };
+    const newState = { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants };
     const nextActor = newState.combatants[nextIndex];
     setCampaign({ ...campaign, combat_state: newState });
+    
     await supabase.from("campaigns").update({ combat_state: newState }).eq("id", campaign_id);
     
-    if (nextIndex === 0) await supabase.from("campaign_logs").insert({ campaign_id, message: `🔔 -- DÉBUT DU ROUND ${currentRound} -- C'est à ${nextActor.name}.` });
-    else await supabase.from("campaign_logs").insert({ campaign_id, message: `🔔 Fin du tour de ${name}. C'est à ${nextActor.name} !` });
+    if (nextIndex === 0) logsToAdd.push(`🔔 -- DÉBUT DU ROUND ${currentRound} -- C'est à ${nextActor.name}.`);
+    else logsToAdd.push(`🔔 Fin du tour de ${name}. C'est à ${nextActor.name} !`);
+    
+    for (const msg of logsToAdd) await supabase.from("campaign_logs").insert({ campaign_id, message: msg });
+    
     setIsActionPending(false);
   };
 
@@ -185,13 +206,12 @@ export default function Play() {
     else await addItem(item); 
     
     await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', campaign_id);
-    const logMsg = isSpell ? `📖 ${name} a recopié le sort [${item.name}] depuis le coffre vers son grimoire.` : `📦 ${name} a pris l'objet [${item.name}] dans le coffre.`;
+    const logMsg = isSpell ? `📢 ${name} a recopié le sort [${item.name}] depuis le coffre vers son grimoire.` : `📢 ${name} a pris l'objet [${item.name}] dans le coffre.`;
     await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
     setSelectedDetail(null);
     setIsActionPending(false);
   };
 
-  // ─── LE CŒUR DE LA LOGIQUE D'ATTAQUE (PORTÉE & AOE) ────────────────────
   const handleWeaponAttack = async (weapon: any) => {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour pour attaquer !");
     if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà fait une action d'attaque ce tour-ci !");
@@ -207,7 +227,6 @@ export default function Play() {
     const descText = (weapon.data?.desc || []).join(" ") + " " + (weapon.desc || "");
     const maxRange = extractRangeInCases(descText);
 
-    // 1. Vérification de la Portée
     if (myToken && targetToken) {
       const distance = Math.abs(myToken.x - targetToken.x) + Math.abs(myToken.y - targetToken.y);
       if (distance > maxRange) {
@@ -217,7 +236,6 @@ export default function Play() {
       }
     }
 
-    // 2. Détection AoE (Attaque de Zone)
     let targetsToHit = [target];
     if (isAoEAttack(descText)) {
       if (confirm(`💥 Attaque de Zone (AoE) détectée !\nVoulez-vous cibler toutes les entités proches de la cible principale ?`)) {
@@ -225,7 +243,6 @@ export default function Play() {
           targetsToHit = campaign.combat_state.combatants.filter((c: any) => {
             const t = currentTokens.find((tok: any) => tok.id === c.id);
             if (!t) return false;
-            // On prend tout le monde à 3 cases (15 ft) autour de l'impact
             const dist = Math.abs(t.x - targetToken.x) + Math.abs(t.y - targetToken.y);
             return dist <= 3; 
           });
@@ -235,7 +252,6 @@ export default function Play() {
       }
     }
 
-    // Configuration de l'attaque
     const propertiesArray = weapon.data?.properties || weapon.properties || [];
     const propsString = JSON.stringify(propertiesArray).toLowerCase();
     const isFinesse = propsString.includes("finesse");
@@ -268,7 +284,6 @@ export default function Play() {
     let gainedXp = 0;
     let anyMonsterKilled = false;
 
-    // 3. Boucle de Résolution des Dégâts sur TOUTES les cibles
     for (const tgt of targetsToHit) {
       const targetAC = tgt.ac || 10;
       
@@ -288,7 +303,6 @@ export default function Play() {
 
         logMsg += baseRoll === 20 ? `🎯 CRITIQUE sur ${tgt.name} (${damage} dmg) ! ` : `🩸 Touché ${tgt.name} (${damage} dmg). `;
 
-        // Mise à jour de la cible dans la liste locale
         updatedCombatants = updatedCombatants.map((c: any) => {
           if (c.id === tgt.id) {
             if (c.is_monster) {
@@ -302,7 +316,6 @@ export default function Play() {
           return c;
         });
 
-        // Mise à jour en base de données si c'est un autre joueur
         if (!tgt.is_monster) {
            await supabase.from('characters').select('hp').eq('id', tgt.id).single().then(async ({data}) => {
              if (data) await supabase.from('characters').update({ hp: { ...data.hp, current: Math.max(0, data.hp.current - damage) } }).eq('id', tgt.id);
@@ -400,7 +413,7 @@ export default function Play() {
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} />}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (
@@ -419,5 +432,14 @@ export default function Play() {
 
       {isActionPending && <div className="fixed inset-0 z-[100] bg-black/20 flex items-center justify-center"><div className="bg-slate-900 text-white font-bold p-4 rounded-xl border border-blue-500 animate-pulse">Action...</div></div>}
     </main>
+  );
+}
+
+// 2. On exporte le composant par défaut avec le Suspense
+export default function Play() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-blue-500 font-black text-2xl animate-pulse">Chargement de la partie...</div>}>
+      <PlayContent />
+    </Suspense>
   );
 }

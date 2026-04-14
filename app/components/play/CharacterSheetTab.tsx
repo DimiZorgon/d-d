@@ -153,6 +153,13 @@ export default function CharacterSheetTab({
     await supabase.from('campaign_logs').insert({ campaign_id, message: `💨 ${name} utilise l'action Se Précipiter (Dash) ! Sa vitesse de déplacement est doublée ce tour-ci.` });
   };
 
+  const shareToChat = async (itemName: string, icon: string, descText: string) => {
+    if (!campaign_id) return;
+    const cleanDesc = descText.length > 200 ? descText.substring(0, 200) + '...' : descText;
+    const msg = `📢 **${name}** partage les informations de : **${icon} ${itemName}**\n*« ${cleanDesc} »*`;
+    await supabase.from('campaign_logs').insert({ campaign_id, message: msg });
+  };
+
   if (hp?.current <= 0) {
     return (
       <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
@@ -534,6 +541,10 @@ export default function CharacterSheetTab({
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      
+                      {/* BOUTON PARTAGER */}
+                      <button onClick={() => shareToChat(item.name, "🎒", descText || "Un objet d'inventaire.")} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
+
                       {item.isEquipped && itemData.damage && campaign?.in_combat && (
                         <button 
                           onClick={() => handleWeaponAttack(item)} 
@@ -658,6 +669,9 @@ export default function CharacterSheetTab({
                           )}
                         </span>
                       )}
+
+                      {/* BOUTON PARTAGER */}
+                      <button onClick={() => shareToChat(spell.name, "✨", spellDescText || "Un sortilège magique.")} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
 
                       {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
