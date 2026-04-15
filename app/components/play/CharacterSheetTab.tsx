@@ -49,6 +49,9 @@ export default function CharacterSheetTab({
   totalWeight,
   handleWeaponAttack,
   triggerLevelUpModal,
+  requestAoETargets,
+  aoeRequest,
+  setAoeRequest,
 }: any) {
   const { 
     name, level, hp, hitDice, stats, inventory, spells, currency, xp, spellSlots, 
@@ -655,29 +658,57 @@ export default function CharacterSheetTab({
                             if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
                             if (!isMyTurn) return alert("Ce n'est pas votre tour !");
                             if (!condFlags.canAct) return alert("Vous êtes incapable d'agir !");
-                            if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
-
-                            const initialTarget = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
-                            if (!initialTarget) return;
 
                             const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
                             const chosenSlot = selectEl ? parseInt(selectEl.value) : spellData.level;
-                            castSpell(spell, chosenSlot);
 
+                            const spellText = (spellData.desc?.join(" ") || spell.description?.join(" ") || "").toLowerCase();
+                            const rangeStr = spellData.range || "";
+                            const maxRange = extractRangeInCases(rangeStr + " " + spellText);
+                            const myToken = (campaign?.map_state?.tokens || []).find((tok: any) => tok.id === id);
+
+                            let targetsToHit: any[] = [];
+                            const aoeMatch = spellText.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon)/i);
+
+                            if (aoeMatch) {
+                               const loweredSpellText = spellText.toLowerCase();
+                               let aoeType = 'circle';
+                               if (loweredSpellText.includes('cone') || loweredSpellText.includes('cône')) aoeType = 'cone';
+                               else if (loweredSpellText.includes('cube') || loweredSpellText.includes('square')) aoeType = 'cube';
+                               else if (loweredSpellText.includes('line') || loweredSpellText.includes('ligne')) aoeType = 'line';
+                               
+                               let aoeSize = 20; 
+                               const sizeMatch = loweredSpellText.match(/(\d+)(?:-|\s)?(foot|ft|feet|mètres|mètre|m)(?:\b|\s|\.|,)/i);
+                               if (sizeMatch) {
+                                  aoeSize = parseInt(sizeMatch[1]);
+                                  const unit = sizeMatch[2].toLowerCase();
+                                  if (unit.startsWith('m')) {
+                                     aoeSize = Math.round(aoeSize * 3.28); 
+                                  }
+                               }
+                               const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
+
+                               alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer le sort de zone (${aoeSize} ft).`);
+                               
+                               const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
+                               targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
+                            } else {
+                               alert(`🎯 CIBLAGE SORTS ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
+                               const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
+                               targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
+                            }
+
+                            targetsToHit = targetsToHit.filter(t => t.id !== id);
+                            if (targetsToHit.length === 0) return;
+
+                            castSpell(spell, chosenSlot);
                             let logMsg = `🔥 ${name} incante [${spell.name}]. `;
                             let updatedCombatants = [...campaign.combat_state.combatants];
                             let gainedXp = 0;
 
-                            let targets = [initialTarget];
-                            const spellText = (spellData.desc?.join(" ") || spell.description?.join(" ") || "").toLowerCase();
-                            const isAoE = spellText.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon)/i);
+                            if (aoeMatch) logMsg += `(Sort de zone sur ${targetsToHit.length} cibles) `;
 
-                            if (isAoE) {
-                              if (window.confirm(`[${spell.name}] semble être un sort de ZONE. Voulez-vous cibler TOUS les monstres ?`)) {
-                                targets = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
-                                logMsg += `(Sort de zone sur ${targets.length} cibles) `;
-                              }
-                            }
+                            const targets = targetsToHit;
 
                             const damageType = spellData.damage?.damage_type?.index || spellData.damage?.damage_type?.name;
 
@@ -857,7 +888,7 @@ export default function CharacterSheetTab({
       {/* CARTE INTÉGRÉE ICI (SOUS LES SORTS) */}
       {campaign?.id && (
         <div className="h-[500px] md:h-[600px] mb-8 relative rounded-xl overflow-hidden border border-slate-700 shadow-2xl">
-          <MapTab campaign={campaign} playerId={id || ""} />
+          <MapTab campaign={campaign} playerId={id || ""} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />
         </div>
       )}
 

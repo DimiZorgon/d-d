@@ -137,7 +137,7 @@ export function getHitDieType(className: string): number {
 
 export function extractRangeInCases(text: string): number {
   if (!text) return 1; // Mêlée par défaut (1 case = 5ft)
-  const match = text.match(/(?:reach|range|portée|distance)\s*(\d+)/i) || text.match(/(\d+)\s*(?:ft|feet|mètres|m)/i);
+  const match = text.match(/(?:reach|range|portée|distance)\s*(\d+)/i) || text.match(/(\d+)(?:-|\s)?(?:foot|ft|feet|mètres|m)/i);
   if (match) {
     const val = parseInt(match[1], 10);
     return Math.max(1, Math.floor(val / 5)); // 5ft = 1 case

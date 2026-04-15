@@ -14,7 +14,9 @@ export default function TabCampaign({
   removeMonster,
   toggleMonsterVisibility,
   handleMonsterAttack,
-  openMonsterDetail
+  openMonsterDetail,
+  aoeRequest,
+  setAoeRequest
 }: any) {
   return (
     <div className="animate-in fade-in">
@@ -59,7 +61,7 @@ export default function TabCampaign({
 
           {/* LA CARTE EST INJECTÉE ICI EN GRAND ! */}
           <div className="h-[600px] mb-8 relative rounded-xl overflow-hidden border border-slate-700 shadow-2xl">
-            <MapTab campaign={campaign} id={campaign?.id} />
+            <MapTab campaign={campaign} id={campaign?.id} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />
           </div>
 
           <div>

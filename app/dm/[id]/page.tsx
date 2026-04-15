@@ -47,6 +47,13 @@ export default function DMDashboard() {
   const [selectedDetail, setSelectedDetail] = useState<any>(null);
   const [dmTargetId, setDmTargetId] = useState<string | null>(null);
   const [isActionPending, setIsActionPending] = useState(false);
+  const [aoeRequest, setAoeRequest] = useState<any>(null);
+
+  const requestAoETargets = (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number) => {
+    return new Promise<any[]>((resolve) => {
+      setAoeRequest({ type, sizeCases, resolve, source: sourceToken, maxRange: maxRangeCases });
+    });
+  };
 
   const [transactionMode, setTransactionMode] = useState<"give" | "sell">("give");
   const [customPrice, setCustomPrice] = useState(0);
@@ -245,7 +252,7 @@ export default function DMDashboard() {
     for (const msg of allLogs) await supabase.from("campaign_logs").insert({ campaign_id: id, message: msg });
   };
 
-  const executeAutoSave = async (desc: string, tgt: any, damage: number, isHit: boolean) => {
+  const executeAutoSave = async (desc: string, tgt: any, damage: number, isHit: boolean, attackerId?: string) => {
     let currentLog = "";
     let finalDamage = damage;
     let concentrationLost = false;
@@ -288,7 +295,8 @@ export default function DMDashboard() {
           const condId = condMap[rawCond];
           if (condId && CONDITIONS_DB[condId]) {
             const def = CONDITIONS_DB[condId];
-            const newCond = { id: def.id, name: def.name, startRound: campaign?.combat_state?.round || 1, durationRounds: def.duration };
+            const newCond: ActiveCondition = { id: def.id, name: def.name, startRound: campaign?.combat_state?.round || 1, durationRounds: def.duration };
+            if (attackerId) newCond.source = attackerId;
             tgt.active_conditions = [...(tgt.active_conditions || []), newCond];
             currentLog += ` [État: ${def.name}]`;
           }
@@ -322,39 +330,45 @@ export default function DMDashboard() {
     const attackerFlags = getConditionFlags(attackerConds);
     if (!attackerFlags.canAct) return alert(`❌ Impossible ! ${monster.name} est incapable d'agir.`);
 
-    if (!dmTargetId) return alert("Ciblez un joueur dans la timeline d'abord !");
-    const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === dmTargetId);
-    if (!target) return;
-
     const currentTokens = campaign?.map_state?.tokens || [];
     const monsterToken = currentTokens.find((t: any) => t.id === monster.id);
-    const targetToken = currentTokens.find((t: any) => t.id === dmTargetId);
 
     const descText = action.desc || "";
-    const maxRange = extractRangeInCases(descText);
+    const normalRange = action.data?.range?.normal || action.range?.normal;
+    const maxRange = normalRange ? Math.max(1, Math.ceil(normalRange / 5)) : extractRangeInCases(descText);
 
-    if (monsterToken && targetToken) {
-      const distance = Math.abs(monsterToken.x - targetToken.x) + Math.abs(monsterToken.y - targetToken.y);
-      if (distance > maxRange) {
-        if (!confirm(`🚫 Cible hors de portée !\n${target.name} est à ${distance} cases, mais la portée max de l'attaque est de ${maxRange} cases.\n\nVoulez-vous forcer l'attaque ?`)) {
-          return;
-        }
-      }
+    let targetsToHit: any[] = [];
+    const loweredDesc = descText.toLowerCase();
+    const aoeMatch = loweredDesc.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon|ligne|chaque créature)/i);
+
+    if (aoeMatch) {
+       let aoeType = 'circle';
+       if (loweredDesc.includes('cone') || loweredDesc.includes('cône')) aoeType = 'cone';
+       else if (loweredDesc.includes('cube') || loweredDesc.includes('square')) aoeType = 'cube';
+       else if (loweredDesc.includes('line') || loweredDesc.includes('ligne')) aoeType = 'line';
+       
+       let aoeSize = 20; 
+       const sizeMatch = loweredDesc.match(/(\d+)(?:-|\s)?(foot|ft|feet|mètres|mètre|m)(?:\b|\s|\.|,)/i);
+       if (sizeMatch) {
+          aoeSize = parseInt(sizeMatch[1]);
+          const unit = sizeMatch[2].toLowerCase();
+          if (unit.startsWith('m')) {
+             aoeSize = Math.round(aoeSize * 3.28); 
+          }
+       }
+       const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
+
+       alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer l'attaque (${aoeSize} ft).`);
+       const caughtTokens = await requestAoETargets(aoeType, sizeCases, monsterToken, maxRange);
+       targetsToHit = campaign.combat_state?.combatants?.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id)) || [];
+    } else {
+       alert(`🎯 CIBLAGE ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
+       const caughtTokens = await requestAoETargets('single', 1, monsterToken, maxRange);
+       targetsToHit = campaign.combat_state?.combatants?.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id)) || [];
     }
 
-    let targetsToHit = [target];
-    if (isAoEAttack(descText)) {
-      if (confirm(`💥 Attaque de Zone (AoE) détectée !\nVoulez-vous cibler toutes les entités autour de la cible principale ?`)) {
-        if (targetToken) {
-          targetsToHit = campaign.combat_state.combatants.filter((c: any) => {
-            const t = currentTokens.find((tok: any) => tok.id === c.id);
-            if (!t) return false;
-            const dist = Math.abs(t.x - targetToken.x) + Math.abs(t.y - targetToken.y);
-            return dist <= 3; 
-          });
-        }
-      }
-    }
+    targetsToHit = targetsToHit.filter(t => t.id !== monster.id);
+    if (targetsToHit.length === 0) return;
 
     let logMsg = `⚔️ ${monster.name} utilise [${action.name}].\n`;
     let updatedCombatants = [...(campaign?.combat_state?.combatants || [])];
@@ -363,33 +377,34 @@ export default function DMDashboard() {
     const isPureSave = !attackMatch && descText.match(/(?:DC|DD)\s*\d+/i);
 
     if (attackMatch || isPureSave) {
-      let roll = 0;
-      let total = 0;
-      
-      if (attackMatch) {
-        const bonus = parseInt(attackMatch[1]);
-        const targetConds = (target.active_conditions || []) as ActiveCondition[];
-        const targetFlags = getConditionFlags(targetConds);
-        
-        const targetIncomingAdv = targetFlags.attackersHaveAdvantage ? "avantage" : "normal";
-        const attackerAdv = checkAdvantage(attackerConds, "attack"); 
-        const finalAdv = combineRollConditions(targetIncomingAdv, attackerAdv) as "normal" | "avantage" | "desavantage";
-
-        if (finalAdv === "avantage") {
-          const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.max(r1, r2);
-          logMsg += `(Avantage ↑ ${r1},${r2}→${roll}) `;
-        } else if (finalAdv === "desavantage") {
-          const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.min(r1, r2);
-          logMsg += `(Désavantage ↓ ${r1},${r2}→${roll}) `;
-        } else roll = Math.floor(Math.random() * 20) + 1;
-
-        total = roll + bonus;
-        logMsg += `Jet: ${roll}${bonus >= 0 ? "+" : ""}${bonus} = ${total}.\n`;
-      } else {
-        logMsg += `(Capacité de zone ou sortilège direct)\n`;
-      }
-
       for (let tgt of targetsToHit) {
+        let roll = 0;
+        let total = 0;
+        
+        if (attackMatch) {
+          const bonus = parseInt(attackMatch[1]);
+          const targetConds = (tgt.active_conditions || []) as ActiveCondition[];
+          const targetFlags = getConditionFlags(targetConds);
+          
+          const targetIncomingAdv = targetFlags.attackersHaveAdvantage ? "avantage" : "normal";
+          const attackerAdv = checkAdvantage(attackerConds, "attack"); 
+          const finalAdv = combineRollConditions(targetIncomingAdv, attackerAdv) as "normal" | "avantage" | "desavantage";
+
+          if (finalAdv === "avantage") {
+            const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.max(r1, r2);
+            logMsg += `[Sur ${tgt.name}] (Avantage ↑ ${r1},${r2}→${roll}) `;
+          } else if (finalAdv === "desavantage") {
+            const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.min(r1, r2);
+            logMsg += `[Sur ${tgt.name}] (Désavantage ↓ ${r1},${r2}→${roll}) `;
+          } else {
+            roll = Math.floor(Math.random() * 20) + 1;
+          }
+
+          total = roll + bonus;
+          logMsg += `Jet: ${roll}${bonus >= 0 ? "+" : ""}${bonus} = ${total}.\n`;
+        } else {
+          logMsg += `[Sur ${tgt.name}] (Capacité direct/Sauvegarde)\n`;
+        }
         const autoCrit = getConditionFlags(tgt.active_conditions || []).critVulnerability;
         const isHit = attackMatch ? (roll === 20 || total >= (tgt.ac || 10)) : true;
         const isCrit = attackMatch && (roll === 20 || (autoCrit && isHit));
@@ -408,7 +423,7 @@ export default function DMDashboard() {
             rawDamage = flat ? parseInt(flat[1]) * (isCrit ? 2 : 1) : 0;
           }
 
-          const { finalDamage, currentLog, concentrationLost, updatedTgt } = await executeAutoSave(action.desc, tgt, rawDamage, !!attackMatch);
+          const { finalDamage, currentLog, concentrationLost, updatedTgt } = await executeAutoSave(action.desc, tgt, rawDamage, !!attackMatch, monster.id);
           tgt = updatedTgt;
 
           const damageTypeMatch = action.desc.match(/(\w+)\s+damage/i);
@@ -655,12 +670,12 @@ export default function DMDashboard() {
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-purple-900/50 text-purple-300 px-4 py-2 rounded-lg font-bold">📜 Journal</button>
         </header>
 
-        {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster} toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} />}
+        {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster} toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
         {activeTab === "monsters" && <TabBestiary searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, "monsters")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === "stash" && <TabStash campaign={campaign} campaign_id={id} setCampaign={setCampaign} characters={characters} />}
         {(activeTab === "compendium" || activeTab === "grimoire") && <TabGrimoireCompendium activeTab={activeTab} searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, activeTab === "grimoire" ? "spells" : "items")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} spellClassFilter={spellClassFilter} setSpellClassFilter={setSpellClassFilter} showItemCreator={showItemCreator} setShowItemCreator={setShowItemCreator} handleCreateCustomItem={handleCreateCustomItem} newItem={newItem} setNewItem={setNewItem} />}
         {activeChar && <TabPlayer activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence} removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddCurrency={handleAddCurrency} updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem} />}
-        {activeTab === "map" && <MapTab campaign={campaign} id={id} />}
+        {activeTab === "map" && <MapTab campaign={campaign} id={id} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
       </section>
 
       <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 ${logsOpen ? "translate-x-0" : "translate-x-full"}`}>

@@ -5,14 +5,78 @@ import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
 
 const getSizeClass = (sizeStr: string) => {
-  const s = (sizeStr || "Medium").toLowerCase();
-  if (s.includes("tiny") || s.includes("très petit")) return "w-[50%] h-[50%] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10";
-  if (s.includes("small") || s.includes("petit")) return "w-[75%] h-[75%] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10";
-  if (s.includes("medium") || s.includes("moyen")) return "w-[90%] h-[90%] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10";
-  if (s.includes("large") || s.includes("grand")) return "w-[200%] h-[200%] top-0 left-0 z-20";
-  if (s.includes("huge") || s.includes("très grand")) return "w-[300%] h-[300%] top-0 left-0 z-30";
-  if (s.includes("gargantuan") || s.includes("gigantesque")) return "w-[400%] h-[400%] top-0 left-0 z-40";
-  return "w-[90%] h-[90%] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10";
+  if (!sizeStr) return 'w-full h-full';
+  const size = sizeStr.toLowerCase();
+  if (size.includes('large') || size.includes('grand')) return 'w-[200%] h-[200%] -ml-[50%] -mt-[50%]';
+  if (size.includes('huge') || size.includes('très grand')) return 'w-[300%] h-[300%] -ml-[100%] -mt-[100%]';
+  if (size.includes('gargantuan') || size.includes('gigantesque')) return 'w-[400%] h-[400%] -ml-[150%] -mt-[150%]';
+  return 'w-full h-full';
+};
+
+const extractNumber = (str: any) => {
+  if (!str) return 1;
+  const match = String(str).match(/(\d+)/);
+  const val = match ? parseInt(match[1]) : 1;
+  return isNaN(val) ? 1 : val;
+};
+
+const isTileInAoE = (startX: number, startY: number, x: number, y: number, req: any): boolean => {
+    if (!req) return false;
+    const radius = req.sizeCases;
+    const source = req.source;
+    
+    if (req.type === 'single') {
+        if (req.maxRange && source) {
+            const dist = Math.abs(startX - source.x) + Math.abs(startY - source.y);
+            if (dist > req.maxRange) return false; 
+        }
+        return x === startX && y === startY;
+    }                
+    if (req.type === 'circle' || req.type === 'sphere' || req.type === 'radius') {
+        const distSq = (x - startX)**2 + (y - startY)**2;
+        return distSq <= Math.pow(Math.max(1, radius), 2);
+    } 
+    else if (req.type === 'line') {
+        if (source) {
+            const dx = startX - source.x;
+            const dy = startY - source.y;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return false;
+            const dot = ((x - source.x) * dx + (y - source.y) * dy) / lenSq;
+            if (dot >= 0 && dot <= (radius / Math.sqrt(lenSq))) { 
+                const projX = source.x + dot * dx;
+                const projY = source.y + dot * dy;
+                const distToLine = Math.sqrt((x - projX)**2 + (y - projY)**2);
+                return distToLine <= 0.8;
+            }
+            return false;
+        } else {
+            return (Math.abs(x - startX) === 0 && Math.abs(y - startY) <= radius) || (Math.abs(y - startY) === 0 && Math.abs(x - startX) <= radius);
+        }
+    }
+    else if (req.type === 'cone') {
+        if (source) {
+            const dx = startX - source.x;
+            const dy = startY - source.y;
+            if (x === source.x && y === source.y) return false;
+            const distSq = (x - source.x)**2 + (y - source.y)**2;
+            if (distSq <= radius**2) {
+                const angleCenter = Math.atan2(dy, dx);
+                const angleTile = Math.atan2(y - source.y, x - source.x);
+                let diff = Math.abs(angleCenter - angleTile);
+                if (diff > Math.PI) diff = 2 * Math.PI - diff;
+                return diff <= Math.PI / 4;
+            }
+            return false;
+        } else {
+            const dist = Math.max(Math.abs(x - startX), Math.abs(y - startY)); 
+            return dist <= Math.ceil(radius / 2);
+        }
+    }
+    else {
+        const dist = Math.max(Math.abs(x - startX), Math.abs(y - startY)); 
+        return dist <= Math.max(1, Math.ceil(radius / 2));
+    }
 };
 
 const getSpeedInCases = (combatant: any) => {
@@ -38,7 +102,7 @@ const getHpValue = (hpData: any) => {
   return isNaN(val) ? 1 : val;
 };
 
-export default function MapTab({ campaign, id }: { campaign: any, id: string }) {
+export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { campaign: any, id: string, aoeRequest?: any, setAoeRequest?: any }) {
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [characters, setCharacters] = useState<any[]>([]);
@@ -53,6 +117,7 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
   const [pings, setPings] = useState<{x: number, y: number, id: string, color: string}[]>([]);
   const pingChannelRef = useRef<any>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [hoverPos, setHoverPos] = useState<{x: number, y: number} | null>(null);
 
   useEffect(() => {
     const fetchMaps = async () => {
@@ -435,20 +500,45 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                       if (dist === 0) isSelf = true;
                     }
 
-                    const tileBg = isSelf 
-                      ? "bg-blue-500/40 border-blue-400 z-10" 
-                      : isReachable 
-                        ? "bg-emerald-500/30 border-emerald-500/50 z-0" 
-                        : "border-white/5 z-0";
+                    // --- GESTION DU GABARIT DE ZONE (AoE) ---
+                    let isWithinAoE = false;
+                    if (aoeRequest && hoverPos) {
+                      isWithinAoE = isTileInAoE(hoverPos.x, hoverPos.y, x, y, aoeRequest);
+                    }
+
+                    let isWithinRangeLimit = false;
+                    if (aoeRequest && aoeRequest.maxRange && aoeRequest.source) {
+                      const distToSrc = Math.abs(x - aoeRequest.source.x) + Math.abs(y - aoeRequest.source.y);
+                      if (distToSrc <= aoeRequest.maxRange) {
+                        isWithinRangeLimit = true;
+                      }
+                    }
+
+                    const tileBg = (aoeRequest && isWithinAoE) 
+                      ? "bg-red-500/50 border-red-500 z-40 animate-pulse cursor-crosshair" 
+                      : (aoeRequest && isWithinRangeLimit)
+                        ? "bg-yellow-500/10 border-yellow-500/30 cursor-crosshair"
+                        : isSelf && !aoeRequest
+                          ? "bg-blue-500/40 border-blue-400 z-10 hover:bg-white/20" 
+                          : isReachable && !aoeRequest
+                            ? "bg-emerald-500/30 border-emerald-500/50 z-0 hover:bg-white/20" 
+                            : "border-white/5 z-0 hover:bg-white/20";
 
                     return (
                       <div 
                         key={i} 
                         onMouseDown={(e) => {
-                          if (e.shiftKey) {
-                            handlePing(x, y);
+                          if (aoeRequest) {
+                            const hitTokens = currentTokens.filter((t: any) => {
+                               return isTileInAoE(x, y, t.x, t.y, aoeRequest);
+                            });
+                            aoeRequest.resolve(hitTokens);
+                            setAoeRequest(null);
                             return;
                           }
+
+                          if (e.shiftKey) { handlePing(x, y); return; }
+
                           if (fogMode !== "off") {
                             isDrawing.current = true;
                             handleFogDraw(x, y);
@@ -457,11 +547,15 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                           }
                         }}
                         onMouseEnter={() => {
+                          if (aoeRequest) setHoverPos({x, y});
                           if (fogMode !== "off" && isDrawing.current) {
                             handleFogDraw(x, y);
                           }
                         }}
-                        className={`border transition-colors relative ${tileBg} ${fogMode === "off" ? "hover:bg-white/20 cursor-pointer" : ""}`}
+                        onMouseLeave={() => {
+                          if (aoeRequest) setHoverPos(null);
+                        }}
+                        className={`border transition-colors relative ${tileBg} ${fogMode === "off" && !aoeRequest ? "hover:bg-white/20 cursor-pointer" : ""}`}
                       >
                         {tilePings.map(ping => (
                           <div key={ping.id} className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none">
@@ -494,7 +588,7 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                 </div>
 
                 {/* AJOUT DU CANVAS DE MASQUAGE DU BROUILLARD ICI */}
-                <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[60]" />
+                <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[45]" />
 
               </div>
             </div>
@@ -507,7 +601,7 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
       </div>
 
       {currentImageUrl && (
-        <div className="absolute bottom-8 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[100]">
+        <div className="absolute bottom-8 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[45]">
           <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">-</button>
           <span className="text-sm font-bold text-slate-300 w-12 text-center">{zoomLevel}%</span>
           <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">+</button>

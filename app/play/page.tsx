@@ -13,8 +13,8 @@ import SkillsTab from "../components/play/SkillsTab";
 import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
-import LevelUpModal from "../components/play/LevelUpModal"; 
-import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine"; 
+import LevelUpModal from "../components/play/LevelUpModal";
+import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
 
 const CLASS_MAP: Record<string, string> = {
@@ -27,17 +27,17 @@ function PlayContent() {
   const searchParams = useSearchParams();
   const urlCharId = searchParams ? searchParams.get("id") : null;
 
-  const { 
-    id, campaign_id, name, level, hp, stats, inventory, xp, 
+  const {
+    id, campaign_id, name, level, hp, stats, inventory, xp,
     class: characterClass, heal, addDiceLog, applyLevelUp, addItem, removeItem, addSpell, loadCharacter
   } = useCharacterStore();
-  
+
   const [activeTab, setActiveTab] = useState<Tab>('fiche');
   const [rollCondition, setRollCondition] = useState<RollCondition>('normal');
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  
+
   const [campaign, setCampaign] = useState<any>(null);
   const [selectedDetail, setSelectedDetail] = useState<any>(null);
   const [campaignLogs, setCampaignLogs] = useState<any[]>([]);
@@ -48,6 +48,13 @@ function PlayContent() {
   const [logsOpen, setLogsOpen] = useState(false);
   const [hasAttacked, setHasAttacked] = useState(false);
   const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
+  const [aoeRequest, setAoeRequest] = useState<any>(null);
+
+  const requestAoETargets = (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number) => {
+    return new Promise<any[]>((resolve) => {
+      setAoeRequest({ type, sizeCases, resolve, source: sourceToken, maxRange: maxRangeCases });
+    });
+  };
 
   const totalWeight = inventory.reduce((sum: any, item: any) => sum + (item.weight || 0), 0);
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
@@ -57,24 +64,24 @@ function PlayContent() {
 
   useEffect(() => {
     const initFetch = async () => {
-       const { data: { user } } = await supabase.auth.getUser();
-       if (!user) return;
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
 
-       if (urlCharId) {
-         const { data: char } = await supabase.from('characters').select('*').eq('id', urlCharId).eq('user_id', user.id).single();
-         if (char) loadCharacter(char);
-       } else {
-         const { data: char } = await supabase.from('characters').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).single();
-         if (char) loadCharacter(char);
-       }
+      if (urlCharId) {
+        const { data: char } = await supabase.from('characters').select('*').eq('id', urlCharId).eq('user_id', user.id).single();
+        if (char) loadCharacter(char);
+      } else {
+        const { data: char } = await supabase.from('characters').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1).single();
+        if (char) loadCharacter(char);
+      }
     };
     initFetch();
   }, [loadCharacter, urlCharId]);
 
   useEffect(() => {
     if (!campaign_id) return;
-    supabase.from('campaigns').select('*').eq('id', campaign_id).single().then(({data}) => setCampaign(data));
-    supabase.from('campaign_logs').select('*').eq('campaign_id', campaign_id).order('created_at', { ascending: false }).limit(100).then(({data}) => setCampaignLogs(data || []));
+    supabase.from('campaigns').select('*').eq('id', campaign_id).single().then(({ data }) => setCampaign(data));
+    supabase.from('campaign_logs').select('*').eq('campaign_id', campaign_id).order('created_at', { ascending: false }).limit(100).then(({ data }) => setCampaignLogs(data || []));
 
     const campChannel = supabase.channel(`camp-${campaign_id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${campaign_id}` }, (p) => {
@@ -107,7 +114,7 @@ function PlayContent() {
   }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
 
   useEffect(() => {
-    if (!id) return; 
+    if (!id) return;
     const characterChannel = supabase.channel(`character-updates-${id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'characters', filter: `id=eq.${id}` }, (payload) => { loadCharacter(payload.new); })
       .subscribe();
@@ -158,21 +165,21 @@ function PlayContent() {
   const handleEndTurn = async () => {
     if (!campaign?.combat_state || !campaign_id) return;
     setIsActionPending(true);
-    
+
     const combatants = campaign.combat_state.combatants;
     const currentIndex = campaign.combat_state.turn_index;
     const currentActor = combatants[currentIndex];
-    
+
     let logsToAdd: string[] = [];
     let updatedCombatants = [...combatants];
-    
+
     if (currentActor && currentActor.id === id && currentActor.active_conditions?.length) {
-       const { kept, logs: saveLogs } = rollAutomaticSaves(currentActor, currentActor.active_conditions);
-       updatedCombatants[currentIndex] = { ...currentActor, active_conditions: kept };
-       logsToAdd.push(...saveLogs);
-       
-       await supabase.from("characters").update({ details: { ...useCharacterStore.getState().details, conditions: kept } }).eq("id", id);
-       useCharacterStore.setState({ conditions: kept });
+      const { kept, logs: saveLogs } = rollAutomaticSaves(currentActor, currentActor.active_conditions);
+      updatedCombatants[currentIndex] = { ...currentActor, active_conditions: kept };
+      logsToAdd.push(...saveLogs);
+
+      await supabase.from("characters").update({ details: { ...useCharacterStore.getState().details, conditions: kept } }).eq("id", id);
+      useCharacterStore.setState({ conditions: kept });
     }
 
     const nextIndex = (currentIndex + 1) % updatedCombatants.length;
@@ -182,14 +189,14 @@ function PlayContent() {
     const newState = { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants };
     const nextActor = newState.combatants[nextIndex];
     setCampaign({ ...campaign, combat_state: newState });
-    
+
     await supabase.from("campaigns").update({ combat_state: newState }).eq("id", campaign_id);
-    
+
     if (nextIndex === 0) logsToAdd.push(`🔔 -- DÉBUT DU ROUND ${currentRound} -- C'est à ${nextActor.name}.`);
     else logsToAdd.push(`🔔 Fin du tour de ${name}. C'est à ${nextActor.name} !`);
-    
+
     for (const msg of logsToAdd) await supabase.from("campaign_logs").insert({ campaign_id, message: msg });
-    
+
     setIsActionPending(false);
   };
 
@@ -199,10 +206,10 @@ function PlayContent() {
     const isSpell = item.type === "Spells";
     const newStash = [...campaign.shared_inventory];
     newStash.splice(idx, 1);
-    
+
     if (isSpell) await addSpell(item);
-    else await addItem(item); 
-    
+    else await addItem(item);
+
     await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', campaign_id);
     const logMsg = isSpell ? `📢 ${name} a recopié le sort [${item.name}] depuis le coffre vers son grimoire.` : `📢 ${name} a pris l'objet [${item.name}] dans le coffre.`;
     await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
@@ -213,49 +220,54 @@ function PlayContent() {
   const handleWeaponAttack = async (weapon: any) => {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour pour attaquer !");
     if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà fait une action d'attaque ce tour-ci !");
-    if (!targetId) return alert("Veuillez cibler un ennemi dans la timeline !");
-    
-    const target = campaign?.combat_state?.combatants?.find((c: any) => c.id === targetId);
-    if (!target) return alert("Cible introuvable.");
 
     const currentTokens = campaign?.map_state?.tokens || [];
     const myToken = currentTokens.find((t: any) => t.id === id);
-    const targetToken = currentTokens.find((t: any) => t.id === targetId);
 
     const descText = (weapon.data?.desc || []).join(" ") + " " + (weapon.desc || "");
-    const maxRange = extractRangeInCases(descText);
+    const normalRange = weapon.data?.range?.normal;
+    const maxRange = normalRange ? Math.max(1, Math.ceil(normalRange / 5)) : extractRangeInCases(descText);
 
-    if (myToken && targetToken) {
-      const distance = Math.abs(myToken.x - targetToken.x) + Math.abs(myToken.y - targetToken.y);
-      if (distance > maxRange) {
-        if (!confirm(`🚫 Hors de portée !\nLa cible est à ${distance} cases, mais la portée max de cette attaque/sort est de ${maxRange} cases.\n\nVoulez-vous quand même forcer l'attaque ?`)) {
-          return;
-        }
-      }
-    }
+    let targetsToHit: any[] = [];
 
-    let targetsToHit = [target];
     if (isAoEAttack(descText)) {
-      if (confirm(`💥 Attaque de Zone (AoE) détectée !\nVoulez-vous cibler toutes les entités proches de la cible principale ?`)) {
-        if (targetToken) {
-          targetsToHit = campaign.combat_state.combatants.filter((c: any) => {
-            const t = currentTokens.find((tok: any) => tok.id === c.id);
-            if (!t) return false;
-            const dist = Math.abs(t.x - targetToken.x) + Math.abs(t.y - targetToken.y);
-            return dist <= 3; 
-          });
-        } else {
-          alert("Pions absents de la carte, AoE appliquée uniquement à la cible principale.");
+      const loweredDesc = descText.toLowerCase();
+      let aoeType = 'circle';
+      if (loweredDesc.includes('cone') || loweredDesc.includes('cône')) aoeType = 'cone';
+      else if (loweredDesc.includes('cube') || loweredDesc.includes('square')) aoeType = 'cube';
+      else if (loweredDesc.includes('line') || loweredDesc.includes('ligne')) aoeType = 'line';
+
+      let aoeSize = 20;
+      const sizeMatch = loweredDesc.match(/(\d+)(?:-|\s)?(foot|ft|feet|mètres|mètre|m)(?:\b|\s|\.|,)/i);
+      if (sizeMatch) {
+        aoeSize = parseInt(sizeMatch[1]);
+        const unit = sizeMatch[2].toLowerCase();
+        if (unit.startsWith('m')) {
+          aoeSize = Math.round(aoeSize * 3.28);
         }
       }
+      const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
+
+      alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer l'attaque de zone (${aoeSize} ft).`);
+
+      const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
+      targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
+    } else {
+      alert(`🎯 CIBLAGE ACTIVÉ :\nCliquez sur un jeton ennemi sur la carte (Portée max: ${maxRange * 5} ft).`);
+      const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
+      targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
     }
+
+    targetsToHit = targetsToHit.filter(t => t.id !== id);
+
+    if (targetsToHit.length === 0) return;
 
     const propertiesArray = weapon.data?.properties || weapon.properties || [];
     const propsString = JSON.stringify(propertiesArray).toLowerCase();
     const isFinesse = propsString.includes("finesse");
     const isRanged = propsString.includes("range") || weapon.data?.weapon_range === "Ranged" || weapon.weapon_range === "Ranged";
 
-    let statToUse = stats.str; let statName = "str"; 
+    let statToUse = stats.str; let statName = "str";
     if (isRanged && !isFinesse) { statToUse = stats.dex; statName = "dex"; }
     else if (isFinesse && stats.dex > stats.str) { statToUse = stats.dex; statName = "dex"; }
 
@@ -273,10 +285,10 @@ function PlayContent() {
     const attackBonus = mod + prof;
 
     const { baseRoll } = rollD20Condition(finalRollCondition);
-    setRollCondition('normal'); 
+    setRollCondition('normal');
 
     const totalHit = baseRoll + attackBonus;
-    
+
     let logMsg = `⚔️ ${name} attaque avec [${weapon.name}]. Jet: ${baseRoll}+${attackBonus}=${totalHit}.\n`;
     let updatedCombatants = [...campaign.combat_state.combatants];
     let gainedXp = 0;
@@ -284,16 +296,16 @@ function PlayContent() {
 
     for (const tgt of targetsToHit) {
       const targetAC = tgt.ac || 10;
-      
+
       if (baseRoll === 20 || totalHit >= targetAC) {
         let diceCount = 1, face = 6;
         const damageStr = weapon.data?.damage?.damage_dice || weapon.damage?.damage_dice || "";
         const dmgMatch = damageStr.match(/(\d+)d(\d+)/);
         if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
-        if (baseRoll === 20) diceCount *= 2; 
+        if (baseRoll === 20) diceCount *= 2;
 
         let damage = 0;
-        for(let i=0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
+        for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
         damage = Math.max(0, damage + mod);
 
         const engineBonusDamage = getDamageBonus(activeConds, damageType);
@@ -304,20 +316,20 @@ function PlayContent() {
         updatedCombatants = updatedCombatants.map((c: any) => {
           if (c.id === tgt.id) {
             if (c.is_monster) {
-               const newHp = Math.max(0, c.hp - damage);
-               if (newHp === 0) { anyMonsterKilled = true; gainedXp += (c.xp || 0); }
-               return { ...c, hp: newHp };
+              const newHp = Math.max(0, c.hp - damage);
+              if (newHp === 0) { anyMonsterKilled = true; gainedXp += (c.xp || 0); }
+              return { ...c, hp: newHp };
             } else {
-               return { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
+              return { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
             }
           }
           return c;
         });
 
         if (!tgt.is_monster) {
-           await supabase.from('characters').select('hp').eq('id', tgt.id).single().then(async ({data}) => {
-             if (data) await supabase.from('characters').update({ hp: { ...data.hp, current: Math.max(0, data.hp.current - damage) } }).eq('id', tgt.id);
-           });
+          await supabase.from('characters').select('hp').eq('id', tgt.id).single().then(async ({ data }) => {
+            if (data) await supabase.from('characters').update({ hp: { ...data.hp, current: Math.max(0, data.hp.current - damage) } }).eq('id', tgt.id);
+          });
         }
       } else {
         logMsg += `🛡️ Raté sur ${tgt.name} (CA: ${targetAC}). `;
@@ -335,20 +347,20 @@ function PlayContent() {
     const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
     if (aliveMonsters.length === 0 && campaign?.in_combat) {
       logMsg += `\n🏆 Victoire ! FIN DU COMBAT.`;
-      await supabase.from('campaigns').update({ 
-        combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants }, 
-        in_combat: false 
+      await supabase.from('campaigns').update({
+        combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants },
+        in_combat: false
       }).eq('id', campaign_id);
     } else {
       const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
       let currentRound = campaign.combat_state.round || 1;
       if (nextIndex === 0) currentRound++;
-      
-      await supabase.from('campaigns').update({ 
-        combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants } 
+
+      await supabase.from('campaigns').update({
+        combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants }
       }).eq('id', campaign_id);
     }
-    
+
     setHasAttacked(true);
     addDiceLog(logMsg);
   };
@@ -359,9 +371,9 @@ function PlayContent() {
       const itemData = item.data || {};
       let smartDesc = itemData.desc || itemData.description;
       if (!smartDesc || smartDesc.length === 0) {
-         if (itemData.damage?.damage_dice) smartDesc = [`Arme : ${itemData.damage.damage_dice} dégâts`];
-         else if (itemData.armor_class) smartDesc = [`Armure : CA ${itemData.armor_class.base}`];
-         else smartDesc = ["Équipement standard."];
+        if (itemData.damage?.damage_dice) smartDesc = [`Arme : ${itemData.damage.damage_dice} dégâts`];
+        else if (itemData.armor_class) smartDesc = [`Armure : CA ${itemData.armor_class.base}`];
+        else smartDesc = ["Équipement standard."];
       }
       addItem({ id: item.id, name: item.name, weight: itemData.weight || 0, isEquipped: false, description: smartDesc, data: itemData } as any);
       setActiveTab('fiche'); setSelectedDetail(null);
@@ -383,7 +395,7 @@ function PlayContent() {
         <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-sm font-bold shadow-lg">{logsOpen ? "Cacher" : "📜 Journal"}</button>
       </div>
 
-      {pendingLevelUp && <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} onCancel={() => setPendingLevelUp(null)} />}      
+      {pendingLevelUp && <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} onCancel={() => setPendingLevelUp(null)} />}
       {selectedDetail && <ItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} activeTab={activeTab} campaign_id={campaign_id} handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} handleAddItemFromCompendium={handleAddItemFromCompendium} />}
 
       <section className="flex-1 p-4 md:p-8 flex flex-col gap-4 relative z-10 w-full h-full overflow-hidden">
@@ -410,12 +422,12 @@ function PlayContent() {
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (
-              <SearchTab activeTab={activeTab} characterClass={characterClass} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />
-          )}          
+            <SearchTab activeTab={activeTab} characterClass={characterClass} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />
+          )}
         </div>
       </section>
 
