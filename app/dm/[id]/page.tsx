@@ -132,7 +132,7 @@ export default function DMDashboard() {
       combatState = { combatants: combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0), turn_index: 0, round: 1 };
     }
     await supabase.from("campaigns").update({ in_combat: inCombat, combat_state: combatState }).eq("id", id);
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 Le MD a ${inCombat ? "LANCÉ LE COMBAT (Round 1) ⚔️" : "TERMINÉ LE COMBAT 🕊️"}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: ` 👑 Le MD a ${inCombat ? "LANCÉ LE COMBAT (Round 1) ⚔️" : "TERMINÉ LE COMBAT 🕊️"}` });
     setIsActionPending(false);
   };
 
@@ -532,7 +532,7 @@ export default function DMDashboard() {
 
   const handleSendLog = async () => {
     if (!dmMessage.trim()) return;
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 MD: ${dmMessage}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🤴🏻 MD: ${dmMessage}` });
     setDmMessage("");
   };
 
