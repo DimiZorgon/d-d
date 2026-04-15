@@ -12,8 +12,8 @@ export default function SidebarLogs({
 }: any) {
   const [tab, setTab] = useState<"system" | "chat">("system");
 
-  const chatLogs = (campaignLogs || []).filter((l: any) => l.message.startsWith("🗣️") || l.message.startsWith("📢"));
-  const systemLogs = (campaignLogs || []).filter((l: any) => !l.message.startsWith("🗣️") && !l.message.startsWith("📢"));
+  const chatLogs = (campaignLogs || []).filter((l: any) => l.message.startsWith("🗣️") || l.message.startsWith("📢") || l.message.startsWith("🤴🏻"));
+  const systemLogs = (campaignLogs || []).filter((l: any) => !l.message.startsWith("🗣️") && !l.message.startsWith("📢") && !l.message.startsWith("🤴🏻"));
 
   const displayedLogs = tab === "chat" ? chatLogs : systemLogs;
 
