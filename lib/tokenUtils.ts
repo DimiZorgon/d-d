@@ -31,8 +31,7 @@ export const getTokenImage = (name: string, id: string = "default", isMonster: b
     const fileName = matches[variantIndex];
     
     // 3. On génère l'URL directement depuis Supabase !
-    // (Note : Si ton bucket s'appelle "tokens" avec un 's', modifie le mot ci-dessous)
-    const { data } = supabase.storage.from('token').getPublicUrl(fileName);
+    const { data } = supabase.storage.from('tokens').getPublicUrl(fileName);
     
     return data.publicUrl;
   }
