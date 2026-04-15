@@ -44,7 +44,6 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
   const [zoomLevel, setZoomLevel] = useState(100);
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
 
-  // NOUVEAU : État et référence pour le système de Ping
   const [pings, setPings] = useState<{x: number, y: number, id: string, color: string}[]>([]);
   const pingChannelRef = useRef<any>(null);
 
@@ -64,14 +63,12 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
     return () => { supabase.removeChannel(sub); };
   }, [campaign?.id]);
 
-  // NOUVEAU : Écouteur en temps réel pour les Pings (Broadcast)
   useEffect(() => {
     if (!campaign?.id) return;
     pingChannelRef.current = supabase.channel(`map-pings-${campaign.id}`)
       .on('broadcast', { event: 'ping' }, (payload) => {
         const newPing = payload.payload;
         setPings((prev) => [...prev, newPing]);
-        // Disparition automatique après 2s
         setTimeout(() => {
           setPings((prev) => prev.filter(p => p.id !== newPing.id));
         }, 2000);
@@ -81,19 +78,16 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
     return () => { supabase.removeChannel(pingChannelRef.current); };
   }, [campaign?.id]);
 
-  // NOUVEAU : Fonction pour émettre un ping
   const handlePing = (x: number, y: number) => {
     const pingId = Date.now().toString() + Math.random().toString();
-    const color = 'bg-blue-500'; // Le Joueur fait des pings Bleus
+    const color = 'bg-blue-500'; 
     const payload = { x, y, id: pingId, color };
 
-    // Ajout local instantané
     setPings((prev) => [...prev, payload]);
     setTimeout(() => {
       setPings((prev) => prev.filter(p => p.id !== pingId));
     }, 2000);
 
-    // Envoi aux autres joueurs (Broadcast)
     if (pingChannelRef.current) {
       pingChannelRef.current.send({
         type: 'broadcast',
@@ -151,13 +145,41 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
     }
 
     let updatedFog = currentMapState.fog || [];
+    let newlyClearedFog: string[] = [];
+
+    // Le joueur dissipe le brouillard
+    const oldFog = [...updatedFog];
     updatedFog = updatedFog.filter((fKey: string) => {
       const [fx, fy] = fKey.split('-').map(Number);
       const distToFog = Math.abs(fx - x) + Math.abs(fy - y);
       return distToFog > maxCases; 
     });
+    newlyClearedFog = oldFog.filter(k => !updatedFog.includes(k));
 
-    await supabase.from('campaigns').update({ map_state: { ...currentMapState, tokens: newTokens, fog: updatedFog } }).eq('id', campaign.id);
+    let updatedCombatants = campaign?.combat_state?.combatants || [];
+    let combatantsChanged = false;
+
+    // NOUVEAU : Auto-révélation des monstres cachés
+    updatedCombatants = updatedCombatants.map((c: any) => {
+      if (c.is_monster && c.is_hidden) {
+        const mToken = newTokens.find((t: any) => t.id === c.id);
+        if (mToken) {
+           const mKey = `${mToken.x}-${mToken.y}`;
+           if (newlyClearedFog.includes(mKey)) {
+             combatantsChanged = true;
+             return { ...c, is_hidden: false };
+           }
+        }
+      }
+      return c;
+    });
+
+    const updates: any = { map_state: { ...currentMapState, tokens: newTokens, fog: updatedFog } };
+    if (combatantsChanged) {
+      updates.combat_state = { ...campaign.combat_state, combatants: updatedCombatants };
+    }
+
+    await supabase.from('campaigns').update(updates).eq('id', campaign.id);
     setSelectedTokenId(null); 
   };
 
@@ -237,6 +259,9 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
 
                     const isFogged = fog.includes(`${x}-${y}`);
                     const tilePings = pings.filter(p => p.x === x && p.y === y);
+                    
+                    // NOUVEAU : Statut caché du monstre
+                    const isHiddenMonster = combatantInfo?.is_monster && campaign?.combat_state?.combatants?.find((c:any) => c.id === combatantInfo.id)?.is_hidden;
 
                     let isReachable = false;
                     let isSelf = false;
@@ -259,7 +284,6 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                       <div 
                         key={i} 
                         onClick={(e) => {
-                          // NOUVEAU : Maj + Clic déclenche le Ping (prioritaire)
                           if (e.shiftKey) {
                             handlePing(x, y);
                             return;
@@ -268,7 +292,6 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                         }} 
                         className={`border transition-colors relative ${tileBg}`}
                       >
-                        {/* ANIMATION DU PING */}
                         {tilePings.map(ping => (
                           <div key={ping.id} className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none">
                             <div className={`absolute w-full h-full rounded-full opacity-75 animate-ping ${ping.color}`}></div>
@@ -276,7 +299,8 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                           </div>
                         ))}
 
-                        {combatantInfo && !isFogged && (
+                        {/* NOUVEAU : On cache totalement le token si isHiddenMonster est vrai ! */}
+                        {combatantInfo && !isFogged && !isHiddenMonster && (
                           <div 
                             className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500 hover:scale-110 z-20' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} 
                             title={combatantInfo.name}

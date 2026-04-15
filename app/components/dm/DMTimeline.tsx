@@ -8,6 +8,7 @@ export default function DMTimeline({
   nextTurn,
   updateMonsterHp,
   removeMonster,
+  toggleMonsterVisibility,
   openMonsterDetail
 }: any) {
   if (!campaign?.combat_state?.combatants || campaign.combat_state.combatants.length === 0) return null;
@@ -44,8 +45,8 @@ export default function DMTimeline({
               } ${isTargeted ? 'ring-2 ring-yellow-400 ring-offset-2 ring-offset-slate-950' : ''}`}
             >
               <div className="flex justify-between items-start mb-1">
-                <span className={`font-black text-base truncate pr-2 ${c.is_monster ? 'text-red-400' : 'text-sky-400'}`}>
-                  {c.name}
+                <span className={`font-black text-base truncate pr-2 flex items-center gap-1 ${c.is_monster ? 'text-red-400' : 'text-sky-400'}`}>
+                  {c.is_hidden && <span title="Caché aux joueurs">🙈</span>} {c.name}
                 </span>
                 <span className="bg-slate-950 text-slate-400 text-xs px-2 py-0.5 rounded border border-slate-700 font-mono shadow-inner">
                   {c.initiative}
@@ -91,14 +92,22 @@ export default function DMTimeline({
               </div>
 
               {c.is_monster ? (
-                <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-700/50">
-                  <button 
-                    onClick={(e) => { e.stopPropagation(); openMonsterDetail(c); }} 
-                    className="bg-blue-900/50 hover:bg-blue-700 text-blue-300 text-xs font-bold px-2 py-1 rounded-md border border-blue-700/50 transition-colors"
-                    title="Ouvrir la fiche du monstre"
-                  >
-                    🔍 STATS
-                  </button>
+                <div className="flex items-center justify-between gap-1 mt-2 pt-2 border-t border-slate-700/50">
+                  <div className="flex gap-1">
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); openMonsterDetail(c); }} 
+                      className="bg-blue-900/50 hover:bg-blue-700 text-blue-300 text-xs font-bold px-2 py-1 rounded-md border border-blue-700/50 transition-colors"
+                    >
+                      🔍 STATS
+                    </button>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); toggleMonsterVisibility(c.id); }} 
+                      className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold px-2 py-1 rounded-md border border-slate-600 transition-colors"
+                      title={c.is_hidden ? "Révéler aux joueurs" : "Cacher aux joueurs"}
+                    >
+                      {c.is_hidden ? '🙈' : '👁️'}
+                    </button>
+                  </div>
                   <div className="flex items-center bg-slate-950 rounded-lg p-0.5 border border-slate-700">
                     <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, -1); }} className="text-red-500 font-black w-6 h-6 flex items-center justify-center hover:bg-slate-800 rounded-md">-</button>
                     <span className={`text-xs font-mono font-black w-7 text-center ${displayHp <= 0 ? 'text-red-600' : 'text-white'}`}>{displayHp}</span>

@@ -11,6 +11,7 @@ export default function TabCampaign({
   nextTurn,
   updateMonsterHp,
   removeMonster,
+  toggleMonsterVisibility,
   handleMonsterAttack,
   openMonsterDetail
 }: any) {
@@ -42,6 +43,7 @@ export default function TabCampaign({
                 nextTurn={nextTurn} 
                 updateMonsterHp={updateMonsterHp} 
                 removeMonster={removeMonster} 
+                toggleMonsterVisibility={toggleMonsterVisibility}
                 handleMonsterAttack={handleMonsterAttack} 
                 openMonsterDetail={openMonsterDetail} 
               />
@@ -69,7 +71,12 @@ export default function TabCampaign({
                     <p className="text-[10px] text-slate-500 font-mono">PV: {displayHp}/{m.max_hp} • CA: {m.ac}</p>
                   </div>
                   {!campaign?.in_combat && (
-                    <button onClick={() => removeMonster(m.id)} className="text-red-500 hover:text-white font-black text-sm px-2">×</button>
+                    <div className="flex gap-3 items-center">
+                      <button onClick={() => toggleMonsterVisibility(m.id)} className="text-slate-400 hover:text-white text-lg" title={m.is_hidden ? "Caché aux joueurs" : "Visible"}>
+                        {m.is_hidden ? '🙈' : '👁️'}
+                      </button>
+                      <button onClick={() => removeMonster(m.id)} className="text-red-500 hover:text-white font-black text-xl px-2">×</button>
+                    </div>
                   )}
                 </div>
               );

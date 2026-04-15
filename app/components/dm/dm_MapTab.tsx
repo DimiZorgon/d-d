@@ -50,7 +50,6 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
   const [localFog, setLocalFog] = useState<string[]>([]);
   const isDrawing = useRef(false);
 
-  // NOUVEAU : État et référence pour le système de Ping
   const [pings, setPings] = useState<{x: number, y: number, id: string, color: string}[]>([]);
   const pingChannelRef = useRef<any>(null);
 
@@ -88,14 +87,12 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
     }
   }, [campaign?.map_state?.fog]);
 
-  // NOUVEAU : Écouteur en temps réel pour les Pings (Broadcast)
   useEffect(() => {
     if (!id) return;
     pingChannelRef.current = supabase.channel(`map-pings-${id}`)
       .on('broadcast', { event: 'ping' }, (payload) => {
         const newPing = payload.payload;
         setPings((prev) => [...prev, newPing]);
-        // Le ping s'efface tout seul après 2 secondes
         setTimeout(() => {
           setPings((prev) => prev.filter(p => p.id !== newPing.id));
         }, 2000);
@@ -105,19 +102,16 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
     return () => { supabase.removeChannel(pingChannelRef.current); };
   }, [id]);
 
-  // NOUVEAU : Fonction pour émettre un ping
   const handlePing = (x: number, y: number) => {
     const pingId = Date.now().toString() + Math.random().toString();
-    const color = 'bg-red-500'; // Le MD fait des pings Rouges
+    const color = 'bg-red-500'; 
     const payload = { x, y, id: pingId, color };
 
-    // Ajout local instantané
     setPings((prev) => [...prev, payload]);
     setTimeout(() => {
       setPings((prev) => prev.filter(p => p.id !== pingId));
     }, 2000);
 
-    // Envoi aux autres joueurs (Broadcast)
     if (pingChannelRef.current) {
       pingChannelRef.current.send({
         type: 'broadcast',
@@ -217,10 +211,13 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
     const combatantInfo = allEntities.find((c: any) => c.id === selectedTokenId);
     const maxCases = getSpeedInCases(combatantInfo);
 
+    let isRemoving = false;
+
     if (existingTokenIndex >= 0) {
       const existing = newTokens[existingTokenIndex];
       if (existing.x === x && existing.y === y) {
         newTokens.splice(existingTokenIndex, 1);
+        isRemoving = true;
       } else {
         const dist = Math.abs(x - existing.x) + Math.abs(y - existing.y);
 
@@ -234,14 +231,44 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
     }
 
     let updatedFog = currentMapState.fog || [];
-    updatedFog = updatedFog.filter((fKey: string) => {
-      const [fx, fy] = fKey.split('-').map(Number);
-      const distToFog = Math.abs(fx - x) + Math.abs(fy - y);
-      return distToFog > maxCases; 
+    let newlyClearedFog: string[] = [];
+
+    // NOUVEAU : Seuls les Joueurs dissipent le brouillard (et seulement lors d'un déplacement)
+    if (!combatantInfo?.is_monster && !isRemoving) {
+      const oldFog = [...updatedFog];
+      updatedFog = updatedFog.filter((fKey: string) => {
+        const [fx, fy] = fKey.split('-').map(Number);
+        const distToFog = Math.abs(fx - x) + Math.abs(fy - y);
+        return distToFog > maxCases; 
+      });
+      newlyClearedFog = oldFog.filter(k => !updatedFog.includes(k));
+    }
+
+    let updatedCombatants = campaign?.combat_state?.combatants || [];
+    let combatantsChanged = false;
+
+    // NOUVEAU : Auto-révéler les monstres qui étaient dans le brouillard nouvellement dissipé
+    updatedCombatants = updatedCombatants.map((c: any) => {
+      if (c.is_monster && c.is_hidden) {
+        const mToken = newTokens.find((t: any) => t.id === c.id);
+        if (mToken) {
+           const mKey = `${mToken.x}-${mToken.y}`;
+           if (newlyClearedFog.includes(mKey)) {
+             combatantsChanged = true;
+             return { ...c, is_hidden: false };
+           }
+        }
+      }
+      return c;
     });
 
+    const updates: any = { map_state: { ...currentMapState, tokens: newTokens, fog: updatedFog } };
+    if (combatantsChanged) {
+      updates.combat_state = { ...campaign.combat_state, combatants: updatedCombatants };
+    }
+
     setLocalFog(updatedFog);
-    await supabase.from('campaigns').update({ map_state: { ...currentMapState, tokens: newTokens, fog: updatedFog } }).eq('id', id);
+    await supabase.from('campaigns').update(updates).eq('id', id);
     setSelectedTokenId(null);
   };
 
@@ -312,6 +339,8 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
           <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2 border-b border-slate-700 pb-2">Entités</h3>
           {allEntities.map((ent: any) => {
             const entityImage = ent.avatar_url || getTokenImage(ent.name, ent.id, ent.is_monster);
+            const isHiddenMonster = ent.is_monster && campaign?.combat_state?.combatants?.find((c:any) => c.id === ent.id)?.is_hidden;
+
             return (
               <div 
                 key={ent.id} 
@@ -321,7 +350,10 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                 <div className={`w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-slate-950 border ${ent.is_monster ? 'border-red-500/50' : 'border-blue-500/50'}`}>
                   {entityImage ? <img src={entityImage} className="w-full h-full object-cover" alt={ent.name} /> : <span className="text-lg">{ent.is_monster ? '👹' : '👤'}</span>}
                 </div>
-                <span className="truncate flex-1">{ent.name}</span>
+                <span className="truncate flex-1">
+                  {isHiddenMonster && <span title="Caché aux joueurs">🙈 </span>}
+                  {ent.name}
+                </span>
                 {ent.is_monster && ent.hp <= 0 && <span className="text-xs">💀</span>}
               </div>
             );
@@ -349,6 +381,9 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
 
                     const isFogged = localFog.includes(`${x}-${y}`);
                     const tilePings = pings.filter(p => p.x === x && p.y === y);
+                    
+                    // NOUVEAU : Récupération du statut caché
+                    const isHiddenMonster = combatantInfo?.is_monster && campaign?.combat_state?.combatants?.find((c:any) => c.id === combatantInfo.id)?.is_hidden;
 
                     let isReachable = false;
                     let isSelf = false;
@@ -368,7 +403,6 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                       <div 
                         key={i} 
                         onMouseDown={(e) => {
-                          // NOUVEAU : Maj + Clic déclenche le Ping (prioritaire)
                           if (e.shiftKey) {
                             handlePing(x, y);
                             return;
@@ -387,7 +421,6 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                         }}
                         className={`border transition-colors relative ${tileBg} ${fogMode === "off" ? "hover:bg-white/20 cursor-pointer" : ""}`}
                       >
-                        {/* ANIMATION DU PING */}
                         {tilePings.map(ping => (
                           <div key={ping.id} className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none">
                             <div className={`absolute w-full h-full rounded-full opacity-75 animate-ping ${ping.color}`}></div>
@@ -398,7 +431,9 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                         {isFogged && <div className="absolute inset-0 bg-black/70 z-30 pointer-events-none transition-opacity duration-300"></div>}
 
                         {combatantInfo && (
-                          <div className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} title={combatantInfo.name}>
+                          <div className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${isHiddenMonster ? 'ring-4 ring-purple-500 opacity-60' : ''}`} title={combatantInfo.name}>
+                            {isHiddenMonster && <div className="absolute -top-2 -right-2 text-[10px] bg-slate-900 rounded-full p-0.5 z-50">🙈</div>}
+
                             {combatantInfo.is_monster && combatantInfo.hp <= 0 ? (
                                <div className="w-full h-full flex items-center justify-center">💀</div>
                             ) : (
