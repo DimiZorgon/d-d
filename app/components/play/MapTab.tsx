@@ -46,6 +46,7 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
 
   const [pings, setPings] = useState<{x: number, y: number, id: string, color: string}[]>([]);
   const pingChannelRef = useRef<any>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!campaign?.id) return;
@@ -224,6 +225,44 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
   const gridX = currentMapState.gridX || 20;
   const gridY = currentMapState.gridY || 20;
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const cellW = 100;
+    const cellH = 100;
+    canvas.width = gridX * cellW;
+    canvas.height = gridY * cellH;
+
+    // Remplissage d'une brume très sombre (presque noire) opaque
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(10, 15, 30, 0.98)'; 
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let x = 0; x < gridX; x++) {
+      for (let y = 0; y < gridY; y++) {
+        if (!fog.includes(`${x}-${y}`)) { // On utilise `fog` ici (et pas `localFog`)
+          const cx = x * cellW + cellW / 2;
+          const cy = y * cellH + cellH / 2;
+          const radius = cellW * 0.85; 
+          
+          const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+          gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
+          gradient.addColorStop(0.5, 'rgba(0, 0, 0, 1)');
+          gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }, [fog, gridX, gridY]);
+
   useEffect(() => { setZoomLevel(100); }, [currentImageUrl]);
 
   const activeTokenOnMap = selectedTokenId ? currentTokens.find((t: any) => t.id === selectedTokenId) : null;
@@ -271,13 +310,15 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                       if (dist === 0) isSelf = true;
                     }
 
-                    let tileBg = "border-white/5 hover:bg-white/20 cursor-pointer";
+                    let tileBg = "border-white/5";
                     if (isFogged) {
-                      tileBg = "bg-slate-200/95 backdrop-blur-md border-slate-200 cursor-not-allowed z-50";
+                      tileBg += " cursor-not-allowed border-transparent z-50"; 
                     } else if (isSelf) {
-                      tileBg = "bg-blue-500/40 border-blue-400 z-10 cursor-pointer hover:bg-blue-500/60";
+                      tileBg += " bg-blue-500/40 border-blue-400 z-10 cursor-pointer hover:bg-blue-500/60";
                     } else if (isReachable) {
-                      tileBg = "bg-emerald-500/30 border-emerald-500/50 z-0 cursor-pointer hover:bg-emerald-500/50";
+                      tileBg += " bg-emerald-500/30 border-emerald-500/50 z-0 cursor-pointer hover:bg-emerald-500/50";
+                    } else {
+                      tileBg += " hover:bg-white/20 cursor-pointer z-0";
                     }
 
                     return (
@@ -327,6 +368,7 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
                     );
                   })}
                 </div>
+                <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[60]" />
               </div>
             </div>
           ) : (
@@ -335,8 +377,10 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
             </div>
           )}
 
-          {currentImageUrl && (
-            <div className="fixed bottom-24 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[100]">
+          
+        </div>
+        {currentImageUrl && (
+            <div className="absolute bottom-24 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[100]">
               <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">-</button>
               <span className="text-sm font-bold text-slate-300 w-12 text-center">{zoomLevel}%</span>
               <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">+</button>
@@ -344,7 +388,6 @@ export default function MapTab({ campaign, playerId }: { campaign: any, playerId
               <button onClick={() => setZoomLevel(100)} className="px-2 py-1 text-xs font-bold text-slate-400 hover:text-white transition-colors uppercase">Reset</button>
             </div>
           )}
-        </div>
 
         <div className="bg-slate-900 border-t border-slate-800 p-3 flex items-center gap-4 overflow-x-auto shrink-0 z-10 shadow-xl">
           <span className="text-xs font-black text-slate-500 uppercase tracking-widest whitespace-nowrap hidden md:block">Les Héros :</span>

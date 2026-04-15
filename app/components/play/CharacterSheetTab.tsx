@@ -4,6 +4,7 @@ import { calculateModifier, rollD20Condition, rollDice, calculateProficiencyBonu
 import { supabase } from "../../../lib/supabaseClient";
 import { XP_THRESHOLDS } from "./constants";
 import { getItemIcon, getSpellIcon } from "../../../lib/iconEngine";
+import MapTab from "./MapTab";
 import {
   RESOURCE_TO_CONDITION,
   CONDITIONS_DB,
@@ -523,19 +524,20 @@ export default function CharacterSheetTab({
         {/* SAC À DOS */}
         <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
           <h2 className="text-xl font-bold text-amber-500 border-b border-slate-600 pb-2 mb-4">Sac à Dos</h2>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
             {inventory.map((item: any) => {
               const itemData = item.data || item;
               const descText = (itemData.desc || []).join(" ") + " " + (item.desc || "");
               const maxRange = extractRangeInCases(descText);
               const outOfRange = distanceToTarget !== null && distanceToTarget > maxRange;
+              const icon = getItemIcon(item, "w-4 h-4 text-xs");
 
               return (
-                <div key={item.id} className={`flex flex-col gap-1 p-2 rounded bg-slate-800 border ${item.isEquipped ? 'border-red-500/50' : 'border-slate-600'}`}>
+                <div key={item.id} className={`flex flex-col gap-1 p-1.5 rounded bg-slate-800 border ${item.isEquipped ? 'border-red-500/50' : 'border-slate-600'}`}>
                   <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                       <button onClick={async () => { toggleEquip(item.id); }} className={`w-5 h-5 flex items-center justify-center shrink-0 rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}>⚔️</button>
-                      <div className="shrink-0 opacity-80">{getItemIcon(item, "w-5 h-5")}</div>
+                      <div className="shrink-0 opacity-80">{icon}</div>
                       <span onClick={() => setSelectedDetail(item)} className="cursor-pointer hover:underline text-sm font-bold text-slate-300 truncate max-w-[120px] md:max-w-none">
                         {item.name}
                       </span>
@@ -549,12 +551,12 @@ export default function CharacterSheetTab({
                         <button 
                           onClick={() => handleWeaponAttack(item)} 
                           disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange} 
-                          className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : outOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-600 text-white animate-pulse'}`}
+                          className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : outOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-600 hover:bg-red-500 text-white animate-pulse'}`}
                         >
                           {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
                         </button>
                       )}
-                      <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-2">×</button>
+                      <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-1 ml-1">×</button>
                     </div>
                   </div>
                   <div className="pl-10 text-[10px] text-slate-400 italic line-clamp-1">
@@ -571,28 +573,15 @@ export default function CharacterSheetTab({
           <h2 className="text-xl font-bold text-purple-400 border-b border-slate-600 pb-2 mb-3">Sorts</h2>
 
           {spellSlots && Object.keys(spellSlots).length > 0 && (
-            <div className="mb-4 p-3 bg-slate-950/60 rounded-lg border border-purple-900/40">
-              <p className="text-[10px] text-purple-400 font-black uppercase tracking-wider mb-2">Emplacements de sorts</p>
+            <div className="mb-4 p-2 bg-slate-950/60 rounded-lg border border-purple-900/40">
               <div className="flex flex-wrap gap-2">
                 {Object.entries(spellSlots)
                   .filter(([, slot]: any) => slot.max > 0)
                   .sort(([a], [b]) => parseInt(a) - parseInt(b))
                   .map(([lvl, slot]: any) => (
-                    <div key={lvl} className="flex flex-col items-center bg-slate-800 border border-purple-900/50 rounded-lg px-2 py-1.5 min-w-[44px]">
-                      <span className="text-[9px] text-purple-400 font-black uppercase mb-1.5">Niv {lvl}</span>
-                      <div className="flex gap-1 flex-wrap justify-center mb-1">
-                        {Array.from({ length: slot.max }).map((_: any, i: number) => (
-                          <div
-                            key={i}
-                            className={`w-2.5 h-2.5 rounded-full border transition-all ${
-                              i < slot.current
-                                ? 'bg-purple-500 border-purple-400 shadow-[0_0_4px_rgba(168,85,247,0.7)]'
-                                : 'bg-slate-700 border-slate-600'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <span className={`text-[9px] font-mono font-bold ${slot.current === 0 ? 'text-red-400' : 'text-slate-400'}`}>
+                    <div key={lvl} className="flex flex-col items-center bg-slate-800 border border-purple-900/50 rounded-lg px-2 py-1 min-w-[40px]">
+                      <span className="text-[9px] text-purple-400 font-black uppercase mb-1">Niv {lvl}</span>
+                      <span className={`text-xs font-mono font-bold ${slot.current === 0 ? 'text-red-400' : 'text-slate-200'}`}>
                         {slot.current}/{slot.max}
                       </span>
                     </div>
@@ -601,7 +590,7 @@ export default function CharacterSheetTab({
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1">
             {spells.map((spell: any) => {
               const spellData = spell.data || spell;
               const isCombatLocked = campaign_id && !campaign?.in_combat && !!spellData.damage;
@@ -632,46 +621,33 @@ export default function CharacterSheetTab({
               const hasSpellAdv = finalSpellCondition !== 'normal';
 
               return (
-                <div key={spell.id} className={`flex flex-col p-2 rounded border bg-slate-800 transition-all ${isLevelTooHigh ? 'border-red-900/50 opacity-40' : 'border-slate-600'}`}>
+                <div key={spell.id} className={`flex flex-col p-1.5 rounded border bg-slate-800 transition-all ${isLevelTooHigh ? 'border-red-900/50 opacity-40' : 'border-slate-600'}`}>
                   <div className="flex justify-between items-center w-full">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
                           spellData.level === 0 ? 'bg-slate-700 text-slate-400' : 'bg-purple-900/50 text-purple-300'
                         }`}>
                           {spellData.level === 0 ? 'Tour' : `L${spellData.level}`}
                         </span>
-                        <div className="shrink-0 opacity-90">{getSpellIcon(spell, "w-5 h-5")}</div>
+                        <div className="shrink-0 opacity-90">{getSpellIcon(spell, "w-4 h-4 text-xs")}</div>
                         <span onClick={() => setSelectedDetail(spell)} className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-slate-500' : 'text-slate-300 hover:text-purple-400'}`}>
                           {spell.name}
                         </span>
                       </div>
-                      {isLevelTooHigh && <span className="text-[9px] text-red-400 mt-0.5 ml-1">⛔ Niveau trop élevé</span>}
-                      {isSlotUnavailable && <span className="text-[9px] text-orange-400 mt-0.5 ml-1">⚠️ Aucun emplacement disponible</span>}
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap justify-end">
                       {spellData.level > 0 && availableSlots.length > 0 && !isBlocked && (
                         <select id={`slot-select-${spell.id}`} className="bg-slate-900 border border-purple-700/50 text-purple-300 text-[10px] rounded px-1 py-0.5 outline-none font-bold cursor-pointer" defaultValue={availableSlots[0]}>
                           {availableSlots.map((slotLvl) => (
-                            <option key={slotLvl} value={slotLvl}>Slot Niv {slotLvl}</option>
+                            <option key={slotLvl} value={slotLvl}>Slot {slotLvl}</option>
                           ))}
                         </select>
                       )}
-                      
-                      {hitCondition && !isBlocked && (
-                        <span className="text-[10px] text-purple-300 bg-purple-900/40 px-2 py-1 rounded border border-purple-700/50 whitespace-nowrap">
-                          {hitCondition}
-                          {spellData.damage && !spellData.dc && hasSpellAdv && (
-                            <span className={`ml-1 font-black ${finalSpellCondition === 'avantage' ? 'text-green-400' : 'text-red-400'}`}>
-                              [{finalSpellCondition === 'avantage' ? 'AVT' : 'DES'}]
-                            </span>
-                          )}
-                        </span>
-                      )}
 
                       {/* BOUTON PARTAGER */}
-                      <button onClick={() => shareToChat(spell.name, "✨", spellDescText || "Un sortilège magique.")} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
+                      <button onClick={() => shareToChat(spell.name, "✨", spellDescText || "Un sortilège magique.")} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager dans le chat">📢</button>
 
                       {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
@@ -877,6 +853,13 @@ export default function CharacterSheetTab({
           </div>
         </section>
       </div>
+
+      {/* CARTE INTÉGRÉE ICI (SOUS LES SORTS) */}
+      {campaign?.id && (
+        <div className="h-[500px] md:h-[600px] mb-8 relative rounded-xl overflow-hidden border border-slate-700 shadow-2xl">
+          <MapTab campaign={campaign} playerId={id || ""} />
+        </div>
+      )}
 
       {/* CARACTÉRISTIQUES */}
       <section>

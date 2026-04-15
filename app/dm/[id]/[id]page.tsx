@@ -64,7 +64,6 @@ export default function DMDashboard() {
       setCampaign(camp);
       const { data: chars } = await supabase.from("characters").select("*").eq("campaign_id", id);
       if (chars) setCharacters(chars);
-      // On passe la limite à 100 pour avoir une bonne réserve de messages RP et Combat
       const { data: logData } = await supabase.from("campaign_logs").select("*").eq("campaign_id", id).order("created_at", { ascending: false }).limit(100);
       if (logData) setLogs(logData.reverse());
       setLoading(false);
@@ -96,7 +95,7 @@ export default function DMDashboard() {
       
     const logSub = supabase.channel(`logs_${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "campaign_logs", filter: `campaign_id=eq.${id}` }, p => {
-        setLogs(prev => [...prev, p.new].slice(-100)); // Limite locale à 100
+        setLogs(prev => [...prev, p.new].slice(-100)); 
       }).subscribe();
 
     return () => { supabase.removeChannel(campSub); supabase.removeChannel(charSub); supabase.removeChannel(logSub); };
@@ -164,6 +163,16 @@ export default function DMDashboard() {
     let newIndex = campaign.combat_state.turn_index;
     if (newIndex >= updated.length) newIndex = 0;
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated, turn_index: newIndex } }).eq("id", id);
+  };
+
+  const toggleMonsterVisibility = async (combatantId: string) => {
+    if (!campaign?.combat_state) return;
+    const updated = campaign.combat_state.combatants.map((c: any) => {
+      if (c.id !== combatantId) return c;
+      return { ...c, is_hidden: !c.is_hidden };
+    });
+    setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
+    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
   };
 
   const nextTurn = async () => {
@@ -242,7 +251,6 @@ export default function DMDashboard() {
     let concentrationLost = false;
 
     const saveMatch = desc.match(/(?:DC|DD)\s*(\d+)\s*(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma|Force|Dext[ée]rit[ée]|Constitution|Intelligence|Sagesse|Charisme)/i);
-    // NOUVEAU : Regex élargie pour inclure la maladie et la pétrification
     const condMatch = desc.match(/(poisoned|paralyzed|blinded|deafened|frightened|stunned|restrained|prone|unconscious|petrified|diseased|disease|maladie|empoisonn[ée]|paralys[ée]|aveugl[ée]|assourdi|effray[ée]|étourdi|entrav[ée]|à terre|inconscient|p[é]trifi[ée])/i);
 
     if (saveMatch && !tgt.is_monster) {
@@ -264,7 +272,6 @@ export default function DMDashboard() {
         currentLog += ` 💥 JS ${stat.toUpperCase()} raté (${d20}${saveMod>=0?'+':''}${saveMod}=${saveTotal} vs DD ${dc}).`;
         if (condMatch) {
           const rawCond = condMatch[1].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-          // NOUVEAU : Mapping mis à jour pour "diseased"
           const condMap: Record<string, string> = { 
             poisoned: 'poisoned', empoisonne: 'poisoned', empoisonnee: 'poisoned',
             paralyzed: 'paralyzed', paralyse: 'paralyzed', paralysee: 'paralyzed',
@@ -510,7 +517,7 @@ export default function DMDashboard() {
 
   const handleSendLog = async () => {
     if (!dmMessage.trim()) return;
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🗣️ MD: ${dmMessage}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 MD: ${dmMessage}` });
     setDmMessage("");
   };
 
@@ -648,7 +655,7 @@ export default function DMDashboard() {
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-purple-900/50 text-purple-300 px-4 py-2 rounded-lg font-bold">📜 Journal</button>
         </header>
 
-        {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} />}
+        {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster} toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} />}
         {activeTab === "monsters" && <TabBestiary searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, "monsters")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === "stash" && <TabStash campaign={campaign} campaign_id={id} setCampaign={setCampaign} characters={characters} />}
         {(activeTab === "compendium" || activeTab === "grimoire") && <TabGrimoireCompendium activeTab={activeTab} searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, activeTab === "grimoire" ? "spells" : "items")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} spellClassFilter={spellClassFilter} setSpellClassFilter={setSpellClassFilter} showItemCreator={showItemCreator} setShowItemCreator={setShowItemCreator} handleCreateCustomItem={handleCreateCustomItem} newItem={newItem} setNewItem={setNewItem} />}

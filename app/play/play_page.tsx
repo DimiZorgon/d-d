@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { useCharacterStore } from "../../lib/characterStore";
 import { calculateModifier, RollCondition, rollD20Condition, calculateProficiencyBonus, extractRangeInCases, isAoEAttack } from "../../lib/dndMath";
 import { supabase } from "../../lib/supabaseClient";
@@ -13,7 +13,6 @@ import SkillsTab from "../components/play/SkillsTab";
 import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
-import MapTab from "../components/play/MapTab";
 import LevelUpModal from "../components/play/LevelUpModal"; 
 import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine"; 
 import { useSearchParams } from "next/navigation";
@@ -24,7 +23,7 @@ const CLASS_MAP: Record<string, string> = {
   "Moine": "Monk", "Occultiste": "Warlock"
 };
 
-export default function Play() {
+function PlayContent() {
   const searchParams = useSearchParams();
   const urlCharId = searchParams ? searchParams.get("id") : null;
 
@@ -403,22 +402,20 @@ export default function Play() {
         )}
 
         <nav className="shrink-0 flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto no-scrollbar-mobile">
-          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>📇 Fiche</button>
-          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`}>💪🏻 Compétences</button>
-          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'text-slate-400'}`}>🛡️ Armurerie</button>
-          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'text-slate-400'}`}>📖 Grimoire</button>
-          {campaign_id && <button onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'stash' ? 'bg-yellow-600 text-white' : 'text-slate-400'}`}>📦 Coffre</button>}
-          {campaign_id && <button onClick={() => setActiveTab('map')} className={`px-4 py-2 rounded-lg font-bold text-sm ${activeTab === 'map' ? 'bg-red-600 text-white' : 'text-slate-400'}`}>🗺️ Carte</button>}
+          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>📇 Fiche</button>
+          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`}>💪🏻 Compétences</button>
+          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'text-slate-400'}`}>🛡️ Armurerie</button>
+          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'text-slate-400'}`}>📖 Grimoire</button>
+          {campaign_id && <button onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'stash' ? 'bg-yellow-600 text-white' : 'text-slate-400'}`}>📦 Coffre</button>}
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} />}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (
               <SearchTab activeTab={activeTab} characterClass={characterClass} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />
-            )}          
-            {activeTab === 'map' && <MapTab campaign={campaign} playerId={id || ""} />}
+          )}          
         </div>
       </section>
 
@@ -431,5 +428,13 @@ export default function Play() {
 
       {isActionPending && <div className="fixed inset-0 z-[100] bg-black/20 flex items-center justify-center"><div className="bg-slate-900 text-white font-bold p-4 rounded-xl border border-blue-500 animate-pulse">Action...</div></div>}
     </main>
+  );
+}
+
+export default function Play() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-blue-500 font-black text-2xl animate-pulse">Chargement de la partie...</div>}>
+      <PlayContent />
+    </Suspense>
   );
 }

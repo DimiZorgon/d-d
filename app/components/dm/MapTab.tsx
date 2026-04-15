@@ -52,6 +52,7 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
 
   const [pings, setPings] = useState<{x: number, y: number, id: string, color: string}[]>([]);
   const pingChannelRef = useRef<any>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const fetchMaps = async () => {
@@ -102,6 +103,8 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
     return () => { supabase.removeChannel(pingChannelRef.current); };
   }, [id]);
 
+  
+
   const handlePing = (x: number, y: number) => {
     const pingId = Date.now().toString() + Math.random().toString();
     const color = 'bg-red-500'; 
@@ -132,6 +135,47 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
   const currentTokens = currentMapState.tokens || [];
   const gridX = currentMapState.gridX || 20;
   const gridY = currentMapState.gridY || 20;
+
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Dimensions logiques (100px par case, CSS se chargera de l'étirer)
+    const cellW = 100;
+    const cellH = 100;
+    canvas.width = gridX * cellW;
+    canvas.height = gridY * cellH;
+
+    // 1. Remplir toute la carte d'une brume semi-transparente (Opacité 0.65 pour le MD)
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.65)'; 
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // 2. Percer des trous circulaires flous pour chaque case révélée
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let x = 0; x < gridX; x++) {
+      for (let y = 0; y < gridY; y++) {
+        if (!localFog.includes(`${x}-${y}`)) { // Si la case n'est PAS dans le brouillard
+          const cx = x * cellW + cellW / 2;
+          const cy = y * cellH + cellH / 2;
+          const radius = cellW * 0.85; // Rayon baveux pour fusionner avec les voisins
+          
+          const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+          gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');    // Centre totalement effacé
+          gradient.addColorStop(0.5, 'rgba(0, 0, 0, 1)');  // Cœur de la case effacé
+          gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');    // Bords adoucis
+
+          ctx.fillStyle = gradient;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }, [localFog, gridX, gridY]);
 
   const handleSelectDefaultMap = async (url: string) => {
     if (!url) return;
@@ -283,7 +327,7 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
 
   return (
     <div 
-      className="bg-slate-900 border border-slate-800 rounded-xl flex flex-col h-[calc(100vh-8rem)] overflow-hidden animate-in fade-in relative"
+      className="bg-slate-900 border border-slate-800 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative"
       onMouseUp={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
       onMouseLeave={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
     >
@@ -379,10 +423,8 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                     const combatantInfo = tokenHere ? allEntities.find((c: any) => c.id === tokenHere.id) : null;
                     const sizeClass = combatantInfo ? getSizeClass(combatantInfo.size || combatantInfo.data?.size) : '';
 
-                    const isFogged = localFog.includes(`${x}-${y}`);
                     const tilePings = pings.filter(p => p.x === x && p.y === y);
                     
-                    // NOUVEAU : Récupération du statut caché
                     const isHiddenMonster = combatantInfo?.is_monster && campaign?.combat_state?.combatants?.find((c:any) => c.id === combatantInfo.id)?.is_hidden;
 
                     let isReachable = false;
@@ -428,7 +470,7 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                           </div>
                         ))}
 
-                        {isFogged && <div className="absolute inset-0 bg-black/70 z-30 pointer-events-none transition-opacity duration-300"></div>}
+                        {/* ANCIEN BROUILLARD HTML SUPPRIMÉ ICI */}
 
                         {combatantInfo && (
                           <div className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${isHiddenMonster ? 'ring-4 ring-purple-500 opacity-60' : ''}`} title={combatantInfo.name}>
@@ -450,6 +492,10 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
                     );
                   })}
                 </div>
+
+                {/* AJOUT DU CANVAS DE MASQUAGE DU BROUILLARD ICI */}
+                <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[60]" />
+
               </div>
             </div>
           ) : (
@@ -461,7 +507,7 @@ export default function MapTab({ campaign, id }: { campaign: any, id: string }) 
       </div>
 
       {currentImageUrl && (
-        <div className="fixed bottom-8 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[100]">
+        <div className="absolute bottom-8 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[100]">
           <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">-</button>
           <span className="text-sm font-bold text-slate-300 w-12 text-center">{zoomLevel}%</span>
           <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">+</button>
