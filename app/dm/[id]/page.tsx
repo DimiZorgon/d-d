@@ -532,7 +532,7 @@ export default function DMDashboard() {
 
   const handleSendLog = async () => {
     if (!dmMessage.trim()) return;
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🤴🏻 MD: ${dmMessage}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🎭 MD: ${dmMessage}` });
     setDmMessage("");
   };
 

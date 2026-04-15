@@ -8,8 +8,8 @@ export default function DMSidebarLogs({
 }: any) {
   const [tab, setTab] = useState<"system" | "chat">("system");
 
-  const chatLogs = (logs || []).filter((l: any) => l.message.startsWith("🗣️") || l.message.startsWith("📢") || l.message.startsWith("🤴🏻"));
-  const systemLogs = (logs || []).filter((l: any) => !l.message.startsWith("🗣️") && !l.message.startsWith("📢") && !l.message.startsWith("🤴🏻"));
+  const chatLogs = (logs || []).filter((l: any) => l.message.startsWith("🗣️") || l.message.startsWith("📢") || l.message.startsWith("🎭"));
+  const systemLogs = (logs || []).filter((l: any) => !l.message.startsWith("🗣️") && !l.message.startsWith("📢") && !l.message.startsWith("🎭"));
 
   const displayedLogs = tab === "chat" ? chatLogs : systemLogs;
 
