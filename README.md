@@ -56,18 +56,3 @@ D&D 5e VTT Companion est une Table Virtuelle (Virtual Tabletop) complète et mod
 - **Déploiement :** [Vercel](https://vercel.com/)
 
 ---
-
-## 💻 Installation en Local
-
-Si vous souhaitez faire tourner le projet sur votre propre machine pour le modifier :
-
-### Prérequis
-- [Node.js](https://nodejs.org/) (v18 ou supérieur)
-- Un compte [Supabase](https://supabase.com/)
-
-### Étapes
-
-1. **Cloner le dépôt**
-   ```bash
-   git clone [https://github.com/](https://github.com/)[DimiZorgon]/[d-d].git
-   cd [d-d]
