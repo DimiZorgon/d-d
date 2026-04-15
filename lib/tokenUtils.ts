@@ -1,4 +1,5 @@
 import TOKEN_INDEX from "./token_index.json";
+import { supabase } from "./supabaseClient"; // Import de ton client Supabase
 
 // Fonction de hachage pour que le même nom/ID donne toujours la même image
 const hashString = (str: string) => {
@@ -27,7 +28,13 @@ export const getTokenImage = (name: string, id: string = "default", isMonster: b
     // 2. Sélection aléatoire fixe basée sur l'ID (ou le nom si pas d'ID)
     const seed = id !== "default" ? id : name;
     const variantIndex = hashString(seed) % matches.length;
-    return `/tokens/${matches[variantIndex]}`;
+    const fileName = matches[variantIndex];
+    
+    // 3. On génère l'URL directement depuis Supabase !
+    // (Note : Si ton bucket s'appelle "tokens" avec un 's', modifie le mot ci-dessous)
+    const { data } = supabase.storage.from('token').getPublicUrl(fileName);
+    
+    return data.publicUrl;
   }
 
   return null;
