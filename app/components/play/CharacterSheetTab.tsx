@@ -795,8 +795,8 @@ export default function CharacterSheetTab({
 
                                 if (t.is_monster && t.hp <= 0) {
                                   logDetail += ` 💀 MEURT !`;
-                                  gainedXp += t.xp || 0;
-                                }
+                                  gainedXp += (t.data?.xp || t.xp || 0);
+}
                               } else {
                                 logDetail += spellData.dc ? `✅ Réussi ! (Esquivé/Résisté)` : `🛡️ Raté (CA: ${t.ac || 10}).`;
                               }

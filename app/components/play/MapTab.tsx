@@ -265,9 +265,8 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     }
 
     // --- LE NOUVEAU MOTEUR DE BUTIN ---
-    const crValue = inspectedEntity.data?.challenge_rating || inspectedEntity.challenge_rating || inspectedEntity.cr || 0;
+    const crValue = inspectedEntity.data?.challenge_rating || inspectedEntity.challenge_rating || inspectedEntity.data?.cr || inspectedEntity.cr || 0;    
     const loot = await generateLoot(crValue);
-    
     const char = characters.find(c => c.id === playerId);
     if (char) {
       const oldCur = char.currency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 };

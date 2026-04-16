@@ -20,12 +20,13 @@ export default function CombatTimeline({
             const isMe = c.id === id;
             const isCurrentActorTurn = i === campaign.combat_state.turn_index;
             const isTargeted = targetId === c.id;
-            
+            const canBeTargeted = !isMe && !c.is_monster;
+
             return (
               <div 
                 key={c.id} 
-                onClick={() => !isMe && setTargetId(c.id)}
-                className={`px-4 py-2 rounded-lg border whitespace-nowrap transition-all duration-300 ${!isMe ? 'cursor-pointer hover:border-red-400' : 'opacity-70'} ${isTargeted ? 'bg-red-900/80 border-red-500 ring-2 ring-red-500 shadow-[0_0_15px_rgba(220,38,38,0.8)] scale-105' : ''} ${isCurrentActorTurn ? 'font-bold' : ''} ${isMe ? 'bg-blue-900/50 border-blue-500 text-blue-200' : 'bg-slate-800 border-slate-700 text-slate-400'}`}
+                onClick={() => canBeTargeted && setTargetId(c.id)}
+                className={`px-4 py-2 rounded-lg border whitespace-nowrap transition-all duration-300 ${canBeTargeted ? 'cursor-pointer hover:border-red-400' : 'opacity-70 cursor-default'} ${isTargeted ? 'bg-red-900/80 border-red-500 ring-2 ring-red-500 shadow-[0_0_15px_rgba(220,38,38,0.8)] scale-105' : ''} ${isCurrentActorTurn ? 'font-bold' : ''} ${isMe ? 'bg-blue-900/50 border-blue-500 text-blue-200' : 'bg-slate-800 border-slate-700 text-slate-400'}`}
               >
                 {isTargeted && '🎯 '} {c.is_hidden ? '??? (Inconnu)' : c.name} {isCurrentActorTurn && '🔥'} {c.hp <= 0 && '💀'}
               </div>

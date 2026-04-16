@@ -317,7 +317,8 @@ function PlayContent() {
           if (c.id === tgt.id) {
             if (c.is_monster) {
               const newHp = Math.max(0, c.hp - damage);
-              if (newHp === 0) { anyMonsterKilled = true; gainedXp += (c.xp || 0); }
+              const monsterXp = c.data?.xp || c.xp || 0;
+              if (newHp === 0) { anyMonsterKilled = true; gainedXp += monsterXp; }
               return { ...c, hp: newHp };
             } else {
               return { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
