@@ -535,6 +535,23 @@ export default function CharacterSheetTab({
               const outOfRange = distanceToTarget !== null && distanceToTarget > maxRange;
               const icon = getItemIcon(item, "w-4 h-4 text-xs");
 
+              // LE DICTIONNAIRE DES EXCEPTIONS D'ÉQUIPEMENT
+              const itemIndex = itemData.index || item.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
+              const SPECIAL_ITEMS: Record<string, any> = {
+                "potion-of-healing": { action: "Boire", heal: "2d4+2" },
+                "potion-of-healing-greater": { action: "Boire", heal: "4d4+4" },
+                "potion-of-healing-superior": { action: "Boire", heal: "8d4+8" },
+                "potion-of-healing-supreme": { action: "Boire", heal: "10d4+20" },
+                "acid-vial": { action: "Lancer", dice: "2d6", type: "acid", range: 20 },
+                "alchemists-fire-flask": { action: "Lancer", dice: "1d4", type: "fire", range: 20 },
+                "holy-water-flask": { action: "Lancer", dice: "2d6", type: "radiant", range: 20 }
+              };
+              const specialRule = SPECIAL_ITEMS[itemIndex];
+
+              // Détection des Armes Versatiles
+              const isVersatile = itemData.properties?.some((p: any) => p.index === "versatile" || p.name === "Versatile");
+              const versatileDice = itemData.two_handed_damage?.damage_dice || (itemData.damage?.damage_dice === "1d8" ? "1d10" : "1d8");
+
               return (
                 <div key={item.id} className={`flex flex-col gap-1 p-1.5 rounded bg-slate-800 border ${item.isEquipped ? 'border-red-500/50' : 'border-slate-600'}`}>
                   <div className="flex justify-between items-center">
@@ -545,25 +562,91 @@ export default function CharacterSheetTab({
                         {item.name}
                       </span>
                     </div>
+                    
                     <div className="flex items-center gap-2 shrink-0">
-                      
-                      {/* BOUTON PARTAGER */}
                       <button onClick={() => shareToChat(item.name, "🎒", descText || "Un objet d'inventaire.")} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
 
-                      {item.isEquipped && itemData.damage && campaign?.in_combat && (
-                        <button 
-                          onClick={() => handleWeaponAttack(item)} 
-                          disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange} 
-                          className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : outOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-600 hover:bg-red-500 text-white animate-pulse'}`}
+                      {/* --- 1. LES ARMES CLASSIQUES --- */}
+                      {item.isEquipped && itemData.damage && campaign?.in_combat && !specialRule && (
+                        <div className="flex gap-1">
+                          <button 
+                            onClick={() => handleWeaponAttack(item)} 
+                            disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange} 
+                            className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : outOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-600 hover:bg-red-500 text-white animate-pulse'}`}
+                          >
+                            {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
+                          </button>
+
+                          {/* LE BOUTON VERSATILE */}
+                          {isVersatile && !outOfRange && (
+                            <button 
+                              onClick={() => {
+                                // On modifie temporairement l'arme pour lui donner les dégâts à 2 mains
+                                const versatileItem = { ...item, data: { ...itemData, damage: { ...itemData.damage, damage_dice: versatileDice } } };
+                                handleWeaponAttack(versatileItem);
+                              }} 
+                              disabled={!isMyTurn || hasAttacked || !condFlags.canAct} 
+                              className={`text-[10px] font-black px-2 py-1 rounded bg-orange-700 hover:bg-orange-600 text-white transition-colors`}
+                            >
+                              2 MAINS ({versatileDice})
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* --- 2. LES POTIONS & CONSOMMABLES --- */}
+                      {specialRule && specialRule.action === "Boire" && (
+                        <button
+                          onClick={async () => {
+                            // Regex magique pour calculer 2d4+2, 4d4+4, etc.
+                            const match = specialRule.heal.match(/(\d+)d(\d+)(?:\+(\d+))?/);
+                            let amount = 0;
+                            if (match) {
+                              const qty = parseInt(match[1]);
+                              const faces = parseInt(match[2]);
+                              const bonus = match[3] ? parseInt(match[3]) : 0;
+                              for(let i=0; i<qty; i++) amount += Math.floor(Math.random() * faces) + 1;
+                              amount += bonus;
+                            }
+                            useCharacterStore.getState().heal(amount);
+                            removeItem(item.id); // La potion disparaît !
+                            await supabase.from('campaign_logs').insert({ campaign_id, message: `🧪 ${name} boit [${item.name}] et récupère ${amount} PV !` });
+                          }}
+                          disabled={campaign?.in_combat && (!isMyTurn || hasAttacked || !condFlags.canAct)}
+                          className={`text-[10px] font-black px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white`}
                         >
-                          {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
+                          BOIRE ({specialRule.heal})
                         </button>
                       )}
+
+                      {/* --- 3. LES OBJETS À LANCER (Acide, Feu) --- */}
+                      {specialRule && specialRule.action === "Lancer" && item.isEquipped && campaign?.in_combat && (
+                        <button
+                          onClick={() => {
+                            // On transforme la fiole en une fausse arme temporaire pour le moteur de combat !
+                            const thrownItem = {
+                              ...item,
+                              data: {
+                                ...itemData,
+                                damage: { damage_dice: specialRule.dice, damage_type: { name: specialRule.type } },
+                                range: { normal: specialRule.range }
+                              }
+                            };
+                            handleWeaponAttack(thrownItem);
+                            removeItem(item.id); // La fiole est brisée/perdue !
+                          }}
+                          disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange}
+                          className={`text-[10px] font-black px-2 py-1 rounded ${outOfRange ? 'bg-red-950/50 text-red-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white'}`}
+                        >
+                          {outOfRange ? `TROP LOIN` : `LANCER (${specialRule.dice})`}
+                        </button>
+                      )}
+
                       <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-1 ml-1">×</button>
                     </div>
                   </div>
                   <div className="pl-10 text-[10px] text-slate-400 italic line-clamp-1">
-                    {item.data?.desc ? item.data.desc[0] : (item.data?.damage?.damage_dice ? `Arme : ${item.data.damage.damage_dice} dégâts` : (item.data?.armor_class ? `Armure : CA ${item.data.armor_class.base}` : (item.description?.[0] || "Équipement standard")))}
+                    {item.data?.desc ? item.data.desc[0] : (item.data?.damage?.damage_dice ? `Arme : ${item.data.damage.damage_dice} dégâts` : (item.description?.[0] || "Équipement standard"))}
                   </div>
                 </div>
               );
