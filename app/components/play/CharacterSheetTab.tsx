@@ -768,7 +768,8 @@ export default function CharacterSheetTab({
 
                               if (isHit) {
                                 if (spellData.damage) {
-                                  const rawDamageStr = getScaledDamage(spell, level, chosenSlot);
+                                  const rawDamageStr = multiShotConfig ? multiShotConfig(level, chosenSlot).damagePerShot : getScaledDamage(spell, level, chosenSlot);
+                                  
                                   const dmgMatch = rawDamageStr?.match(/(\d+)d(\d+)/);
                                   if (dmgMatch) {
                                     let diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
