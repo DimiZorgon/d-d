@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
+import { getConditionFlags } from "../../../lib/conditionEngine";
 
 const getSizeClass = (sizeStr: string) => {
   if (!sizeStr) return 'w-full h-full';
@@ -91,8 +92,13 @@ const getSpeedInCases = (combatant: any) => {
   let baseCases = 6;
   if (match) baseCases = Math.max(1, Math.floor(parseInt(match[1], 10) / 5));
   
+  const flags = getConditionFlags(combatant.active_conditions || []);
+  let finalCases = Math.floor(baseCases * flags.speedMultiplier);
+  
   const hasDashed = (combatant.active_conditions || []).some((c:any) => c.id === "dash" || c.name?.includes("Dash"));
-  return hasDashed ? baseCases * 2 : baseCases;
+  if (hasDashed) finalCases += Math.floor(baseCases * flags.speedMultiplier);
+  
+  return finalCases;
 };
 
 const getHpValue = (hpData: any) => {
@@ -310,10 +316,19 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
     if (fogMode !== "off") return; 
 
     if (!selectedTokenId) {
-      const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
-      if (tokenHere) setSelectedTokenId(tokenHere.id);
-      return;
+  const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
+  if (tokenHere) {
+    const entInfo = allEntities.find((c: any) => c.id === tokenHere.id);
+    
+    const hp = entInfo?.hp?.current !== undefined ? entInfo.hp.current : entInfo?.hp;
+    if (hp > 0) {
+      setSelectedTokenId(tokenHere.id);
+    } else {
+      console.log("On ne fait pas courir les cadavres !");
     }
+  }
+  return;
+}
 
     const existingTokenIndex = currentTokens.findIndex((t: any) => t.id === selectedTokenId);
     let newTokens = [...currentTokens];

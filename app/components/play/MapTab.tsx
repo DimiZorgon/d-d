@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
 import { generateLoot } from "../../../lib/lootEngine";
+import { getConditionFlags } from "../../../lib/conditionEngine";
 
 const getSizeClass = (sizeStr: string) => {
   if (!sizeStr) return 'w-full h-full';
@@ -92,8 +93,15 @@ const getSpeedInCases = (combatant: any) => {
   let baseCases = 6;
   if (match) baseCases = Math.max(1, Math.floor(parseInt(match[1], 10) / 5));
   
+  // Prise en compte des conditions (Entravé, Ralenti, etc.)
+  const flags = getConditionFlags(combatant.active_conditions || []);
+  let finalCases = Math.floor(baseCases * flags.speedMultiplier);
+  
+  // Prise en compte du Dash (Ajoute la vitesse une seconde fois)
   const hasDashed = (combatant.active_conditions || []).some((c:any) => c.id === "dash" || c.name?.includes("Dash"));
-  return hasDashed ? baseCases * 2 : baseCases;
+  if (hasDashed) finalCases += Math.floor(baseCases * flags.speedMultiplier);
+  
+  return finalCases;
 };
 
 const getHpValue = (hpData: any) => {
@@ -418,18 +426,26 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                     }
 
                     let tileBg = "border-white/5";
+                    let tileZ = "z-0"; // Gestion stricte du plan de profondeur
+
+                    // Si la case contient un token (joueur ou monstre), elle doit passer au-dessus !
+                    if (combatantInfo && !isFogged) tileZ = "z-40";
+
                     if (isFogged) {
-                      tileBg += " cursor-not-allowed border-transparent z-50"; 
+                      tileBg += " cursor-not-allowed border-transparent"; 
+                      tileZ = "z-50"; 
                     } else if (aoeRequest && isWithinAoE) {
-                      tileBg += " bg-red-500/50 border-red-500 z-40 animate-pulse cursor-crosshair"; // LA ZONE ROUGE
+                      tileBg += " bg-red-500/50 border-red-500 animate-pulse cursor-crosshair";
+                      tileZ = "z-40";
                     } else if (aoeRequest && isWithinRangeLimit) {
                       tileBg += " bg-yellow-500/10 border-yellow-500/30 cursor-crosshair"; 
                     } else if (isSelf && !aoeRequest) {
-                      tileBg += " bg-blue-500/40 border-blue-400 z-10 cursor-pointer hover:bg-blue-500/60";
+                      tileBg += " bg-blue-500/40 border-blue-400 cursor-pointer hover:bg-blue-500/60";
+                      if (!combatantInfo) tileZ = "z-10"; // La case bleue ne passe plus par-dessus un monstre adjacent
                     } else if (isReachable && !aoeRequest) {
-                      tileBg += " bg-emerald-500/30 border-emerald-500/50 z-0 cursor-pointer hover:bg-emerald-500/50";
+                      tileBg += " bg-emerald-500/30 border-emerald-500/50 cursor-pointer hover:bg-emerald-500/50";
                     } else {
-                      tileBg += " hover:bg-white/20 cursor-pointer z-0";
+                      tileBg += " hover:bg-white/20 cursor-pointer";
                     }
 
                     return (
@@ -437,9 +453,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                         key={i} 
                         onMouseDown={(e) => {
                           if (aoeRequest) { 
-                            const hitTokens = currentTokens.filter((t: any) => {
-                               return isTileInAoE(x, y, t.x, t.y, aoeRequest);
-                            });
+                            const hitTokens = currentTokens.filter((t: any) => isTileInAoE(x, y, t.x, t.y, aoeRequest));
                             aoeRequest.resolve(hitTokens); 
                             setAoeRequest(null);
                             return;
@@ -447,13 +461,9 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                           if (e.shiftKey) { handlePing(x, y); return; }
                           if (!isFogged) handleMapClick(x, y);
                         }} 
-                        onMouseEnter={() => {
-                          if (aoeRequest) setHoverPos({x, y});
-                        }}
-                        onMouseLeave={() => {
-                          if (aoeRequest) setHoverPos(null);
-                        }}
-                        className={`border transition-colors relative ${tileBg}`}
+                        onMouseEnter={() => { if (aoeRequest) setHoverPos({x, y}); }}
+                        onMouseLeave={() => { if (aoeRequest) setHoverPos(null); }}
+                        className={`border transition-colors relative ${tileBg} ${tileZ}`}
                       >
                         {tilePings.map(ping => (
                           <div key={ping.id} className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none">
