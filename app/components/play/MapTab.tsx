@@ -125,7 +125,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
   useEffect(() => {
     if (!campaign?.id) return;
     const fetchChars = async () => {
-      const { data, error } = await supabase.from("characters").select("id, name, hp, avatar_url, currency").eq("campaign_id", campaign.id);
+      const { data, error } = await supabase.from("characters").select("id, name, hp, avatar_url, currency, details").eq("campaign_id", campaign.id);
       if (error) console.error("Erreur de chargement des joueurs", error);
       if (data) setCharacters(data);
     };
@@ -179,8 +179,8 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     hp: getHpValue(c.hp), 
     is_monster: false, 
     avatar_url: c.avatar_url, 
-    speed: c.details?.speed || "30", // On lit la vraie vitesse de la fiche
-    active_conditions: c.details?.conditions || c.conditions || [] // On transmet les conditions !
+    speed: c.details?.speed || "30",
+    active_conditions: c.details?.conditions || c.conditions || []
   }));
   const allEntities = [...monsters, ...players];
 
