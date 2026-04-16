@@ -137,11 +137,19 @@ export function getHitDieType(className: string): number {
 
 export function extractRangeInCases(text: string): number {
   if (!text) return 1; // Mêlée par défaut (1 case = 5ft)
-  const match = text.match(/(?:reach|range|portée|distance)\s*(\d+)/i) || text.match(/(\d+)(?:-|\s)?(?:foot|ft|feet|mètres|m)/i);
-  if (match) {
-    const val = parseInt(match[1], 10);
+  
+  const distanceMatch = text.match(/(\d+)(?:-|\s)?(?:foot|ft|feet|mètres|m\b)/i);
+  if (distanceMatch) {
+    const val = parseInt(distanceMatch[1], 10);
     return Math.max(1, Math.floor(val / 5)); // 5ft = 1 case
   }
+
+  const keywordMatch = text.match(/(?:reach|range|portée|distance)\s*(\d+)(?!\s*(?:st|nd|rd|th))/i);
+  if (keywordMatch) {
+    const val = parseInt(keywordMatch[1], 10);
+    return Math.max(1, Math.floor(val / 5)); 
+  }
+  
   return 1;
 }
 

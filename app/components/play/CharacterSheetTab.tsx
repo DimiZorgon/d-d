@@ -87,7 +87,7 @@ export default function CharacterSheetTab({
   const distanceToTarget = calculateDistance(myToken, targetToken);
 
   const handleDeathSaveClick = async () => {
-    if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour !");
+    if (campaign?.in_combat && !isMyTurn) return // alert("Attendez votre tour !");
     await rollDeathSave();
     
     if (campaign?.in_combat) {
@@ -656,9 +656,9 @@ export default function CharacterSheetTab({
                       {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
                           onClick={async () => {
-                            if (hp?.current <= 0) return alert("💀 Vous êtes inconscient !");
-                            if (!isMyTurn) return alert("Ce n'est pas votre tour !");
-                            if (!condFlags.canAct) return alert("Vous êtes incapable d'agir !");
+                            if (hp?.current <= 0) return // alert("💀 Vous êtes inconscient !");
+                            if (!isMyTurn) return // alert("Ce n'est pas votre tour !");
+                            if (!condFlags.canAct) return // alert("Vous êtes incapable d'agir !");
 
                             const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
                             const chosenSlot = selectEl ? parseInt(selectEl.value) : spellData.level;
@@ -671,7 +671,25 @@ export default function CharacterSheetTab({
                             let targetsToHit: any[] = [];
                             const aoeMatch = spellText.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon)/i);
 
-                            if (aoeMatch) {
+                            const MULTI_SHOT_SPELLS: Record<string, (lvl: number, slot: number) => { count: number, damagePerShot: string }> = {
+                              "eldritch-blast": (lvl, slot) => ({ count: lvl >= 17 ? 4 : lvl >= 11 ? 3 : lvl >= 5 ? 2 : 1, damagePerShot: "1d10" }),
+                              "magic-missile": (lvl, slot) => ({ count: 3 + Math.max(0, slot - 1), damagePerShot: "1d4+1" }),
+                              "scorching-ray": (lvl, slot) => ({ count: 3 + Math.max(0, slot - 2), damagePerShot: "2d6" })
+                            };
+                            const multiShotConfig = MULTI_SHOT_SPELLS[spellKey];
+
+                            if (multiShotConfig) {
+                              const { count } = multiShotConfig(level, chosenSlot);
+                              // alert(`⚡ PROJECTILES MULTIPLES :\nCe sort tire ${count} projectiles. Veuillez cliquer ${count} fois sur la carte pour désigner vos cibles (vous pouvez cliquer plusieurs fois sur le même ennemi).`);
+                              
+                              for (let i = 0; i < count; i++) {
+                                const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
+                                if (caughtTokens && caughtTokens.length > 0) {
+                                  const hitTarget = campaign.combat_state.combatants.find((c: any) => c.id === caughtTokens[0].id);
+                                  if (hitTarget) targetsToHit.push(hitTarget);
+                                }
+                              }
+                            } else if (aoeMatch) {
                                const loweredSpellText = spellText.toLowerCase();
                                let aoeType = 'circle';
                                if (loweredSpellText.includes('cone') || loweredSpellText.includes('cône')) aoeType = 'cone';
@@ -689,12 +707,12 @@ export default function CharacterSheetTab({
                                }
                                const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
 
-                               alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer le sort de zone (${aoeSize} ft).`);
+                               // alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer le sort de zone (${aoeSize} ft).`);
                                
                                const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
                                targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
                             } else {
-                               alert(`🎯 CIBLAGE SORTS ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
+                               // alert(`🎯 CIBLAGE SORTS ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
                                const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
                                targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
                             }
