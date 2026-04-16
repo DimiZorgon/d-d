@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
+import { generateLoot } from "../../../lib/lootEngine";
 
 const getSizeClass = (sizeStr: string) => {
   if (!sizeStr) return 'w-full h-full';
@@ -263,22 +264,50 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
       }
     }
 
-    const xp = inspectedEntity.xp || 10;
-    const goldFound = Math.max(1, Math.floor(xp / 10) * (Math.floor(Math.random() * 6) + 1));
+    // --- LE NOUVEAU MOTEUR DE BUTIN ---
+    const crValue = inspectedEntity.data?.challenge_rating || inspectedEntity.challenge_rating || inspectedEntity.cr || 0;
+    const loot = await generateLoot(crValue);
     
     const char = characters.find(c => c.id === playerId);
     if (char) {
-      const newPo = (char.currency?.po || 0) + goldFound;
-      await supabase.from('characters').update({ currency: { ...char.currency, po: newPo } }).eq('id', playerId);
+      const oldCur = char.currency || { pc: 0, pa: 0, pe: 0, po: 0, pp: 0 };
+      const newCurrency = { 
+        pc: (oldCur.pc || 0) + loot.currency.pc,
+        pa: (oldCur.pa || 0) + loot.currency.pa,
+        pe: (oldCur.pe || 0) + loot.currency.pe,
+        po: (oldCur.po || 0) + loot.currency.po,
+        pp: (oldCur.pp || 0) + loot.currency.pp,
+      };
+      await supabase.from('characters').update({ currency: newCurrency }).eq('id', playerId);
     }
 
+    // Préparation du message pour le chat
+    let lootMessages = [];
+    if (loot.currency.pc > 0) lootMessages.push(`${loot.currency.pc} pc`);
+    if (loot.currency.pa > 0) lootMessages.push(`${loot.currency.pa} pa`);
+    if (loot.currency.pe > 0) lootMessages.push(`${loot.currency.pe} pe`);
+    if (loot.currency.po > 0) lootMessages.push(`${loot.currency.po} po`);
+    if (loot.currency.pp > 0) lootMessages.push(`${loot.currency.pp} pp`);
+    
+    let msg = `💰 **${char?.name}** a fouillé ${inspectedEntity.name} et a trouvé : ${lootMessages.length > 0 ? lootMessages.join(', ') : "Quelques miettes dans les poches"}.`;
+
+    // Si on a drop un objet aléatoire !
+    if (loot.itemDrop) {
+      msg += `\n✨ INCROYABLE ! Le monstre possédait également : **[${loot.itemDrop.name}]** ! (L'objet a été placé dans le Coffre de groupe).`;
+      
+      // On place l'objet dans le "Coffre" (Stash) pour que le groupe décide à qui le donner
+      const newStash = [...(campaign.shared_inventory || []), loot.itemDrop];
+      await supabase.from('campaigns').update({ shared_inventory: newStash }).eq('id', campaign.id);
+    }
+
+    // Mise à jour du cadavre (il a été fouillé)
     const updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
       if (c.id === inspectedEntity.id) return { ...c, is_looted: true };
       return c;
     });
     
     await supabase.from('campaigns').update({ combat_state: { ...campaign.combat_state, combatants: updatedCombatants } }).eq('id', campaign.id);
-    await supabase.from('campaign_logs').insert({ campaign_id: campaign.id, message: `💰 **${char?.name}** a fouillé le cadavre de ${inspectedEntity.name} et trouvé **${goldFound} pièces d'or** !` });
+    await supabase.from('campaign_logs').insert({ campaign_id: campaign.id, message: msg });
     
     setInspectedEntity({ ...inspectedEntity, is_looted: true });
   };
@@ -503,7 +532,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
         </div>
 
         {inspectedEntity && (
-          <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setInspectedEntity(null)}>
+          <div className="fixed inset-0 bg-black/80 z-80 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setInspectedEntity(null)}>
             <div className="bg-slate-900 border-2 border-red-600 rounded-2xl p-8 shadow-2xl relative flex flex-col items-center max-w-sm w-full transform transition-all scale-100" onClick={e => e.stopPropagation()}>
               <button onClick={() => setInspectedEntity(null)} className="absolute top-4 right-4 text-slate-400 hover:text-white font-black text-2xl z-10 leading-none">×</button>
               <h2 className="text-3xl font-black text-red-500 mb-6 text-center tracking-wide">{inspectedEntity.name}</h2>

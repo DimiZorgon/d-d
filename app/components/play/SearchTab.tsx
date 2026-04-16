@@ -3,6 +3,7 @@ import React from "react";
 export default function SearchTab({
   activeTab, characterClass, handleSearch, searchTerm, setSearchTerm,
   isSearching, spellLevelFilter, setSpellLevelFilter, searchResults, setSelectedDetail,
+  handleAddSpellFromGrimoire // <-- On récupère la fonction ici
 }: any) {
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
@@ -28,7 +29,6 @@ export default function SearchTab({
         {searchResults.map((res: any) => {
           const data = res.data || res;
           
-          // Le générateur de description intelligent
           let descText = "";
           if (data.desc && data.desc.length > 0) descText = data.desc[0];
           else if (data.description && data.description.length > 0) descText = data.description[0];
@@ -43,10 +43,24 @@ export default function SearchTab({
                 <div className="text-xs font-mono text-slate-300 mt-1">
                   {activeTab === 'compendium' ? `Poids: ${data.weight || 0} lb` : `Niveau: ${data.level} | ${data.casting_time}`}
                 </div>
-                {/* NOUVEAU : Affichage de la description dans la liste */}
                 <div className="text-[11px] text-slate-400 mt-1 line-clamp-1 italic pr-4">{descText}</div>
               </div>
-              <span className="text-slate-400 text-sm">ℹ️ Détails</span>
+              
+              <div className="flex items-center gap-3 shrink-0">
+                {/* LE NOUVEAU BOUTON : Uniquement pour les sorts de niveau 0 */}
+                {activeTab === 'grimoire' && data.level === 0 && (
+                  <button 
+                    onClick={(e) => { 
+                      e.stopPropagation(); // Empêche d'ouvrir les détails quand on clique sur le bouton
+                      handleAddSpellFromGrimoire(res); 
+                    }}
+                    className="bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold px-3 py-1.5 rounded shadow transition-all active:scale-95"
+                  >
+                    ✨ Apprendre
+                  </button>
+                )}
+                <span className="text-slate-400 text-sm">ℹ️ Détails</span>
+              </div>
             </div>
           );
         })}

@@ -426,7 +426,7 @@ function PlayContent() {
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (
-            <SearchTab activeTab={activeTab} characterClass={characterClass} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />
+            <SearchTab activeTab={activeTab} characterClass={characterClass} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} searchResults={searchResults} setSelectedDetail={setSelectedDetail} handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} />
           )}
         </div>
       </section>
