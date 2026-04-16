@@ -181,9 +181,16 @@ function PlayContent() {
       useCharacterStore.setState({ conditions: kept });
     }
 
-    const nextIndex = (currentIndex + 1) % updatedCombatants.length;
+    let nextIndex = (currentIndex + 1) % updatedCombatants.length;
+    let safetyCounter = 0;
+    // On enjambe les monstres morts
+    while (updatedCombatants[nextIndex]?.is_monster && updatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
+      nextIndex = (nextIndex + 1) % updatedCombatants.length;
+      safetyCounter++;
+    }
+    
     let currentRound = campaign.combat_state.round || 1;
-    if (nextIndex === 0) currentRound++;
+    if (nextIndex <= currentIndex && safetyCounter < updatedCombatants.length) currentRound++;
 
     const newState = { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants };
     const nextActor = newState.combatants[nextIndex];
@@ -344,7 +351,7 @@ function PlayContent() {
       await supabase.from('characters').update({ xp: newXp }).eq('id', id);
     }
 
-    const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster);
+    const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
     if (aliveMonsters.length === 0 && campaign?.in_combat) {
       logMsg += `\n🏆 Victoire ! FIN DU COMBAT.`;
       await supabase.from('campaigns').update({
@@ -352,9 +359,17 @@ function PlayContent() {
         in_combat: false
       }).eq('id', campaign_id);
     } else {
-      const nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+      let nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+      let safetyCounter = 0;
+      
+      // On enjambe les cadavres !
+      while (updatedCombatants[nextIndex]?.is_monster && updatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
+        nextIndex = (nextIndex + 1) % updatedCombatants.length;
+        safetyCounter++;
+      }
+      
       let currentRound = campaign.combat_state.round || 1;
-      if (nextIndex === 0) currentRound++;
+      if (nextIndex <= campaign.combat_state.turn_index && safetyCounter < updatedCombatants.length) currentRound++;
 
       await supabase.from('campaigns').update({
         combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants }

@@ -829,6 +829,11 @@ export default function CharacterSheetTab({
                               }).eq('id', campaign_id);
                             } else {
                               newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+                              let safetyCounter = 0;
+                              while (updatedCombatants[newTurnIndex]?.is_monster && updatedCombatants[newTurnIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
+                                newTurnIndex = (newTurnIndex + 1) % updatedCombatants.length;
+                                safetyCounter++;
+                              }
                               await supabase.from('campaigns').update({
                                 combat_state: { ...campaign.combat_state, turn_index: newTurnIndex, combatants: updatedCombatants }
                               }).eq('id', campaign_id);

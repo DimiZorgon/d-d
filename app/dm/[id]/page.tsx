@@ -129,7 +129,7 @@ export default function DMDashboard() {
       const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
       combatState = { combatants: allCombatants, turn_index: 0, round: 1 };
     } else {
-      combatState = { combatants: combatState.combatants.filter((c: any) => c.is_monster && c.hp > 0), turn_index: 0, round: 1 };
+      combatState = { combatants: combatState.combatants.filter((c: any) => c.is_monster), turn_index: 0, round: 1 };
     }
     await supabase.from("campaigns").update({ in_combat: inCombat, combat_state: combatState }).eq("id", id);
     await supabase.from("campaign_logs").insert({ campaign_id: id, message: ` 👑 Le MD a ${inCombat ? "LANCÉ LE COMBAT (Round 1) ⚔️" : "TERMINÉ LE COMBAT 🕊️"}` });
@@ -201,8 +201,15 @@ export default function DMDashboard() {
       }
     }
 
-    const nextIdx = (currentIdx + 1) % combatants.length;
-    if (nextIdx === 0) currentRound++;
+    let nextIdx = (currentIdx + 1) % combatants.length;
+    let safetyCounter = 0;
+    
+    // On enjambe les monstres morts
+    while (combatants[nextIdx]?.is_monster && combatants[nextIdx]?.hp <= 0 && safetyCounter < combatants.length) {
+      nextIdx = (nextIdx + 1) % combatants.length;
+      safetyCounter++;
+    }
+    if (nextIdx <= currentIdx && safetyCounter < combatants.length) currentRound++;
 
     const expiryLogs: string[] = [];
     let updatedCombatants = combatants.map((c: any) => {
@@ -469,7 +476,15 @@ export default function DMDashboard() {
     let currentRound = campaign.combat_state.round || 1;
     if (campaign?.in_combat && updatedCombatants.length > 0) {
       newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
-      if (newTurnIndex === 0) currentRound++;
+      let safetyCounter = 0;
+      
+      // On enjambe les monstres morts
+      while (updatedCombatants[newTurnIndex]?.is_monster && updatedCombatants[newTurnIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
+        newTurnIndex = (newTurnIndex + 1) % updatedCombatants.length;
+        safetyCounter++;
+      }
+      
+      if (newTurnIndex <= campaign.combat_state.turn_index && safetyCounter < updatedCombatants.length) currentRound++;
       logMsg += `\n🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
     }
 
@@ -696,8 +711,13 @@ export default function DMDashboard() {
                   return { ...c, active_conditions: [...(c.active_conditions || []), newCond] };
                 });
                 let newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+                let safetyCounter = 0;
+                while (updatedCombatants[newTurnIndex]?.is_monster && updatedCombatants[newTurnIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
+                  newTurnIndex = (newTurnIndex + 1) % updatedCombatants.length;
+                  safetyCounter++;
+                }
                 let currentRound = campaign.combat_state.round || 1;
-                if (newTurnIndex === 0) currentRound++;
+                if (newTurnIndex <= campaign.combat_state.turn_index && safetyCounter < updatedCombatants.length) currentRound++;
                 
                 await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updatedCombatants, turn_index: newTurnIndex, round: currentRound } }).eq("id", id);
                 await supabase.from("campaign_logs").insert({ campaign_id: id, message: `💨 ${monster.name} utilise l'action Se Précipiter (Dash) ! Sa vitesse est doublée.` });
