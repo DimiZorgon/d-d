@@ -611,7 +611,8 @@ export default function CharacterSheetTab({
               const isCombatSpell = spellData.damage || spellData.dc || spellConditionId;
 
               const spellDescText = (spellData.desc || []).join(" ");
-              const spellMaxRange = extractRangeInCases(spellDescText);
+              const rangeStr = spellData.range || spell.range || ""; 
+              const spellMaxRange = extractRangeInCases(rangeStr + " " + spellDescText);
               const spellOutOfRange = distanceToTarget !== null && distanceToTarget > spellMaxRange;
 
               let hitCondition = null;

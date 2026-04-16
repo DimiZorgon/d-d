@@ -174,7 +174,13 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
 
   const monsters = (campaign?.combat_state?.combatants || []).filter((c: any) => c.is_monster);
   const players = characters.map((c: any) => ({
-    id: c.id, name: c.name, hp: getHpValue(c.hp), is_monster: false, avatar_url: c.avatar_url, speed: "30"
+    id: c.id, 
+    name: c.name, 
+    hp: getHpValue(c.hp), 
+    is_monster: false, 
+    avatar_url: c.avatar_url, 
+    speed: c.details?.speed || "30", // On lit la vraie vitesse de la fiche
+    active_conditions: c.details?.conditions || c.conditions || [] // On transmet les conditions !
   }));
   const allEntities = [...monsters, ...players];
 
