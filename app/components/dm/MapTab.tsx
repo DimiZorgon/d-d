@@ -112,7 +112,6 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [characters, setCharacters] = useState<any[]>([]);
-  const [groupedMaps, setGroupedMaps] = useState<Record<string, any[]>>({});
   const [zoomLevel, setZoomLevel] = useState(100);
   const [freeMoveMode, setFreeMoveMode] = useState(true);
 
@@ -126,21 +125,9 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
   const [hoverPos, setHoverPos] = useState<{x: number, y: number} | null>(null);
 
   useEffect(() => {
-    const fetchMaps = async () => {
-      try {
-        const res = await fetch('/api/maps');
-        if (res.ok) setGroupedMaps(await res.json());
-      } catch (error) {
-        console.error("Erreur de chargement des cartes", error);
-      }
-    };
-    fetchMaps();
-  }, []);
-
-  useEffect(() => {
     if (!id) return;
     const fetchChars = async () => {
-      const { data, error } = await supabase.from("characters").select("id, name, hp, avatar_url").eq("campaign_id", id);
+      const { data, error } = await supabase.from("characters").select("id, name, hp, avatar_url, details").eq("campaign_id", id);
       if (error) console.error("Erreur de chargement des joueurs", error);
       if (data) setCharacters(data);
     };
@@ -174,8 +161,6 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
     return () => { supabase.removeChannel(pingChannelRef.current); };
   }, [id]);
 
-  
-
   const handlePing = (x: number, y: number) => {
     const pingId = Date.now().toString() + Math.random().toString();
     const color = 'bg-red-500'; 
@@ -196,8 +181,8 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
   };
 
   const monsters = (campaign?.combat_state?.combatants || []).filter((c: any) => c.is_monster);
-  const players = characters.map((c: any) => ({
-    id: c.id, name: c.name, hp: getHpValue(c.hp), is_monster: false, avatar_url: c.avatar_url, speed: "30"
+  const players = (characters || []).map((c: any) => ({
+    id: c.id, name: c.name, hp: getHpValue(c.hp), is_monster: false, avatar_url: c.avatar_url, speed: c.details?.speed || "30", active_conditions: c.details?.conditions || c.conditions || []
   }));
   const allEntities = [...monsters, ...players];
 
@@ -207,37 +192,33 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
   const gridX = currentMapState.gridX || 20;
   const gridY = currentMapState.gridY || 20;
 
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Dimensions logiques (100px par case, CSS se chargera de l'étirer)
     const cellW = 100;
     const cellH = 100;
     canvas.width = gridX * cellW;
     canvas.height = gridY * cellH;
 
-    // 1. Remplir toute la carte d'une brume semi-transparente (Opacité 0.65 pour le MD)
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(15, 23, 42, 0.65)'; 
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // 2. Percer des trous circulaires flous pour chaque case révélée
     ctx.globalCompositeOperation = 'destination-out';
     for (let x = 0; x < gridX; x++) {
       for (let y = 0; y < gridY; y++) {
-        if (!localFog.includes(`${x}-${y}`)) { // Si la case n'est PAS dans le brouillard
+        if (!localFog.includes(`${x}-${y}`)) { 
           const cx = x * cellW + cellW / 2;
           const cy = y * cellH + cellH / 2;
-          const radius = cellW * 0.85; // Rayon baveux pour fusionner avec les voisins
+          const radius = cellW * 0.85; 
           
           const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-          gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');    // Centre totalement effacé
-          gradient.addColorStop(0.5, 'rgba(0, 0, 0, 1)');  // Cœur de la case effacé
-          gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');    // Bords adoucis
+          gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');    
+          gradient.addColorStop(0.5, 'rgba(0, 0, 0, 1)');  
+          gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');    
 
           ctx.fillStyle = gradient;
           ctx.beginPath();
@@ -247,23 +228,6 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
       }
     }
   }, [localFog, gridX, gridY]);
-
-  const handleSelectDefaultMap = async (url: string) => {
-    if (!url) return;
-    let selectedMap = null;
-    for (const theme in groupedMaps) {
-      const found = groupedMaps[theme].find(m => m.url === url);
-      if (found) { selectedMap = found; break; }
-    }
-    const newGridX = selectedMap ? selectedMap.gridX : 20;
-    const newGridY = selectedMap ? selectedMap.gridY : 20;
-
-    try {
-      await supabase.from('campaigns').update({ map_state: { ...currentMapState, imageUrl: url, gridX: newGridX, gridY: newGridY, fog: [] } }).eq('id', id);
-      setZoomLevel(100);
-      setLocalFog([]);
-    } catch (error: any) { alert("Erreur : " + error.message); }
-  };
 
   const handleMapUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
@@ -316,19 +280,19 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
     if (fogMode !== "off") return; 
 
     if (!selectedTokenId) {
-  const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
-  if (tokenHere) {
-    const entInfo = allEntities.find((c: any) => c.id === tokenHere.id);
-    
-    const hp = entInfo?.hp?.current !== undefined ? entInfo.hp.current : entInfo?.hp;
-    if (hp > 0) {
-      setSelectedTokenId(tokenHere.id);
-    } else {
-      console.log("On ne fait pas courir les cadavres !");
+      const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
+      if (tokenHere) {
+        const entInfo = allEntities.find((c: any) => c.id === tokenHere.id);
+        
+        const hp = entInfo?.hp?.current !== undefined ? entInfo.hp.current : entInfo?.hp;
+        if (hp > 0) {
+          setSelectedTokenId(tokenHere.id);
+        } else {
+          console.log("On ne fait pas courir les cadavres !");
+        }
+      }
+      return;
     }
-  }
-  return;
-}
 
     const existingTokenIndex = currentTokens.findIndex((t: any) => t.id === selectedTokenId);
     let newTokens = [...currentTokens];
@@ -357,10 +321,9 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
     let updatedFog = currentMapState.fog || [];
     let newlyClearedFog: string[] = [];
 
-    // NOUVEAU : Seuls les Joueurs dissipent le brouillard (et seulement lors d'un déplacement)
     if (!combatantInfo?.is_monster && !isRemoving) {
       const oldFog = [...updatedFog];
-      updatedFog = updatedFog.filter((fKey: string) => {
+      updatedFog = (updatedFog || []).filter((fKey: string) => {
         const [fx, fy] = fKey.split('-').map(Number);
         const distToFog = Math.abs(fx - x) + Math.abs(fy - y);
         return distToFog > maxCases; 
@@ -371,8 +334,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
     let updatedCombatants = campaign?.combat_state?.combatants || [];
     let combatantsChanged = false;
 
-    // NOUVEAU : Auto-révéler les monstres qui étaient dans le brouillard nouvellement dissipé
-    updatedCombatants = updatedCombatants.map((c: any) => {
+    updatedCombatants = (updatedCombatants || []).map((c: any) => {
       if (c.is_monster && c.is_hidden) {
         const mToken = newTokens.find((t: any) => t.id === c.id);
         if (mToken) {
@@ -436,23 +398,8 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
             🧹
           </button>
           
-          <select 
-            onChange={(e) => { handleSelectDefaultMap(e.target.value); e.target.value = ""; }}
-            className="bg-slate-900 border border-slate-600 text-slate-200 text-sm font-bold rounded-lg p-2 focus:outline-none focus:border-blue-500 cursor-pointer shadow-lg max-w-[200px]"
-            defaultValue=""
-          >
-            <option value="" disabled>🗺️ {Object.keys(groupedMaps).length > 0 ? "Cartes..." : "Aucune"}</option>
-            {Object.entries(groupedMaps).map(([theme, maps]) => (
-              <optgroup key={theme} label={theme}>
-                {maps.map((map, idx) => (
-                  <option key={idx} value={map.url}>{map.name} ({map.gridX}x{map.gridY})</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-
           <label className="bg-blue-700 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg shadow-lg cursor-pointer transition-colors text-sm whitespace-nowrap">
-            {isUploading ? "..." : "Importer"}
+            {isUploading ? "..." : "Upload Rapide"}
             <input type="file" accept="image/*" className="hidden" disabled={isUploading} onChange={handleMapUpload} />
           </label>
         </div>
@@ -515,7 +462,6 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                       if (dist === 0) isSelf = true;
                     }
 
-                    // --- GESTION DU GABARIT DE ZONE (AoE) ---
                     let isWithinAoE = false;
                     if (aoeRequest && hoverPos) {
                       isWithinAoE = isTileInAoE(hoverPos.x, hoverPos.y, x, y, aoeRequest);
@@ -579,8 +525,6 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                           </div>
                         ))}
 
-                        {/* ANCIEN BROUILLARD HTML SUPPRIMÉ ICI */}
-
                         {combatantInfo && (
                           <div className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${isHiddenMonster ? 'ring-4 ring-purple-500 opacity-60' : ''}`} title={combatantInfo.name}>
                             {isHiddenMonster && <div className="absolute -top-2 -right-2 text-[10px] bg-slate-900 rounded-full p-0.5 z-50">🙈</div>}
@@ -602,7 +546,6 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                   })}
                 </div>
 
-                {/* AJOUT DU CANVAS DE MASQUAGE DU BROUILLARD ICI */}
                 <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[45]" />
 
               </div>
