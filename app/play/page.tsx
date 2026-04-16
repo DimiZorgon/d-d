@@ -110,8 +110,7 @@ function PlayContent() {
     for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
       if (xp >= XP_THRESHOLDS[i]) { expectedLevel = i + 1; break; }
     }
-    if (expectedLevel > level && !pendingLevelUp) setPendingLevelUp({ nextLevel: expectedLevel, class: characterClass, stats: safeStats });
-  }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
+    if (expectedLevel > level && !pendingLevelUp) setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats });  }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
 
   useEffect(() => {
     if (!id) return;
@@ -338,7 +337,7 @@ function PlayContent() {
     }
 
     if (anyMonsterKilled) {
-      updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
+      //updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
       logMsg += `\n💀 Cible(s) vaincue(s) ! +${gainedXp} XP.`;
       const newXp = (xp || 0) + gainedXp;
       useCharacterStore.setState({ xp: newXp });
