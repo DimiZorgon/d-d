@@ -1,6 +1,21 @@
+/**
+ * @file TabBestiary.tsx
+ * Composant de recherche et référencement des monstres pour le Maître du Jeu.
+ */
 import React from "react";
 import { getTokenImage } from "../../../lib/tokenUtils";
 
+/**
+ * L'interface du bestiaire listant les monstres SRD.
+ *
+ * @param props.searchTerm - Terme de recherche actuel (ex: "Dragon").
+ * @param props.setSearchTerm - Setter pour modifier le champ.
+ * @param props.handleSearch - Callback lors de la soumission du filtre.
+ * @param props.isSearching - Indicateur de recherche en cours.
+ * @param props.searchResults - Liste des monstres renvoyée par l'API DB.
+ * @param props.setSelectedDetail - Permet d'ouvrir le modal de détail du monstre choisi.
+ * @returns Onglet principal d'accès au bestiaire.
+ */
 export default function TabBestiary({
   searchTerm,
   setSearchTerm,

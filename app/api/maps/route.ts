@@ -1,6 +1,16 @@
+/**
+ * @file route.ts (API Maps)
+ * Point d'accès Next.js vers la bucket Storage "maps" de Supabase.
+ */
 import { NextResponse } from 'next/server';
 import { supabase } from '../../../lib/supabaseClient';
 
+/**
+ * Gère les requêtes GET pour lister récursivement ou par dossier les images contenues dans Supabase Storage.
+ *
+ * @param request - Requête entrante (peut contenir le query param `?folder=...`).
+ * @returns Le JSON contenant la liste des maps disponibles.
+ */
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);

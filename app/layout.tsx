@@ -1,3 +1,7 @@
+/**
+ * @file layout.tsx
+ * Cadre HTML asynchrone entourant toute l'arborescence de l'application Next.js.
+ */
 import type { Metadata } from "next";
 import "./globals.css";
 

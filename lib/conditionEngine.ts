@@ -1,4 +1,7 @@
-// lib/conditionEngine.ts
+/**
+ * @file conditionEngine.ts
+ * Moteur logique de gestion des conditions (états préjudiciables ou bénéfiques) et de leurs effets sur le combat.
+ */
 
 export interface ConditionEffect {
   advantage?: string[];
@@ -34,7 +37,7 @@ export interface ActiveCondition {
   durationRounds: number | null;
   level?: number;
   source?: string;
-  saveDc?: number; 
+  saveDc?: number;
 }
 
 export interface TickResult {
@@ -120,7 +123,7 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "prone": {
     id: "prone", name: "À terre", icon: "🛌", duration: null,
     description: "La seule option de mouvement est de ramper. Désavantage aux jets d'attaque. Les attaques contre la créature ont un avantage si l'attaquant est à 1,50m ou moins, sinon un désavantage.",
-    effects: { disadvantage: ["attack"], attackersHaveAdvantage: true } 
+    effects: { disadvantage: ["attack"], attackersHaveAdvantage: true }
   },
   "restrained": {
     id: "restrained", name: "Entravé", icon: "⛓️", duration: null,
@@ -142,7 +145,7 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "exhaustion": {
     id: "exhaustion", name: "Épuisement", icon: "😓", duration: null,
     description: "Niveau 1: Désavantage carac. Niv 2: Vitesse /2. Niv 3: Désavantage attaques/sauvegardes. Niv 4: PV max /2. Niv 5: Vitesse 0. Niv 6: Mort.",
-    effects: {} 
+    effects: {}
   },
   "diseased": {
     id: "diseased", name: "Malade", icon: "🦠", duration: null,
@@ -152,7 +155,7 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "blessed": {
     id: "blessed", name: "Béni", icon: "✨", duration: 10,
     description: "La créature peut ajouter 1d4 à ses jets d'attaque et de sauvegarde.",
-    effects: {} 
+    effects: {}
   },
   "baned": {
     id: "baned", name: "Maudit (Fléau)", icon: "🌘", duration: 10,
@@ -232,7 +235,7 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "dodging": {
     id: "dodging", name: "En Esquive", icon: "💨", duration: 1,
     description: "Les attaques contre la créature ont un désavantage, et elle a l'avantage à ses sauvegardes de Dextérité.",
-    effects: { advantage: ["save.dex"] } 
+    effects: { advantage: ["save.dex"] }
   },
   "dashing": {
     id: "dashing", name: "Fonçant", icon: "🏃", duration: 1,
@@ -287,17 +290,24 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
 };
 
 export const RESOURCE_TO_CONDITION: Record<string, string> = {
-  "dodge": "dodging", "dash": "dashing", "disengage": "disengaged", "hide": "hidden", "rage": "raging", "reckless-attack": "reckless", "patient-defense": "dodging", "step-of-the-wind": "dashing", "wild-shape": "wild_shaped", "turn-undead": "turned", "channel-divinity-turn-undead": "turned", "bladesong": "bladesinging", "hexblades-curse": "hexed", "hunters-mark": "hunters_mark"    
+  "dodge": "dodging", "dash": "dashing", "disengage": "disengaged", "hide": "hidden", "rage": "raging", "reckless-attack": "reckless", "patient-defense": "dodging", "step-of-the-wind": "dashing", "wild-shape": "wild_shaped", "turn-undead": "turned", "channel-divinity-turn-undead": "turned", "bladesong": "bladesinging", "hexblades-curse": "hexed", "hunters-mark": "hunters_mark"
 };
 
 export const SPELL_TO_CONDITION: Record<string, string> = {
-  "bless": "blessed", "haste": "hasted", "invisibility": "invisible", "greater-invisibility": "invisible", "true-strike": "true_strike", "fly": "flying", "protection-from-evil-and-good": "protected_evil_good", "bane": "baned", "slow": "slowed", "vicious-mockery": "mocked", "ray-of-frost": "speed_reduced", "ray-of-enfeeblement": "enfeebled", "faerie-fire": "faerie_fire", "guiding-bolt": "guiding_bolt", "hold-person": "paralyzed", "hold-monster": "paralyzed", "blindness-deafness": "blinded", "color-spray": "blinded", "sunburst": "blinded", "fear": "frightened", "eyebite": "frightened", "hypnotic-pattern": "charmed", "charm-person": "charmed", "dominate-person": "charmed", "dominate-beast": "charmed", "dominate-monster": "charmed", "web": "restrained", "entangle": "restrained", "sleep": "unconscious", "grease": "prone", "hideous-laughter": "prone", "flesh-to-stone": "petrified", "levitate": "levitating", "contagion": "poisoned", "confusion": "confused"           
+  "bless": "blessed", "haste": "hasted", "invisibility": "invisible", "greater-invisibility": "invisible", "true-strike": "true_strike", "fly": "flying", "protection-from-evil-and-good": "protected_evil_good", "bane": "baned", "slow": "slowed", "vicious-mockery": "mocked", "ray-of-frost": "speed_reduced", "ray-of-enfeeblement": "enfeebled", "faerie-fire": "faerie_fire", "guiding-bolt": "guiding_bolt", "hold-person": "paralyzed", "hold-monster": "paralyzed", "blindness-deafness": "blinded", "color-spray": "blinded", "sunburst": "blinded", "fear": "frightened", "eyebite": "frightened", "hypnotic-pattern": "charmed", "charm-person": "charmed", "dominate-person": "charmed", "dominate-beast": "charmed", "dominate-monster": "charmed", "web": "restrained", "entangle": "restrained", "sleep": "unconscious", "grease": "prone", "hideous-laughter": "prone", "flesh-to-stone": "petrified", "levitate": "levitating", "contagion": "poisoned", "confusion": "confused"
 };
 
+/**
+ * Permet d'effectuer un jet de sauvegarde automatique à la fin du tour pour les états qui le permettent.
+ *
+ * @param combatant - L'entité subissant les conditions.
+ * @param conditions - La liste des conditions actives sur cette entité.
+ * @returns Un objet contenant les conditions persistantes gardées et le journal des jets de sauvegarde.
+ */
 export function rollAutomaticSaves(combatant: any, conditions: ActiveCondition[]): { kept: ActiveCondition[], logs: string[] } {
   const kept: ActiveCondition[] = [];
   const logs: string[] = [];
-  
+
   for (const cond of conditions) {
     const def = CONDITIONS_DB[cond.id];
     if (def && def.autoSave) {
@@ -305,17 +315,17 @@ export function rollAutomaticSaves(combatant: any, conditions: ActiveCondition[]
       let score = 10;
       if (combatant.stats && combatant.stats[statKey] !== undefined) score = combatant.stats[statKey];
       else if (combatant[statKey] !== undefined) score = combatant[statKey];
-      
+
       const mod = Math.floor((score - 10) / 2);
       const roll = Math.floor(Math.random() * 20) + 1;
       const total = roll + mod;
       const dc = cond.saveDc || def.autoSave.dc || 13;
-      
+
       if (total >= dc) {
-        logs.push(`🛡️ ${combatant.name} a réussi son JS ${statKey.toUpperCase()} contre [${def.name}] (Jet: ${roll}${mod>=0?'+':''}${mod}=${total} vs DD ${dc}). L'état se dissipe !`);
+        logs.push(`🛡️ ${combatant.name} a réussi son JS ${statKey.toUpperCase()} contre [${def.name}] (Jet: ${roll}${mod >= 0 ? '+' : ''}${mod}=${total} vs DD ${dc}). L'état se dissipe !`);
       } else {
         kept.push(cond);
-        logs.push(`💥 ${combatant.name} a raté son JS ${statKey.toUpperCase()} contre [${def.name}] (Jet: ${roll}${mod>=0?'+':''}${mod}=${total} vs DD ${dc}). L'état persiste.`);
+        logs.push(`💥 ${combatant.name} a raté son JS ${statKey.toUpperCase()} contre [${def.name}] (Jet: ${roll}${mod >= 0 ? '+' : ''}${mod}=${total} vs DD ${dc}). L'état persiste.`);
       }
     } else {
       kept.push(cond);
@@ -324,10 +334,17 @@ export function rollAutomaticSaves(combatant: any, conditions: ActiveCondition[]
   return { kept, logs };
 }
 
+/**
+ * Évalue la durée de chaque condition et sépare celles expirées des actives.
+ *
+ * @param conditions - Les conditions actives.
+ * @param currentRound - Le numéro du round de combat actuel.
+ * @returns Un objet séparant les conditions qui restent actives de celles qui ont expiré.
+ */
 export function tickConditions(conditions: ActiveCondition[], currentRound: number) {
   const active: ActiveCondition[] = [];
   const expired: ActiveCondition[] = [];
-  
+
   for (const cond of conditions) {
     const remaining = getRemainingRounds(cond, currentRound);
     if (remaining !== null && remaining <= 0) expired.push(cond);
@@ -336,10 +353,24 @@ export function tickConditions(conditions: ActiveCondition[], currentRound: numb
   return { active, expired };
 }
 
+/**
+ * Filtre un tableau de conditions pour ne retourner que celles qui n'ont pas encore expiré à ce round.
+ *
+ * @param conditions - Les conditions à filtrer.
+ * @param currentRound - Le round de combat actuel.
+ * @returns Le tableau des conditions toujours actives.
+ */
 export function filterActiveConditions(conditions: ActiveCondition[], currentRound: number): ActiveCondition[] {
   return tickConditions(conditions, currentRound).active;
 }
 
+/**
+ * Vérifie si la cible dispose d'un avantage ou d'un désavantage pour un type d'action donné selon ses conditions.
+ *
+ * @param conditions - Les conditions actives.
+ * @param actionType - Le mot clé de l'action ("attack", "roll.str", etc.).
+ * @returns L'état du modificateur : 'normal', 'avantage' ou 'desavantage'.
+ */
 export function checkAdvantage(conditions: ActiveCondition[], actionType: string): 'normal' | 'avantage' | 'desavantage' {
   let hasAdvantage = false;
   let hasDisadvantage = false;
@@ -366,6 +397,14 @@ export function checkAdvantage(conditions: ActiveCondition[], actionType: string
   return 'normal';
 }
 
+/**
+ * Combine un modificateur manuel (avantage/désavantage imposé) avec celui calculé par le moteur.
+ * S'il y a à la fois un avantage et un désavantage, ils s'annulent ("normal").
+ *
+ * @param manual - La condition manuelle forcée par le MD.
+ * @param engine - La condition calculée par les états du moteur de jeu.
+ * @returns Le résultat final de l'avantage à appliquer.
+ */
 export function combineRollConditions(manual: 'normal' | 'avantage' | 'desavantage', engine: 'normal' | 'avantage' | 'desavantage'): 'normal' | 'avantage' | 'desavantage' {
   const hasAdv = manual === 'avantage' || engine === 'avantage';
   const hasDisadv = manual === 'desavantage' || engine === 'desavantage';
@@ -375,6 +414,13 @@ export function combineRollConditions(manual: 'normal' | 'avantage' | 'desavanta
   return 'normal';
 }
 
+/**
+ * Calcule tous les bonus passifs de dégâts associés aux conditions du combattant.
+ *
+ * @param conditions - Les conditions actives.
+ * @param attackType - Le type d'attaque (souvent "melee" ou "ranged").
+ * @returns Le nombre entier de dégâts bonus calculés.
+ */
 export function getDamageBonus(conditions: ActiveCondition[], attackType: string): number {
   return conditions.reduce((total, cond) => {
     const def = CONDITIONS_DB[cond.id];
@@ -383,6 +429,13 @@ export function getDamageBonus(conditions: ActiveCondition[], attackType: string
   }, 0);
 }
 
+/**
+ * Compile un objet récapitulatif (ConditionFlags) des limites physiques et sensorielles du joueur.
+ * Permet de savoir instantanément si le joueur peut bouger, interagir, ses immunités, etc.
+ *
+ * @param conditions - Les conditions actives.
+ * @returns Les drapeaux (flags) combinés résumant ce qu'il peut faire.
+ */
 export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags {
   const flags: ConditionFlags = {
     canAct: true, canMove: true, canReact: true, autoFailStr: false, autoFailDex: false,
@@ -414,11 +467,24 @@ export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags
   return flags;
 }
 
+/**
+ * Renvoie le nombre de rounds de combat restants pour qu'une condition ne se dissipe.
+ *
+ * @param cond - La condition courante.
+ * @param currentRound - Le numéro de round actuel.
+ * @returns Le nombre de rounds restants, ou null si la condition est infinie.
+ */
 export function getRemainingRounds(cond: ActiveCondition, currentRound: number): number | null {
   if (cond.durationRounds === null) return null;
   return Math.max(0, cond.durationRounds - (currentRound - cond.startRound));
 }
 
+/**
+ * Calcule les dégâts continus infligés par un état au début d'un tour (ex: empoisonné, en feu).
+ *
+ * @param cond - L'état à évaluer.
+ * @returns Un objet incluant le montant final de dégâts et le texte du journal, ou null.
+ */
 export function rollConditionOngoingDamage(cond: ActiveCondition): { damage: number, log: string } | null {
   const def = CONDITIONS_DB[cond.id];
   if (!def || !def.effects?.ongoingDamage) return null;
@@ -437,6 +503,14 @@ export function rollConditionOngoingDamage(cond: ActiveCondition): { damage: num
   return { damage, log: `[${def.name}] ${dmgString} ➔ ${damage} dégâts` };
 }
 
+/**
+ * Applique les résistances, immunités et vulnérabilités aux dégâts d'une attaque.
+ *
+ * @param damage - Le montant brut de dégâts posés.
+ * @param damageType - Le type de dégâts (ex: "fire", "slashing").
+ * @param target - La cible affectée contenant ses propriétés de base.
+ * @returns Les dégâts totaux à appliquer après modification.
+ */
 export function applyResistances(damage: number, damageType: string | undefined, target: any): number {
   if (!damageType || !target || damage <= 0) return damage;
   const type = damageType.toLowerCase();

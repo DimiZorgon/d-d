@@ -1,3 +1,7 @@
+/**
+ * @file page.tsx (Builder)
+ * Interface de création de personnage (choix de Race, Classe, Historique, Stats).
+ */
 "use client";
 
 import { useState } from "react";
@@ -6,6 +10,9 @@ import { supabase } from "../../lib/supabaseClient";
 import { useCharacterStore } from "../../lib/characterStore";
 import { calculateModifier, roll4d6DropLowest, getHitDieType } from "../../lib/dndMath";
 
+/**
+ * Les classes et races valides et leur équivalence JSON vers SRD 5e.
+ */
 const RACES = ["Humain", "Elfe", "Nain", "Halfelin", "Sangdragon", "Tieffelin", "Demi-Orc", "Gnome", "Demi-Elfe"];
 const CLASSES = ["Guerrier", "Mage", "Roublard", "Clerc", "Rôdeur", "Paladin", "Barde", "Barbare", "Druide", "Sorcier", "Moine", "Occultiste"];
 const BACKGROUNDS = ["Acolyte", "Artisan de guilde", "Charlatan", "Criminel", "Ermite", "Gamin des rues", "Héros du peuple", "Marin", "Noble", "Sage", "Sauvageon", "Soldat"];
@@ -58,7 +65,7 @@ export default function Builder() {
   const [background, setBackground] = useState(BACKGROUNDS[0]);
   const [alignment, setAlignment] = useState(ALIGNMENTS[4]);
   
-  // NOUVEAU : AVATAR
+  //  : AVATAR
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
@@ -224,7 +231,7 @@ export default function Builder() {
           <div className={`p-8 md:p-12 transition-all duration-500 ${step === 1 ? 'block opacity-100' : 'hidden opacity-0'}`}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               
-              {/* NOUVEAU : MODULE D'AVATAR */}
+              {/*  : MODULE D'AVATAR */}
               <div className="col-span-1 md:col-span-2 flex items-center gap-6 bg-slate-950 p-6 rounded-xl border border-slate-700 shadow-inner">
                 <div className="w-20 h-20 rounded-full overflow-hidden bg-slate-800 border-2 border-slate-600 flex items-center justify-center shrink-0">
                   {avatarPreview ? <img src={avatarPreview} className="w-full h-full object-cover" alt="Preview" /> : <span className="text-3xl">👤</span>}
@@ -269,7 +276,7 @@ export default function Builder() {
               </div>
             </div>
             <div className="mt-12 flex justify-end">
-              <button disabled={!name} onClick={() => setStep(2)} className="bg-red-600 hover:bg-red-500 text-white px-8 py-3 rounded-xl font-bold shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">Suivant ➔</button>
+              <button disabled={!name} onClick={() => setStep(2)} className="bg-red-600 hover:bg-red-500 text-white px-8 py-3 rounded-xl font-bold shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed">Suivant </button>
             </div>
           </div>
 

@@ -1,3 +1,7 @@
+/**
+ * @file supabaseClient.ts
+ * Initialisation et exportation du client Supabase pour l'ensemble de l'application.
+ */
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;

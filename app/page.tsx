@@ -1,5 +1,14 @@
-import Link from "next/link";
+/**
+ * @file page.tsx (Landing Page)
+ * Page vitrine du projet D&D Companion avec description et redirection vers la connexion.
+ */
+import Link from 'next/link';
 
+/**
+ * Composant de présentation du site. Accroche visuelle et appels à l'action.
+ *
+ * @returns La Landing Page formatée.
+ */
 export default function LandingPage() {
   return (
     <main className="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-red-500/30 overflow-x-hidden">

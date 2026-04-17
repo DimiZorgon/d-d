@@ -1,9 +1,18 @@
+/**
+ * @file page.tsx (Login)
+ * Écran d'authentification et de création de compte via Supabase Auth.
+ */
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 
+/**
+ * Formulaire de connexion sécurisé pour les joueurs et les maîtres du jeu.
+ *
+ * @returns La page de saisie des identifiants (Login).
+ */
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

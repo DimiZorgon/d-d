@@ -1,7 +1,22 @@
+/**
+ * @file CombatTimeline.tsx
+ * Composant affichant l'ordre de combat et permettant de cibler les ennemis ou de passer son tour.
+ */
 import React from "react";
 
+/**
+ * Interface de la frise de combat (Timeline) pour pointer une cible.
+ *
+ * @param props.campaign - Données de la campagne (combat_state, etc.).
+ * @param props.id - L'identifiant du joueur.
+ * @param props.targetId - L'identifiant de la cible actuelle sélectionnée.
+ * @param props.setTargetId - Fonction de mise à jour de la cible.
+ * @param props.isMyTurn - Indique si c'est actuellement le tour du joueur.
+ * @param props.handleEndTurn - Fonction à appeler pour terminer son tour.
+ * @returns Le composant de combat.
+ */
 export default function CombatTimeline({
-  campaign, // On retire campaign_id d'ici
+  campaign,
   id,
   targetId,
   setTargetId,
@@ -9,7 +24,6 @@ export default function CombatTimeline({
   handleEndTurn,
 }: any) {
   if (!campaign?.in_combat || !campaign?.combat_state?.combatants) {
-
     return null;
   }
   return (

@@ -1,6 +1,17 @@
+/**
+ * @file MapExplorer.tsx
+ * Navigateur de fichiers (arborescence) permettant au MD de choisir une carte hébergée.
+ */
 "use client";
 import React, { useState, useEffect } from "react";
 
+/**
+ * Explorateur de cartes communiquant avec l'API `/api/maps`.
+ *
+ * @param props.onSelectMap - Callback exécuté quand une carte est choisie (renvoie {url, gridX, gridY}).
+ * @param props.onCancel - Callback fermant l'explorateur sans choix.
+ * @returns Composant de navigation de dossiers et sélection.
+ */
 export default function MapExplorer({ onSelectMap, onCancel }: any) {
   const [currentPath, setCurrentPath] = useState<string[]>([]);
   const [items, setItems] = useState<any[]>([]);
@@ -10,14 +21,14 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
   useEffect(() => {
     setIsLoading(true);
     const folderParam = currentPath.join('/');
-    
+
     // Appel dynamique : on ne demande que le dossier actuel !
     fetch(`/api/maps?folder=${encodeURIComponent(folderParam)}`)
       .then(res => res.json())
       .then(data => {
         // SÉCURITÉ ANTI-CRASH : Si ce n'est pas un tableau, on met un tableau vide.
         if (Array.isArray(data)) setItems(data);
-        else setItems([]); 
+        else setItems([]);
         setIsLoading(false);
       })
       .catch(() => { setItems([]); setIsLoading(false); });
@@ -29,10 +40,10 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
 
   return (
     <div className="flex flex-col md:flex-row h-[70vh] bg-slate-900 border border-slate-700 rounded-xl overflow-hidden shadow-2xl">
-      
+
       {/* ZONE EXPLORATEUR (Gauche) */}
       <div className="flex-1 flex flex-col border-r border-slate-700">
-        
+
         <div className="bg-slate-950 p-4 border-b border-slate-800 flex items-center gap-2 overflow-x-auto whitespace-nowrap">
           <button onClick={() => setCurrentPath([])} className="text-slate-400 hover:text-white font-bold transition-colors">
             🏠 Cartes
@@ -53,11 +64,11 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
               <span className="animate-spin text-5xl">⏳</span>
             </div>
           )}
-          
+
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
             {folders.map(folder => (
-              <div 
-                key={folder.path} 
+              <div
+                key={folder.path}
                 onClick={() => setCurrentPath([...currentPath, folder.name])}
                 className="cursor-pointer group bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-blue-500 rounded-lg p-4 flex flex-col items-center justify-center gap-2 transition-all"
               >
@@ -67,8 +78,8 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
             ))}
 
             {files.map(file => (
-              <div 
-                key={file.id} 
+              <div
+                key={file.id}
                 onClick={() => setPreviewMap(file)}
                 onMouseEnter={() => setPreviewMap(file)}
                 className={`cursor-pointer group rounded-lg overflow-hidden border-2 transition-all ${previewMap?.id === file.id ? 'border-orange-500 shadow-[0_0_15px_rgba(249,115,22,0.4)]' : 'border-slate-700 hover:border-slate-500'}`}
@@ -105,7 +116,7 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
               </div>
             </div>
             <div className="p-4 bg-slate-900 border-t border-slate-800 flex flex-col gap-2">
-              <button 
+              <button
                 onClick={() => onSelectMap(previewMap)}
                 className="w-full py-3 bg-orange-600 hover:bg-orange-500 text-white font-black rounded-lg shadow-lg active:scale-95 transition-all"
               >

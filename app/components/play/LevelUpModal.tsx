@@ -1,7 +1,19 @@
+/**
+ * @file LevelUpModal.tsx
+ * Modale de félicitations qui s'affiche lors d'une montée de niveau, permettant de lancer ou prendre la moyenne pour augmenter les PV.
+ */
 "use client";
 import React, { useState } from "react";
 import { rollDice, calculateModifier, getHitDieType } from "../../../lib/dndMath";
 
+/**
+ * Modale permettant au joueur de valider son gain de points de vie maximums lors d'un passage au niveau supérieur.
+ *
+ * @param props.char - Le state du personnage.
+ * @param props.onConfirm - Callback appelé avec la valeur gagnée s'il accepte la montée de niveau.
+ * @param props.onCancel - Callback pour fermer la modale et annuler.
+ * @returns La modale affichée en surimpression.
+ */
 export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
   const [rolled, setRolled] = useState(false);
   const [hpGain, setHpGain] = useState(0);
@@ -9,10 +21,10 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
   const hitDie = getHitDieType(char.class);
   const conMod = calculateModifier(char.stats.con);
   
-  // Règle D&D 5e : La moyenne fixe est la moitié du dé + 1
   const averageBase = (hitDie / 2) + 1;
   const averageGain = Math.max(1, averageBase + conMod);
 
+  /** Effectue le jet de dés pour augmenter les PV aléatoirement */
   const handleRoll = () => {
     const roll = rollDice(hitDie);
     const total = Math.max(1, roll + conMod);
@@ -20,6 +32,7 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
     setRolled(true);
   };
 
+  /** Prends le score de PV garanti, fixé en moyenne */
   const handleTakeAverage = () => {
     setHpGain(averageGain);
     setRolled(true);
@@ -29,7 +42,6 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
     <div className="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4">
       <div className="bg-slate-900 border-2 border-blue-500 rounded-2xl max-w-md w-full p-8 shadow-[0_0_50px_rgba(59,130,246,0.5)] text-center animate-in zoom-in-95 relative">
         
-        {/* Bouton pour fermer/annuler au cas où c'est une erreur */}
         {!rolled && (
           <button 
             onClick={onCancel} 

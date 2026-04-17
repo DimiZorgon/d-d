@@ -1,9 +1,35 @@
-import React from "react";
+/**
+ * @file DMItemDetailModal.tsx
+ * Fenêtre de détails omnipotente pour le MD : visualisation de monstre, distribution de butin.
+ */
+import React, { useState } from "react";
 import { CONDITIONS_DB } from "../../../lib/conditionEngine";
 import { getTokenImage } from "../../../lib/tokenUtils";
 import { extractRangeInCases, calculateDistance } from "../../../lib/dndMath";
 import { supabase } from "../../../lib/supabaseClient";
 
+/**
+ * Modale de contrôle des entités (Monstre, Objets) spécifique au MD.
+ * Permet de manipuler la timeline, d'inspecter ou d'invoquer, et de distribuer des récompenses.
+ *
+ * @param props.campaign - La campagne de jeu actuelle.
+ * @param props.dmTargetId - L'ID de l'entité sélectionnée.
+ * @param props.handleMonsterDash - Action déclenchant la course du monstre sélectionné.
+ * @param props.selectedDetail - Objet ou Monstre actuellement affiché en détail.
+ * @param props.setSelectedDetail - Callback pour fermer la popup.
+ * @param props.handleSpawnMonster - Action pour instancier le monstre depuis le compendium vers la grille de combat.
+ * @param props.handleDistributeLoot - Action distribuant de l'or/xp aux joueurs.
+ * @param props.transactionMode - Mode d'interface pour l'échange financier ("give", "take").
+ * @param props.setTransactionMode - Bascule du mode de transaction monétaire.
+ * @param props.customLootAmount - Champ textuel de création d'or à la volée.
+ * @param props.setCustomLootAmount - Setter de transaction.
+ * @param props.customLootName - Nom de l'objet ou monnaie échangé.
+ * @param props.setCustomLootName - Setter du nom de récompense.
+ * @param props.playersLootDistLog - Journal de texte pour tracer la distribution.
+ * @param props.setPlayersLootDistLog - Setter du journal interne.
+ * @param props.handleForceCondition - Action appliquant un état (poison, peur) de force sans jet de sauvegarde.
+ * @returns Modale de MD.
+ */
 export default function DMItemDetailModal({
   campaign,
   dmTargetId,

@@ -1,3 +1,7 @@
+/**
+ * @file MapTab.tsx
+ * Composant principal de la VTT (Virtual TableTop) côté joueur, gérant la carte visuelle, les déplacements, lignes de vue et effets de zone.
+ */
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -6,6 +10,12 @@ import { getTokenImage } from "../../../lib/tokenUtils";
 import { generateLoot } from "../../../lib/lootEngine";
 import { getConditionFlags } from "../../../lib/conditionEngine";
 
+/**
+ * Retourne la classe CSS de taille Tailwind appropriée selon la taille canonique D&D.
+ *
+ * @param sizeStr - La taille textuelle en entrée (ex: "large").
+ * @returns La chaîne de classes CSS définissant la largeur et la hauteur.
+ */
 const getSizeClass = (sizeStr: string) => {
   if (!sizeStr) return 'w-full h-full';
   const size = sizeStr.toLowerCase();
@@ -111,6 +121,15 @@ const getHpValue = (hpData: any) => {
   return isNaN(val) ? 1 : val;
 };
 
+/**
+ * Composant de carte interactive côté Joueur. Affiche la grille, la ligne de vue (Fog of War) et permet aux joueurs de déplacer leur pion.
+ *
+ * @param props.campaign - Données consolidées de la campagne (carte active, exploré).
+ * @param props.playerId - Identifiant du joueur pour déterminer la ligne de vue (LoS).
+ * @param props.aoeRequest - Entité déclenchant la demande d'action de zone.
+ * @param props.setAoeRequest - Met fin ou lance un mode de sélection de zone de sort.
+ * @returns Le composant visuel de la carte 2D.
+ */
 export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }: { campaign: any, playerId: string, aoeRequest?: any, setAoeRequest?: any }) {
   const [characters, setCharacters] = useState<any[]>([]);
   const [inspectedEntity, setInspectedEntity] = useState<any | null>(null);
@@ -243,7 +262,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     let updatedCombatants = campaign?.combat_state?.combatants || [];
     let combatantsChanged = false;
 
-    // NOUVEAU : Auto-révélation des monstres cachés
+    //  : Auto-révélation des monstres cachés
     updatedCombatants = updatedCombatants.map((c: any) => {
       if (c.is_monster && c.is_hidden) {
         const mToken = newTokens.find((t: any) => t.id === c.id);
@@ -281,7 +300,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
       }
     }
 
-    // --- LE NOUVEAU MOTEUR DE BUTIN ---
+    // --- LE  MOTEUR DE BUTIN ---
     const crValue = inspectedEntity.data?.challenge_rating || inspectedEntity.challenge_rating || inspectedEntity.data?.cr || inspectedEntity.cr || 0;    
     const loot = await generateLoot(crValue);
     const char = characters.find(c => c.id === playerId);
@@ -409,7 +428,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                     const isFogged = fog.includes(`${x}-${y}`);
                     const tilePings = pings.filter(p => p.x === x && p.y === y);
                     
-                    // NOUVEAU : Statut caché du monstre
+                    //  : Statut caché du monstre
                     const isHiddenMonster = combatantInfo?.is_monster && campaign?.combat_state?.combatants?.find((c:any) => c.id === combatantInfo.id)?.is_hidden;
 
                     let isReachable = false;
@@ -481,7 +500,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                           </div>
                         ))}
 
-                        {/* NOUVEAU : On cache totalement le token si isHiddenMonster est vrai ! */}
+                        {/*  : On cache totalement le token si isHiddenMonster est vrai ! */}
                         {combatantInfo && !isFogged && !isHiddenMonster && (
                           <div 
                             className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500 hover:scale-110 z-20' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} 
@@ -534,7 +553,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
           <span className="text-xs font-black text-slate-500 uppercase tracking-widest whitespace-nowrap hidden md:block">Les Héros :</span>
           {players.map((ent: any) => {
             const entityImage = ent.avatar_url || getTokenImage(ent.name, ent.id, ent.is_monster);
-            const isMe = ent.id === playerId; // On vérifie si c'est nous
+            const isMe = ent.id === playerId; 
             
             return (
               <div 

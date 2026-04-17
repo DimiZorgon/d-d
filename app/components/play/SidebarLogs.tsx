@@ -1,6 +1,22 @@
+/**
+ * @file SidebarLogs.tsx
+ * Barre latérale combinant le système de logs de combats et de jets de dés, avec le chat textuel commun de la campagne.
+ */
 import React, { useState } from "react";
 import { rollDice } from "../../../lib/dndMath";
 
+/**
+ * Panneau rétractable qui encadre l'historique des actions et des messages textuels.
+ *
+ * @param props.campaign_id - L'identifiant de la campagne.
+ * @param props.campaignLogs - Les messages système et chat poussés par la DB.
+ * @param props.diceLogs - Les dés locaux lancés par le joueur si aucune campagne n'existe.
+ * @param props.playerMessage - La chaîne de texte à envoyer.
+ * @param props.setPlayerMessage - Fonction de setter pour le state du message textuel.
+ * @param props.handleSendMessage - Soumission d'un message textuel.
+ * @param props.addDiceLog - Fonction pour logger un lancer de dés.
+ * @returns Le panneau des logs avec chat.
+ */
 export default function SidebarLogs({
   campaign_id,
   campaignLogs,

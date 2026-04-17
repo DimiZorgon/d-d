@@ -1,3 +1,7 @@
+/**
+ * @file CharacterSheetTab.tsx
+ * Composant colossal de l'interface joueur centralisant ses PV, inventaire, grimoire, statistiques et actions passives.
+ */
 import React from "react";
 import { useCharacterStore, Currency } from "../../../lib/characterStore";
 import { calculateModifier, rollD20Condition, rollDice, calculateProficiencyBonus, calculateArmorClass, extractRangeInCases, calculateDistance } from "../../../lib/dndMath";
@@ -44,6 +48,12 @@ const getRarityColor = (rarity: string) => {
   return "text-slate-300"; // Commun / Défaut
 };
 
+/**
+ * Composant principal de Fiche de Personnage de Joueur.
+ *
+ * @param props - Les multiples états partagés (campaign_id, tabs, selection d'items) depuis la racine de Play.
+ * @returns Le composant complet de la feuille de D&D.
+ */
 export default function CharacterSheetTab({
   campaign_id,
   campaign,
@@ -307,7 +317,7 @@ export default function CharacterSheetTab({
                  <>
                    <div className="flex items-center gap-2">
                      <h1 className="text-3xl font-bold text-red-500">{name}</h1>
-                     <button onClick={() => setIsEditing(true)} className="text-slate-500 hover:text-white text-sm" title="Modifier le profil">✏️</button>
+                     <button onClick={() => setIsEditing(true)} className="text-slate-500 hover:text-white text-sm" title="Modifier le profil">️</button>
                    </div>
                    <div className="flex items-center gap-6 mt-1">
                      <p className="text-slate-400 font-bold">{useCharacterStore.getState().details?.background || 'Aventurier'} • {characterClass} - Niv {level}</p>
@@ -760,7 +770,7 @@ export default function CharacterSheetTab({
                       {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
                           onClick={async () => {
-                            if (hp?.current <= 0) return // alert("💀 Vous êtes inconscient !");
+                            if (hp?.current <= 0) return // alert(" Vous êtes inconscient !");
                             if (!isMyTurn) return // alert("Ce n'est pas votre tour !");
                             if (!condFlags.canAct) return // alert("Vous êtes incapable d'agir !");
 
@@ -784,7 +794,7 @@ export default function CharacterSheetTab({
 
                             if (multiShotConfig) {
                               const { count } = multiShotConfig(level, chosenSlot);
-                              // alert(`⚡ PROJECTILES MULTIPLES :\nCe sort tire ${count} projectiles. Veuillez cliquer ${count} fois sur la carte pour désigner vos cibles (vous pouvez cliquer plusieurs fois sur le même ennemi).`);
+                              // alert(` PROJECTILES MULTIPLES :\nCe sort tire ${count} projectiles. Veuillez cliquer ${count} fois sur la carte pour désigner vos cibles (vous pouvez cliquer plusieurs fois sur le même ennemi).`);
                               
                               for (let i = 0; i < count; i++) {
                                 const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
@@ -811,12 +821,12 @@ export default function CharacterSheetTab({
                                }
                                const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
 
-                               // alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer le sort de zone (${aoeSize} ft).`);
+                               // alert(` CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer le sort de zone (${aoeSize} ft).`);
                                
                                const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
                                targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
                             } else {
-                               // alert(`🎯 CIBLAGE SORTS ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
+                               // alert(` CIBLAGE SORTS ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
                                const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
                                targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
                             }

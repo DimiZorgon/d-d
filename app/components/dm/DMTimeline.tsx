@@ -1,6 +1,23 @@
+/**
+ * @file DMTimeline.tsx
+ * Composant listant l'initiative de combat vue par l'œil du Maître de Jeu (MD).
+ */
 import React from "react";
 import { CONDITIONS_DB, getRemainingRounds } from "../../../lib/conditionEngine";
 
+/**
+ * Interface d'initiative (Timeline) permettant au MD de gérer le combat.
+ *
+ * @param props.campaign - Données de campagne incluant le combat_state.
+ * @param props.dmTargetId - ID de la cible actuelle sélectionnée par le MD.
+ * @param props.setDmTargetId - Fonction de mise à jour de la cible.
+ * @param props.nextTurn - Fonction faisant passer le tour au combattant suivant.
+ * @param props.updateMonsterHp - Fonction modifiant les PV des monstres.
+ * @param props.removeMonster - Fonction tuant / retirant du combat un monstre.
+ * @param props.toggleMonsterVisibility - Fonction révélant ou cachant un token sur la grille.
+ * @param props.openMonsterDetail - Ouvre la fiche de statut complète d'un monstre.
+ * @returns La timeline de combat MD.
+ */
 export default function DMTimeline({
   campaign,
   dmTargetId,

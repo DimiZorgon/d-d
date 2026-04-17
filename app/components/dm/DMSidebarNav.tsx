@@ -1,5 +1,19 @@
+/**
+ * @file DMSidebarNav.tsx
+ * Menu de navigation vertical du Maître de Jeu (MD) contrôlant les vues (Campagne, Joueurs, etc.).
+ */
 import React from "react";
 
+/**
+ * La Navbar principale de l'interface MD.
+ *
+ * @param props.campaign - Accès à la présence de combat en cours pour colorer l'UI.
+ * @param props.activeTab - L'onglet courant affiché (campagne, joueurs, grimoire...).
+ * @param props.setActiveTab - Déclencheur pour permuter l'écran du centre.
+ * @param props.setSearchResults - Flush la recherche globale.
+ * @param props.characters - La liste des joueurs pour compter qui est absent/présent.
+ * @returns Barre de navigation avec alertes visuelles de combat.
+ */
 export default function DMSidebarNav({
   campaign,
   activeTab,

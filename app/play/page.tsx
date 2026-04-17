@@ -1,3 +1,7 @@
+/**
+ * @file page.tsx (Play)
+ * Exécuteur principal de la session de jeu côté Joueur.
+ */
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
@@ -23,6 +27,12 @@ const CLASS_MAP: Record<string, string> = {
   "Moine": "Monk", "Occultiste": "Warlock"
 };
 
+/**
+ * Mécanisme d'état de l'application Joueur : websocket Supabase, chargement conditionnel de MapTab, logs et fiche de personnage.
+ * Attache les écouteurs de websocket pour recevoir les dégâts reçus ou l'XP donnés par le MD.
+ * 
+ * @returns Le client VTT en temps réel pour le joueur.
+ */
 function PlayContent() {
   const searchParams = useSearchParams();
   const urlCharId = searchParams ? searchParams.get("id") : null;

@@ -1,3 +1,7 @@
+/**
+ * @file page.tsx (DM Dashboard)
+ * L'organe de contrôle massif de la partie vue et contrôlée par le Maître du Jeu.
+ */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -21,6 +25,12 @@ import { calculateArmorClass, extractRangeInCases, isAoEAttack } from "../../../
 
 type DMTab = "campaign" | "compendium" | "grimoire" | "stash" | "monsters" | string;
 
+/**
+ * Centre de contrôle en direct gérant l'état du serveur Supabase, synchronisant le combat, les tokens et le chat.
+ * Contient tout le code moteur pour la logique des tours de monstres et résolutions.
+ *
+ * @returns Le panneau complet en jeu MD.
+ */
 export default function DMDashboard() {
   const params = useParams();
   const id = params?.id as string;

@@ -1,5 +1,16 @@
+/**
+ * @file TabStash.tsx
+ * L'interface du coffre commun à toute l'équipe consultable par le Maître de Jeu.
+ */
 import React from "react";
 
+/**
+ * Composant listant le Stash (objets de groupe non affectés).
+ *
+ * @param props.campaign - Accès en lecture seule à `shared_inventory` de la partie courante.
+ * @param props.setSelectedDetail - Permet au MD d'inspecter un objet précis du coffre.
+ * @returns Rendu de la réserve partagée.
+ */
 export default function TabStash({
   campaign,
   setSelectedDetail

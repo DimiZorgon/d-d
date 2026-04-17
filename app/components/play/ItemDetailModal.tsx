@@ -1,8 +1,18 @@
+/**
+ * @file ItemDetailModal.tsx
+ * Fenêtre de détails en pleine page pour explorer toutes les spécificités d'un sort ou objet équipable.
+ */
 import React from "react";
 import { useCharacterStore } from "../../../lib/characterStore";
 import { calculateModifier, calculateProficiencyBonus } from "../../../lib/dndMath";
 import { getItemIcon, getSpellIcon } from "../../../lib/iconEngine";
 
+/**
+ * Récupère le code couleur en lien avec le mot clé de rareté d'une arme.
+ *
+ * @param rarity - Le mot clé brut JSON.
+ * @returns Une classe CSS de texte Tailwind.
+ */
 const getRarityColor = (rarity: string) => {
   const r = rarity?.toLowerCase() || "";
   if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
@@ -12,6 +22,17 @@ const getRarityColor = (rarity: string) => {
   return "text-slate-300"; // Commun / Défaut
 };
 
+/**
+ * Modale affichant les attributs (dégâts, durée de sort, description complète) d'un élément SRD ou inventaire.
+ *
+ * @param props.selectedDetail - L'objet SRD complet ou structure du sort.
+ * @param props.setSelectedDetail - Remet à NULL cet objet afin de fermer le modal.
+ * @param props.activeTab - Le tag d'où on observe ("grimoire", "stash", etc.).
+ * @param props.campaign_id - Identifiant de la campagne (pour vérifier le mode autonome vs MJ).
+ * @param props.handleAddSpellFromGrimoire - L'action pour valider la copie du sort.
+ * @param props.handleAddItemFromCompendium - L'action pour cloner un item vers l'inventaire privé.
+ * @returns La surimpression bloquante.
+ */
 export default function ItemDetailModal({
   selectedDetail,
   setSelectedDetail,

@@ -1,6 +1,16 @@
+/**
+ * @file TabGrimoireCompendium.tsx
+ * L'interface d'administration globale du compendium et du grimoire pour le Maître du jeu.
+ */
 import React from "react";
 
 
+/**
+ * Relie la gravité de la rareté du loot à des couleurs Tailwind pour l'interface de contrôle MD.
+ *
+ * @param rarity - Rareté SRD pure (ex "Legendary").
+ * @returns La classe CSS de coloration.
+ */
 const getRarityColor = (rarity: string) => {
   const r = rarity?.toLowerCase() || "";
   if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
@@ -11,6 +21,25 @@ const getRarityColor = (rarity: string) => {
 };
 
 
+/**
+ * Module d'interface dédié au MD permettant de lire, rechercher, créer et assigner des objets et des sorts.
+ *
+ * @param props.activeTab - Le menu de navigation sélectionné par le MD.
+ * @param props.showItemCreator - Affichage ou non de la modale d'édition d'objet personnalisé.
+ * @param props.setShowItemCreator - Setter du modal de l'item creator.
+ * @param props.handleCreateCustomItem - Commande postant un nouvel objet dans la DB de la campagne courante.
+ * @param props.newItem - Objet local de brouillon pour le formulaire.
+ * @param props.setNewItem - Mise à jour du brouillon de l'item form.
+ * @param props.handleSearch - Exécution du fetch vers Supabase pour requêter les objets globaux.
+ * @param props.searchTerm - Boite de texte pour la recherche MD.
+ * @param props.setSearchTerm - Moteur de setter du texte de recherche.
+ * @param props.isSearching - Drapeau de blocage en chargement (API busy).
+ * @param props.spellLevelFilter - Niveau du sort choisi.
+ * @param props.setSpellLevelFilter - Setter du niveau de sort.
+ * @param props.searchResults - La pile des objets à l'écran.
+ * @param props.setSelectedDetail - Éclate la fiche technique d'un objet MD au centre de l'écran.
+ * @returns Composant de liste et gestion des bases de données de lore.
+ */
 export default function TabGrimoireCompendium({
   activeTab,
   showItemCreator,

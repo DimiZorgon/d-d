@@ -1,12 +1,13 @@
+/**
+ * @file characterStore.ts
+ * État global Zustand gérant l'intégralité d'un personnage de joueur (PV, inventaire, sorts).
+ */
 import { create } from 'zustand';
 import { calculateModifier, calculateMaxSpellSlots, calculateProficiencyBonus } from './dndMath';
 import { supabase } from './supabaseClient'; 
 import { calculateCharacterResources, ClassResource } from '../app/components/play/resourceCalculator';
 import { ActiveCondition } from './conditionEngine';
 
-// ==========================================
-// NOUVEAU TYPE : La structure de ta table SRD
-// ==========================================
 export interface SRDEntity {
   id: string;
   type: string;
@@ -16,7 +17,7 @@ export interface SRDEntity {
 
 export interface InventoryItem {
   id: string; name: string; weight: number; isEquipped: boolean;
-  data?: any; // <-- L'intégration de la nouvelle base de données
+  data?: any; 
   equipmentCategory?: string; armorCategory?: string; description?: string[];
   armorClass?: { base: number; dex_bonus: boolean; max_bonus: number | null; };
   damage?: any; properties?: any;
@@ -24,7 +25,7 @@ export interface InventoryItem {
 
 export interface Spell {
   id: string; name: string; level: number; 
-  data?: any; // <-- L'intégration de la nouvelle base de données
+  data?: any; 
   description?: string[]; range?: string; casting_time?: string; damage?: any; properties?: any;
 }
 
@@ -52,28 +53,57 @@ interface CharacterState {
     [key: string]: any; 
   };
 
+  /** Récupère les caractéristiques magiques (DD et attaque) selon la classe */
   getSpellStats: () => { dc: number; attack: number; attr: string };
+  /** Charge un personnage entier depuis la base de données vers le store local */
   loadCharacter: (data: Partial<CharacterState>) => void;
+  /** Utilise une ressource spécifique liée à la classe (ex: Action Surge) */
   useResource: (id: string) => Promise<void>;
+  /** Effectue un jet de sauvegarde contre la mort */
   rollDeathSave: () => Promise<number>;
 
-  setName: (name: string) => void; setLevel: (level: number) => void; setClass: (c: string) => void;
-  setXP: (xp: number) => void; updateCurrency: (coinType: keyof Currency, amount: number) => void;
-  takeDamage: (amount: number) => void; heal: (amount: number) => void;
+  /** Modifie le nom du personnage */
+  setName: (name: string) => void; 
+  /** Modifie le niveau et recalcule les slots de sorts relatifs */
+  setLevel: (level: number) => void; 
+  /** Modifie la classe et recalcule les slots de sorts relatifs */
+  setClass: (c: string) => void;
+  /** Définit la quantité d'expérience actuelle du personnage */
+  setXP: (xp: number) => void; 
+  /** Met à jour le total pour un type de monnaie spécifique */
+  updateCurrency: (coinType: keyof Currency, amount: number) => void;
+  /** Inflige des dégâts aux points de vie actuels */
+  takeDamage: (amount: number) => void; 
+  /** Soigne le personnage du montant donné (jusqu'au max) */
+  heal: (amount: number) => void;
+  /** Modifie une statistique spécifique (Force, Dextérité...) */
   setStat: (stat: keyof CharacterState['stats'], value: number) => void; 
   
+  /** Ajoute une entrée dans le journal des dés */
   addDiceLog: (log: string) => Promise<void>; 
+  /** Effectue un repos court, dépensant un dé de vie pour des PV */
   shortRest: (healedAmount: number) => Promise<void>; 
+  /** Effectue un repos long, récupérant les sorts, les PV et les ressources */
   longRest: () => Promise<void>;
+  /** Tente de lancer un sort et consomme un slot correspondant s'il n'est pas un tour de magie */
   castSpell: (spell: Spell, slotLevel?: number) => Promise<void>;
+  /** Ajoute un objet à l'inventaire */
   addItem: (item: InventoryItem) => Promise<void>; 
+  /** Retire un objet de l'inventaire */
   removeItem: (id: string) => Promise<void>; 
+  /** Équipe ou déséquipe un objet de l'inventaire */
   toggleEquip: (id: string) => Promise<void>;
+  /** Ajoute un  sort au grimoire */
   addSpell: (spell: Spell) => Promise<void>; 
+  /** Retire un sort du grimoire */
   removeSpell: (id: string) => Promise<void>;
+  /** Recalcule le nombre total d'emplacements de sorts selon la progression actuelle */
   recalculateSpellSlots: () => void;
+  /** Applique les avantages d'un passage de niveau (PV et sorts) */
   applyLevelUp: (newLevel: number, hpIncrease: number) => Promise<void>;
+  /** Consomme explicitement un emplacement de sort d'un niveau donné */
   consumeSpellSlot: (spellLevel: number) => Promise<boolean>;
+  /** Met à jour la photo, le nom ou l'historique du profil */
   updateProfile: (updates: { name?: string; background?: string; avatarUrl?: string }) => Promise<void>;
   
   [key: string]: any; 
@@ -177,7 +207,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     let logMsg = `🩸 Jet contre la Mort : ${roll}. `;
     
     if (roll === 20) {
-      logMsg += "Succès critique ! Vous reprenez connaissance avec 1 PV ! ✨";
+      logMsg += "Succès critique ! Vous reprenez connaissance avec 1 PV !";
       const newHp = { ...state.hp, current: 1 };
       const newDs = { successes: 0, failures: 0 };
       set({ hp: newHp, deathSaves: newDs });
@@ -186,15 +216,15 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       return roll;
     }
     
-    if (roll === 1) { failures += 2; logMsg += "Échec critique ! (2 échecs) 💀"; }
-    else if (roll >= 10) { successes += 1; logMsg += "Succès ! 🟢"; }
-    else { failures += 1; logMsg += "Échec ! 🔴"; }
+    if (roll === 1) { failures += 2; logMsg += "Échec critique ! (2 échecs)"; }
+    else if (roll >= 10) { successes += 1; logMsg += "Succès !"; }
+    else { failures += 1; logMsg += "Échec !"; }
 
     const newSucc = Math.min(3, successes);
     const newFail = Math.min(3, failures);
 
     if (newSucc === 3) {
-      logMsg += " Vous vous accrochez à la vie et reprenez connaissance avec 1 PV ! ✨";
+      logMsg += " Vous vous accrochez à la vie et reprenez connaissance avec 1 PV !";
       const newHp = { ...state.hp, current: 1 };
       const newDs = { successes: 0, failures: 0 };
       set({ hp: newHp, deathSaves: newDs });
@@ -203,7 +233,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       return roll;
     }
 
-    if (newFail === 3) logMsg += " Vous avez succombé à vos blessures... ⚰️";
+    if (newFail === 3) logMsg += " Vous avez succombé à vos blessures...";
 
     const newDs = { successes: newSucc, failures: newFail };
     set({ deathSaves: newDs });

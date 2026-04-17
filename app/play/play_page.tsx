@@ -1,3 +1,7 @@
+/**
+ * @file play_page.tsx (Ancien/Alternate Play Page)
+ * Clone du client VTT (Virtual TableTop) pour les sessions distantes.
+ */
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
@@ -23,6 +27,11 @@ const CLASS_MAP: Record<string, string> = {
   "Moine": "Monk", "Occultiste": "Warlock"
 };
 
+/**
+ * Mécanisme d'état de l'application Joueur : websocket Supabase, chargement conditionnel de MapTab, logs et fiche.
+ * 
+ * @returns Interface alternative / redondante du client.
+ */
 function PlayContent() {
   const searchParams = useSearchParams();
   const urlCharId = searchParams ? searchParams.get("id") : null;

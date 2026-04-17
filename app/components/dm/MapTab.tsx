@@ -1,3 +1,8 @@
+/**
+ * @file MapTab.tsx
+ * Carte virtuelle du côté Maître de Jeu (VD / MD).
+ * Gère le brouillard de guerre (Fog of War) et déplace les monstres.
+ */
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -5,6 +10,12 @@ import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
 import { getConditionFlags } from "../../../lib/conditionEngine";
 
+/**
+ * Traduit la taille en unités canoniques D&D vers des classes CSS Tailwind.
+ *
+ * @param sizeStr - Chaîne définissant la taille du monstre.
+ * @returns Classes CSS pour le dimensionnement.
+ */
 const getSizeClass = (sizeStr: string) => {
   if (!sizeStr) return 'w-full h-full';
   const size = sizeStr.toLowerCase();
@@ -14,6 +25,12 @@ const getSizeClass = (sizeStr: string) => {
   return 'w-full h-full';
 };
 
+/**
+ * Analyse une chaîne de caractères et en extrait le premier nombre.
+ *
+ * @param str - La chaîne d'entrée.
+ * @returns Le nombre entier extrait, sinon 1.
+ */
 const extractNumber = (str: any) => {
   if (!str) return 1;
   const match = String(str).match(/(\d+)/);
@@ -21,6 +38,16 @@ const extractNumber = (str: any) => {
   return isNaN(val) ? 1 : val;
 };
 
+/**
+ * Vérifie si une case spécifique de la grille est ciblée par l'effet de zone en cours.
+ *
+ * @param startX - Coordonnée X de la source (lanceur).
+ * @param startY - Coordonnée Y de la source.
+ * @param x - L'abscisse X de la cellule testée.
+ * @param y - L'ordonnée Y de la cellule testée.
+ * @param req - Objet définissant l'action d'AoE {type, sizeCases, source}.
+ * @returns Vrai si la cellule fait partie de l'aire d'effet (AoE).
+ */
 const isTileInAoE = (startX: number, startY: number, x: number, y: number, req: any): boolean => {
     if (!req) return false;
     const radius = req.sizeCases;
@@ -108,6 +135,15 @@ const getHpValue = (hpData: any) => {
   return isNaN(val) ? 1 : val;
 };
 
+/**
+ * Composant TableTop dédié au Maitre du Jeu permettant de voir *tous* les tokens et de manipuler le brouillard.
+ *
+ * @param props.campaign - La campagne de jeu courante.
+ * @param props.id - L'identifiant de la campagne.
+ * @param props.aoeRequest - Entité déclenchant la demande d'action de zone.
+ * @param props.setAoeRequest - Met fin ou lance un mode de sélection de zone de sort.
+ * @returns Le composant complet de la carte.
+ */
 export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { campaign: any, id: string, aoeRequest?: any, setAoeRequest?: any }) {
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);

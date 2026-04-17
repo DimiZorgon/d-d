@@ -1,6 +1,12 @@
-// app/components/play/resourceCalculator.ts
+/**
+ * @file resourceCalculator.ts
+ * Détermine dynamiquement les ressources de classe (ex: Rages, Ki) possédées par le personnage.
+ */
 import { calculateModifier } from "../../../lib/dndMath";
 
+/**
+ * Interface représentant une ressource spécifique à une classe.
+ */
 export interface ClassResource {
   id: string;
   name: string;
@@ -10,6 +16,14 @@ export interface ClassResource {
   description: string; 
 }
 
+/**
+ * Calcule et initialise les ressources spéciales d'un personnage en fonction de sa classe et son niveau.
+ *
+ * @param charClass - La chaîne de caractères du nom de la classe.
+ * @param level - Le niveau actuel.
+ * @param stats - Les statistiques pour déterminer les réserves dépendantes des modificateurs.
+ * @returns La liste des ressources générées avec leurs valeurs de base (max).
+ */
 export function calculateCharacterResources(
   charClass: string,
   level: number,

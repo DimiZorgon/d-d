@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { createClient } = require('@supabase/supabase-js');
 
-// ⚠️ À REMPLACER : Va chercher ces deux informations dans ton fichier .env.local
+// ️ À REMPLACER : Va chercher ces deux informations dans ton fichier .env.local
 const SUPABASE_URL = 'https://bftlhnlxjmdvidvfkqrn.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_aoVwMYYxVKlV8B9s28MYEA_ifMwmSmf';
 

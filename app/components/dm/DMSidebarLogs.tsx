@@ -1,5 +1,18 @@
+/**
+ * @file DMSidebarLogs.tsx
+ * Barre latérale du MD pour consigner et afficher les logs de combat ou répondre aux joueurs en chat direct.
+ */
 import React, { useState } from "react";
 
+/**
+ * Le panneau de chat privé / public et de logs systèmes côté MD.
+ *
+ * @param props.logs - Tableau des logs stockés en base (Système + Chat).
+ * @param props.dmMessage - Texte tapé par le MD.
+ * @param props.setDmMessage - Modification du champ d'entrée de chat.
+ * @param props.handleSendLog - Callback déclenchant la soumission WebSocket / Supabase du message.
+ * @returns Barre des messages.
+ */
 export default function DMSidebarLogs({
   logs,
   dmMessage,

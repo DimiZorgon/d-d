@@ -1,3 +1,7 @@
+/**
+ * @file SkillsTab.tsx
+ * L'onglet affichant les compétences du personnage (Acrobaties, Athlétisme, etc.) ainsi que son interface de lancer de dés.
+ */
 import React from "react";
 import { calculateModifier, rollD20Condition, calculateProficiencyBonus } from "../../../lib/dndMath";
 import { SKILLS } from "./constants";
@@ -13,6 +17,15 @@ const SKILL_MAP: Record<string, string> = {
   "Représentation": "Performance", "Survie": "Survival", "Tromperie": "Deception"
 };
 
+/**
+ * Affichage des compétences avec calcul temps réel du bonus (caractéristique + maîtrise).
+ *
+ * @param props.safeStats - Un tableau sécurisé des stats calculées à ce tour.
+ * @param props.rollCondition - Le modificateur physique courant choisi ("normal", "avantage", "desavantage").
+ * @param props.setRollCondition - Change la condition pour le prochain tirage manuel.
+ * @param props.addDiceLog - Log un message contenant le total du lancer.
+ * @returns Le panneau contenant les badges cliquables de compétences.
+ */
 export default function SkillsTab({
   safeStats,
   rollCondition,

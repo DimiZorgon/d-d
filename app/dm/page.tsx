@@ -1,9 +1,18 @@
+/**
+ * @file page.tsx (DM Home)
+ * L'accueil portail du Maître de Donjon, listant toutes ses campagnes actives.
+ */
 "use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 
+/**
+ * Composant de sélection et création de parties pour le compte MD.
+ *
+ * @returns La page d'accueil MD.
+ */
 export default function DMHome() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

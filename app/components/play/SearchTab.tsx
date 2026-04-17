@@ -1,5 +1,15 @@
+/**
+ * @file SearchTab.tsx
+ * Panneau de recherche permettant d'interroger la base de données (Compendium et Grimoire).
+ */
 import React from "react";
 
+/**
+ * Traduit un mot de rareté (Rare, Uncommon...) en une classe de couleur Tailwind.
+ *
+ * @param rarity - Chaîne de caractères définissant la rareté.
+ * @returns La classe utilitaire Tailwind de couleur texte.
+ */
 const getRarityColor = (rarity: string) => {
   const r = rarity?.toLowerCase() || "";
   if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
@@ -9,6 +19,22 @@ const getRarityColor = (rarity: string) => {
   return "text-slate-300"; // Commun / Défaut
 };
 
+/**
+ * Interface d'interrogation de bibliothèque pour épingler/trouver des sorts et objets de l'univers.
+ *
+ * @param props.activeTab - Le nom de l'onglet courant ("compendium", "grimoire").
+ * @param props.characterClass - La classe du personnage en court.
+ * @param props.handleSearch - Fonction gérant la soumission du filtre de recherche textuel.
+ * @param props.searchTerm - Terme de recherche actuel tapé par le joueur.
+ * @param props.setSearchTerm - Fonction pour forcer le texte de recherche.
+ * @param props.isSearching - Vrai si une recherche serveur est en cours de communication.
+ * @param props.spellLevelFilter - Niveau du sort choisi pour filtrage (ex: "1" ou "all").
+ * @param props.setSpellLevelFilter - Setter du filtre de niveau.
+ * @param props.searchResults - Liste des entités renvoyées correspondantes à la recherche.
+ * @param props.setSelectedDetail - Permet d'ouvrir le modal de détails complets.
+ * @param props.handleAddSpellFromGrimoire - Fonction d'ajout direct au grimoire joueur si tour de magie.
+ * @returns Le panneau de recherche.
+ */
 export default function SearchTab({
   activeTab, characterClass, handleSearch, searchTerm, setSearchTerm,
   isSearching, spellLevelFilter, setSpellLevelFilter, searchResults, setSelectedDetail,
@@ -58,7 +84,7 @@ export default function SearchTab({
               </div>
               
               <div className="flex items-center gap-3 shrink-0">
-                {/* LE NOUVEAU BOUTON : Uniquement pour les sorts de niveau 0 */}
+                {/* LE  BOUTON : Uniquement pour les sorts de niveau 0 */}
                 {activeTab === 'grimoire' && data.level === 0 && (
                   <button 
                     onClick={(e) => { 

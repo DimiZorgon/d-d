@@ -1,9 +1,28 @@
-import React from "react";
+/**
+ * @file TabPlayer.tsx
+ * L'onglet Maître de Jeu d'une fiche de joueur spécifique, incluant des macros d'attribution de ressources (XP, Or).
+ */
+import React, { useState } from "react";
 import { calculateModifier, calculateProficiencyBonus, calculateArmorClass } from "../../../lib/dndMath";
 
-// Table d'XP D&D 5e pour l'affichage de la progression
+/**
+ * Table d'XP D&D 5e pour l'affichage de la progression.
+ */
 const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
 
+/**
+ * Composant de supervision de la Fiche Personnage par le MD.
+ * Permet donner de l'XP, modifier unitairement ses stats, le kicker de la partie, gérer son niveau d'absentéisme.
+ *
+ * @param props.activeChar - Le clone local DB de l'utilisateur visé.
+ * @param props.togglePlayerAbsence - Flag pour marquer l'utilisateur Absent temporairement de la partie/timeline.
+ * @param props.removePlayer - Déconnecter ou supprimer le personnage de la campagne.
+ * @param props.handleAddXP - Méthode incrémentant la valeur Expérience.
+ * @param props.handleAddCurrency - Méthode d'affectation monétaire au jour.
+ * @param props.updateCharacterStat - Surcharge de caractéristiques absolues (ex: STR 12 -\> 16) d'un joueur par MD.
+ * @param props.removePlayerItem - Le MD confisque un accessoire de son inventaire.
+ * @returns Interface de surveillance active du Profil.
+ */
 export default function TabPlayer({
   activeChar,
   togglePlayerAbsence,

@@ -1,5 +1,17 @@
+/**
+ * @file StashTab.tsx
+ * Composant d'interface affichant le coffre partagé de la campagne et permettant de prendre des objets.
+ */
 import React from "react";
 
+/**
+ * Affiche l'inventaire partagé ("Stash") d'une équipe.
+ *
+ * @param props.campaign - Les données de la campagne incluant le shared_inventory.
+ * @param props.setSelectedDetail - Fonction sélectionnant un objet pour en voir l'aperçu.
+ * @param props.handleTakeFromStash - Fonction permettant au joueur de transférer l'objet.
+ * @returns Le panneau d'interface pour le coffre partagé.
+ */
 export default function StashTab({
   campaign,
   setSelectedDetail,

@@ -1,3 +1,7 @@
+/**
+ * @file page.tsx (Dashboard)
+ * Écran d'accueil post-connexion (Liste des personnages créés, options de compte).
+ */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,6 +10,11 @@ import { supabase } from "../../lib/supabaseClient";
 import { useCharacterStore } from "../../lib/characterStore";
 import SettingsModal from "../components/dashboard/SettingsModal";
 
+/**
+ * Menu central permettant à l'utilisateur de charger l'un de ses personnages pour jouer, ou d'en créer un nouveau.
+ *
+ * @returns La page dashboard du joueur.
+ */
 export default function Dashboard() {
   const [characters, setCharacters] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,7 +56,7 @@ export default function Dashboard() {
 
   const handlePlay = (char: any) => {
     loadCharacter(char);
-    // 🟢 MODIFICATION ICI : On ajoute l'ID dans l'URL
+    //  MODIFICATION ICI : On ajoute l'ID dans l'URL
     router.push(`/play?id=${char.id}`);
   };
 
