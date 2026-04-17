@@ -195,8 +195,11 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
       const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
       if (tokenHere) {
         const entInfo = allEntities.find((c: any) => c.id === tokenHere.id);
+        
         if (entInfo && !entInfo.is_monster) {
-           setSelectedTokenId(tokenHere.id);
+          if (entInfo.id === playerId) {
+            setSelectedTokenId(tokenHere.id);
+          }
         }
       }
       return;
@@ -531,16 +534,20 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
           <span className="text-xs font-black text-slate-500 uppercase tracking-widest whitespace-nowrap hidden md:block">Les Héros :</span>
           {players.map((ent: any) => {
             const entityImage = ent.avatar_url || getTokenImage(ent.name, ent.id, ent.is_monster);
+            const isMe = ent.id === playerId; // On vérifie si c'est nous
+            
             return (
               <div 
                 key={ent.id} 
-                onClick={() => setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id)} 
-                className={`p-2 rounded-lg text-sm font-bold cursor-pointer transition-colors flex items-center gap-2 border ${selectedTokenId === ent.id ? 'bg-blue-900/50 border-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.3)]' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}`}
+                onClick={() => {
+                  if (isMe) setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id);
+                }} 
+                className={`p-2 rounded-lg text-sm font-bold transition-colors flex items-center gap-2 border ${isMe ? 'cursor-pointer hover:bg-slate-700' : 'cursor-default opacity-70'} ${selectedTokenId === ent.id ? 'bg-blue-900/50 border-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.3)]' : 'bg-slate-800 border-slate-700 text-slate-400'}`}
               >
                 <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-slate-950 border border-blue-500/50">
                   {entityImage ? <img src={entityImage} className="w-full h-full object-cover" alt={ent.name} /> : <span className="text-lg">👤</span>}
                 </div>
-                <span className="truncate whitespace-nowrap">{ent.name}</span>
+                <span className="truncate whitespace-nowrap">{ent.name} {isMe && "(Vous)"}</span>
               </div>
             );
           })}
