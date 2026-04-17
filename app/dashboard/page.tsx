@@ -96,7 +96,7 @@ export default function Dashboard() {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-bold tracking-widest uppercase">Chargement de la taverne...</div>;
+    return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-bold tracking-widest uppercase">Chargement de l'auberge...</div>;
   }
 
   return (
@@ -111,7 +111,7 @@ export default function Dashboard() {
 
       <header className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center mb-12 gap-6 relative z-10">
         <div>
-          <h1 className="text-4xl md:text-5xl font-black text-white mb-2">La Taverne</h1>
+          <h1 className="text-4xl md:text-5xl font-black text-white mb-2">L'Auberge</h1>
           <p className="text-slate-400">Sélectionnez votre Héros ou créez une nouvelle légende.</p>
         </div>
         <div className="flex gap-4">
@@ -125,7 +125,7 @@ export default function Dashboard() {
             + NOUVEAU HÉROS
           </button>
           <button onClick={() => router.push("/dm")} className="bg-purple-700 hover:bg-purple-600 text-white font-bold px-6 py-2 rounded-lg shadow-lg transition-colors">
-            👑 ESPACE MD
+            👑 Campagnes (MD)
           </button>
           <button onClick={handleLogout} className="bg-slate-800 hover:bg-red-900/50 hover:text-red-400 border border-slate-700 text-slate-400 font-bold px-4 py-2 rounded-lg transition-colors">
             Quitter

@@ -1,9 +1,18 @@
 import React from "react";
 
+const getRarityColor = (rarity: string) => {
+  const r = rarity?.toLowerCase() || "";
+  if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
+  if (r.includes("very rare") || r.includes("très rare")) return "text-purple-400";
+  if (r.includes("rare")) return "text-blue-400";
+  if (r.includes("legendary") || r.includes("légendaire")) return "text-orange-500 font-black drop-shadow-[0_0_5px_rgba(249,115,22,0.5)]";
+  return "text-slate-300"; // Commun / Défaut
+};
+
 export default function SearchTab({
   activeTab, characterClass, handleSearch, searchTerm, setSearchTerm,
   isSearching, spellLevelFilter, setSpellLevelFilter, searchResults, setSelectedDetail,
-  handleAddSpellFromGrimoire // <-- On récupère la fonction ici
+  handleAddSpellFromGrimoire 
 }: any) {
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
@@ -39,7 +48,9 @@ export default function SearchTab({
           return (
             <div key={res.id} className="bg-slate-700 p-4 rounded-lg border border-slate-600 flex justify-between items-center cursor-pointer hover:border-slate-400 transition-colors" onClick={() => setSelectedDetail(res)}>
               <div>
-                <h3 className="text-lg font-bold text-white">{res.name}</h3>
+                <h3 className={`text-lg font-bold ${activeTab === 'compendium' ? getRarityColor(data.rarity?.name || res.rarity) : 'text-white'}`}>
+                  {res.name}
+                </h3>
                 <div className="text-xs font-mono text-slate-300 mt-1">
                   {activeTab === 'compendium' ? `Poids: ${data.weight || 0} lb` : `Niveau: ${data.level} | ${data.casting_time}`}
                 </div>

@@ -3,6 +3,15 @@ import { useCharacterStore } from "../../../lib/characterStore";
 import { calculateModifier, calculateProficiencyBonus } from "../../../lib/dndMath";
 import { getItemIcon, getSpellIcon } from "../../../lib/iconEngine";
 
+const getRarityColor = (rarity: string) => {
+  const r = rarity?.toLowerCase() || "";
+  if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
+  if (r.includes("very rare") || r.includes("très rare")) return "text-purple-400";
+  if (r.includes("rare")) return "text-blue-400";
+  if (r.includes("legendary") || r.includes("légendaire")) return "text-orange-500 font-black drop-shadow-[0_0_5px_rgba(249,115,22,0.5)]";
+  return "text-slate-300"; // Commun / Défaut
+};
+
 export default function ItemDetailModal({
   selectedDetail,
   setSelectedDetail,
@@ -53,12 +62,24 @@ export default function ItemDetailModal({
           </div>
 
           <div>
-            <h2 className="text-2xl font-black text-white">{selectedDetail.name}</h2>
-            <p className="text-slate-400 font-mono text-xs mt-1">
-              {isSpell 
-                ? `Niveau ${data.level} — ${data.school?.name || data.school}` 
-                : data.equipment_category?.name || "Équipement"
-              }
+            <h2 className={`text-2xl font-black ${!isSpell ? getRarityColor(data.rarity?.name || selectedDetail.rarity) : 'text-white'}`}>
+              {selectedDetail.name}
+            </h2>
+            <p className="text-slate-400 font-mono text-xs mt-1 flex gap-2 items-center">
+              <span>
+                {isSpell 
+                  ? `Niveau ${data.level} — ${data.school?.name || data.school}` 
+                  : data.equipment_category?.name || "Équipement"
+                }
+              </span>
+              {!isSpell && (data.rarity?.name || selectedDetail.rarity) && (
+                <>
+                  <span className="text-slate-600">•</span>
+                  <span className={`${getRarityColor(data.rarity?.name || selectedDetail.rarity)} uppercase tracking-wider text-[10px]`}>
+                    {data.rarity?.name || selectedDetail.rarity}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </div>

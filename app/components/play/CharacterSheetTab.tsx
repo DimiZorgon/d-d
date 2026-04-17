@@ -35,6 +35,15 @@ const getScaledDamage = (spell: any, characterLevel: number, slotLevel: number) 
   return slotLevelMap ? slotLevelMap[slotLevel] : null;
 };
 
+const getRarityColor = (rarity: string) => {
+  const r = rarity?.toLowerCase() || "";
+  if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
+  if (r.includes("very rare") || r.includes("très rare")) return "text-purple-400";
+  if (r.includes("rare")) return "text-blue-400";
+  if (r.includes("legendary") || r.includes("légendaire")) return "text-orange-500 font-black drop-shadow-[0_0_5px_rgba(249,115,22,0.5)]";
+  return "text-slate-300"; // Commun / Défaut
+};
+
 export default function CharacterSheetTab({
   campaign_id,
   campaign,
@@ -163,6 +172,8 @@ export default function CharacterSheetTab({
     const msg = `📢 **${name}** partage les informations de : **${icon} ${itemName}**\n*« ${cleanDesc} »*`;
     await supabase.from('campaign_logs').insert({ campaign_id, message: msg });
   };
+
+  
 
   if (hp?.current <= 0) {
     return (
@@ -558,7 +569,7 @@ export default function CharacterSheetTab({
                     <div className="flex items-center gap-2">
                       <button onClick={async () => { toggleEquip(item.id); }} className={`w-5 h-5 flex items-center justify-center shrink-0 rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}>⚔️</button>
                       <div className="shrink-0 opacity-80">{icon}</div>
-                      <span onClick={() => setSelectedDetail(item)} className="cursor-pointer hover:underline text-sm font-bold text-slate-300 truncate max-w-[120px] md:max-w-none">
+                      <span onClick={() => setSelectedDetail(item)} className={`cursor-pointer hover:underline text-sm font-bold truncate max-w-[120px] md:max-w-none ${getRarityColor(item.data?.rarity?.name || item.rarity)}`}>
                         {item.name}
                       </span>
                     </div>
@@ -594,12 +605,12 @@ export default function CharacterSheetTab({
                         </div>
                       )}
 
-                      {/* --- 2. LES POTIONS & CONSOMMABLES --- */}
-                      {specialRule && specialRule.action === "Boire" && (
+                      {/* --- 2. LES POTIONS OFFICIELLES ET CUSTOM --- */}
+                      {((specialRule && specialRule.action === "Boire") || (itemData.damage?.damage_type?.name === "Healing" && (itemData.equipment_category?.name === "Potion" || itemData.properties?.some((p:any) => p.name === "Consumable")))) && (
                         <button
                           onClick={async () => {
-                            // Regex magique pour calculer 2d4+2, 4d4+4, etc.
-                            const match = specialRule.heal.match(/(\d+)d(\d+)(?:\+(\d+))?/);
+                            const healDice = specialRule ? specialRule.heal : itemData.damage.damage_dice;
+                            const match = healDice.match(/(\d+)d(\d+)(?:\+(\d+))?/);
                             let amount = 0;
                             if (match) {
                               const qty = parseInt(match[1]);
@@ -607,7 +618,10 @@ export default function CharacterSheetTab({
                               const bonus = match[3] ? parseInt(match[3]) : 0;
                               for(let i=0; i<qty; i++) amount += Math.floor(Math.random() * faces) + 1;
                               amount += bonus;
+                            } else {
+                              amount = parseInt(healDice) || 5; // Fallback si texte fixe
                             }
+                            
                             useCharacterStore.getState().heal(amount);
                             removeItem(item.id); // La potion disparaît !
                             await supabase.from('campaign_logs').insert({ campaign_id, message: `🧪 ${name} boit [${item.name}] et récupère ${amount} PV !` });
@@ -615,25 +629,32 @@ export default function CharacterSheetTab({
                           disabled={campaign?.in_combat && (!isMyTurn || hasAttacked || !condFlags.canAct)}
                           className={`text-[10px] font-black px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white`}
                         >
-                          BOIRE ({specialRule.heal})
+                          BOIRE ({specialRule ? specialRule.heal : itemData.damage.damage_dice})
                         </button>
                       )}
 
-                      {/* --- 3. LES OBJETS À LANCER (Acide, Feu) --- */}
+                      {/* --- 3. OBJETS MAGIQUES / Lancer (Custom & Officiels) --- */}
+                      {item.isEquipped && campaign?.in_combat && !specialRule && itemData.damage && itemData.damage.damage_type?.name !== "Healing" && itemData.equipment_category?.name !== "Weapon" && (
+                        <button
+                          onClick={() => {
+                            handleWeaponAttack(item);
+                            // Si c'est à usage unique, il disparaît
+                            if (itemData.properties?.some((p:any) => p.name === "Consumable")) removeItem(item.id);
+                          }}
+                          disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange}
+                          className={`text-[10px] font-black px-2 py-1 rounded ${outOfRange ? 'bg-red-950/50 text-red-500 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-500 text-white'}`}
+                        >
+                          {outOfRange ? `TROP LOIN` : `UTILISER MAGIE (${itemData.damage.damage_dice})`}
+                        </button>
+                      )}
+
+                      {/* Cas spécifique des fioles d'acide officielles */}
                       {specialRule && specialRule.action === "Lancer" && item.isEquipped && campaign?.in_combat && (
                         <button
                           onClick={() => {
-                            // On transforme la fiole en une fausse arme temporaire pour le moteur de combat !
-                            const thrownItem = {
-                              ...item,
-                              data: {
-                                ...itemData,
-                                damage: { damage_dice: specialRule.dice, damage_type: { name: specialRule.type } },
-                                range: { normal: specialRule.range }
-                              }
-                            };
+                            const thrownItem = { ...item, data: { ...itemData, damage: { damage_dice: specialRule.dice, damage_type: { name: specialRule.type } }, range: { normal: specialRule.range } } };
                             handleWeaponAttack(thrownItem);
-                            removeItem(item.id); // La fiole est brisée/perdue !
+                            removeItem(item.id); 
                           }}
                           disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange}
                           className={`text-[10px] font-black px-2 py-1 rounded ${outOfRange ? 'bg-red-950/50 text-red-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white'}`}

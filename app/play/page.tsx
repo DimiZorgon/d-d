@@ -344,7 +344,6 @@ function PlayContent() {
     }
 
     if (anyMonsterKilled) {
-      //updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
       logMsg += `\n💀 Cible(s) vaincue(s) ! +${gainedXp} XP.`;
       const newXp = (xp || 0) + gainedXp;
       useCharacterStore.setState({ xp: newXp });
@@ -358,26 +357,60 @@ function PlayContent() {
         combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants },
         in_combat: false
       }).eq('id', campaign_id);
-    } else {
-      let nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
-      let safetyCounter = 0;
-      
-      // On enjambe les cadavres !
-      while (updatedCombatants[nextIndex]?.is_monster && updatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
-        nextIndex = (nextIndex + 1) % updatedCombatants.length;
-        safetyCounter++;
-      }
-      
-      let currentRound = campaign.combat_state.round || 1;
-      if (nextIndex <= campaign.combat_state.turn_index && safetyCounter < updatedCombatants.length) currentRound++;
-
-      await supabase.from('campaigns').update({
-        combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants }
-      }).eq('id', campaign_id);
+      addDiceLog(logMsg);
+      setHasAttacked(true);
+      return; 
     }
 
-    setHasAttacked(true);
+    // --- NOUVELLE LOGIQUE DE FIN DE TOUR AUTOMATIQUE ---
+    let finalUpdatedCombatants = [...updatedCombatants];
+    let logsToAdd: string[] = [];
+
+    // 1. Résolution des sauvegardes de fin de tour pour le joueur actuel
+    const currentActor = finalUpdatedCombatants[campaign.combat_state.turn_index];
+    if (currentActor && currentActor.id === id && currentActor.active_conditions?.length) {
+      const { kept, logs: saveLogs } = rollAutomaticSaves(currentActor, currentActor.active_conditions);
+      finalUpdatedCombatants[campaign.combat_state.turn_index] = { ...currentActor, active_conditions: kept };
+      logsToAdd.push(...saveLogs);
+
+      // Mise à jour locale et DB du personnage
+      await supabase.from("characters").update({ 
+        details: { ...useCharacterStore.getState().details, conditions: kept } 
+      }).eq("id", id);
+      useCharacterStore.setState({ conditions: kept });
+    }
+
+    // 2. Calcul du prochain tour
+    let nextIndex = (campaign.combat_state.turn_index + 1) % finalUpdatedCombatants.length;
+    let safetyCounter = 0;
+    while (finalUpdatedCombatants[nextIndex]?.is_monster && finalUpdatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < finalUpdatedCombatants.length) {
+      nextIndex = (nextIndex + 1) % finalUpdatedCombatants.length;
+      safetyCounter++;
+    }
+    
+    let nextRound = campaign.combat_state.round || 1;
+    if (nextIndex <= campaign.combat_state.turn_index && safetyCounter < finalUpdatedCombatants.length) nextRound++;
+
+    // 3. Mise à jour de la campagne
+    const newState = { 
+      ...campaign.combat_state, 
+      turn_index: nextIndex, 
+      round: nextRound, 
+      combatants: finalUpdatedCombatants 
+    };
+    
+    await supabase.from('campaigns').update({
+      combat_state: newState
+    }).eq('id', campaign_id);
+
+    // 4. Logs finaux
+    if (nextIndex === 0) logMsg += `\n🔔 -- DÉBUT DU ROUND ${nextRound} -- C'est à ${finalUpdatedCombatants[nextIndex].name}.`;
+    else logMsg += `\n🔔 Fin du tour de ${name}. C'est à ${finalUpdatedCombatants[nextIndex].name} !`;
+
     addDiceLog(logMsg);
+    for (const msg of logsToAdd) await supabase.from("campaign_logs").insert({ campaign_id, message: msg });
+    
+    setHasAttacked(true);
   };
 
   const handleAddItemFromCompendium = async (item: any) => {

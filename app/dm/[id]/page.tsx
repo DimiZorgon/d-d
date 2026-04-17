@@ -59,8 +59,12 @@ export default function DMDashboard() {
   const [customPrice, setCustomPrice] = useState(0);
   const [targetPlayerId, setTargetPlayerId] = useState<string>("stash");
   const [showItemCreator, setShowItemCreator] = useState(false);
-  const [newItem, setNewItem] = useState({ name: "", price: 0, weight: 0, damage: "", description: "" });
-
+  const [newItem, setNewItem] = useState({ 
+  name: "", type: "Weapon", rarity: "Common", price: 0, weight: 0, 
+  damage: "", damageType: "Slashing", healing: "",
+  attackType: "single", aoeSize: 20, range: "", armorClass: 0, 
+  description: "", isConsumable: false 
+});
   useEffect(() => {
     if (!id) return;
     const fetchAll = async () => {
@@ -653,19 +657,49 @@ export default function DMDashboard() {
   };
 
   const handleCreateCustomItem = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const customData = {
-      index: `custom-${Date.now()}`,
-      name: newItem.name,
-      weight: newItem.weight || 0,
-      cost: newItem.price ? { quantity: newItem.price, unit: "gp" } : null,
-      equipment_category: { name: "Custom" },
-      desc: [...(newItem.description ? [newItem.description] : []), ...(newItem.damage ? [`Soin/Dégâts : ${newItem.damage}`] : [])]
-    };
-    const { error } = await supabase.from("srd_compendium").insert({ type: "Equipment", name: newItem.name, data: customData });
-    if (error) alert("Erreur : " + error.message);
-    else { alert(`⚒️ "${newItem.name}" forgé et ajouté au Compendium !`); setNewItem({ name: "", price: 0, weight: 0, damage: "", description: "" }); setShowItemCreator(false); }
+  e.preventDefault();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return alert("Connectez-vous pour forger.");
+
+  // Construction de la description AoE pour le moteur de combat
+  let systemDesc = newItem.description;
+  if (newItem.attackType !== 'single') {
+    const aoeKeyword = newItem.attackType === 'circle' ? 'sphere' : newItem.attackType;
+    systemDesc += ` (Zone: ${aoeKeyword} de ${newItem.aoeSize} ft)`;
+  }
+
+  const customData: any = {
+    index: `custom-${Date.now()}`,
+    name: newItem.name,
+    weight: newItem.weight || 0,
+    cost: newItem.price ? { quantity: newItem.price, unit: "gp" } : null,
+    equipment_category: { name: newItem.type },
+    rarity: { name: newItem.rarity },
+    desc: [systemDesc],
+    // Stockage hybride
+    damage: newItem.damage ? { damage_dice: newItem.damage, damage_type: { name: newItem.damageType } } : null,
+    healing: newItem.healing || null
   };
+
+  if (newItem.type === "Weapon") {
+    customData.weapon_range = newItem.range ? "Ranged" : "Melee";
+    if (newItem.range) {
+      const parts = newItem.range.split('/');
+      customData.range = { normal: parseInt(parts[0]) || 20, long: parts[1] ? parseInt(parts[1]) : null };
+    }
+  }
+
+  const { error } = await supabase.from("srd_compendium").insert({ 
+    type: newItem.type === "Magic Item" || newItem.type === "Potion" ? "Magic-Items" : "Equipment", 
+    name: newItem.name, data: customData, is_custom: true, user_id: user.id
+  });
+  
+  if (!error) {
+    alert(`⚒️ "${newItem.name}" forgé !`);
+    setNewItem({ name: "", type: "Weapon", rarity: "Common", price: 0, weight: 0, damage: "", damageType: "Slashing", healing: "", attackType: "single", aoeSize: 20, range: "", armorClass: 0, description: "", isConsumable: false });
+    setShowItemCreator(false);
+  }
+};
 
   if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-purple-500 font-black text-2xl animate-pulse">Chargement du Donjon...</div>;
   const activeChar = characters.find(c => c.id === activeTab);
