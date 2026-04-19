@@ -341,172 +341,123 @@ export default function DMDashboard() {
     return { finalDamage, currentLog, concentrationLost, updatedTgt: tgt };
   };
 
-  const handleMonsterAttack = async (action: any, monster: any) => {
-    if (campaign?.in_combat) {
-      const currentActor = campaign.combat_state.combatants[campaign.combat_state.turn_index];
-      if (currentActor?.id !== monster.id) return alert(`Ce n'est pas le tour de ${monster.name} !`);
-    }
+  const handleMonsterAttack = async (monster: any, action: any, targetId: string) => {
+    if (!targetId) return; // alert("Veuillez sélectionner un joueur cible.");
+    const target = characters.find(c => c.id === targetId);
+    if (!target) return;
 
-    const attackerConds = (monster.active_conditions || []) as ActiveCondition[];
-    const attackerFlags = getConditionFlags(attackerConds);
-    if (!attackerFlags.canAct) return alert(`❌ Impossible ! ${monster.name} est incapable d'agir.`);
+    // Fonction locale utilitaire : Roll de dés (ex: 1d6+2)
+    const rollDiceString = (diceStr: string, isCrit: boolean = false) => {
+      const match = diceStr.match(/(\d+)d(\d+)(?:\+(\d+))?/);
+      if (!match) return parseInt(diceStr) || 0;
+      let count = parseInt(match[1]);
+      const faces = parseInt(match[2]);
+      const bonus = match[3] ? parseInt(match[3]) : 0;
+      if (isCrit) count *= 2; 
+      let total = bonus;
+      for (let i = 0; i < count; i++) total += Math.floor(Math.random() * faces) + 1;
+      return total;
+    };
 
-    const currentTokens = campaign?.map_state?.tokens || [];
-    const monsterToken = currentTokens.find((t: any) => t.id === monster.id);
+    const targetAC = calculateArmorClass(
+      target.details?.stats?.dex || target.stats?.dex || 10,
+      target.details?.inventory || target.inventory || []
+    );
 
-    const descText = action.desc || "";
-    const normalRange = action.data?.range?.normal || action.range?.normal;
-    const maxRange = normalRange ? Math.max(1, Math.ceil(normalRange / 5)) : extractRangeInCases(descText);
+    let logMsg = `⚔️ **${monster.name}** utilise **${action.name}** sur **${target.name}**.\n`;
+    let totalDamage = 0;
+    let appliedConditions: string[] = [];
+    
+    // --- SOUS-FONCTION : Exécuter une attaque individuelle ---
+    const processSingleAttack = (attackDef: any) => {
+      let localLog = "";
+      const d20 = Math.floor(Math.random() * 20) + 1;
+      const attackBonus = attackDef.attack_bonus || 0;
+      const totalHit = d20 + attackBonus;
+      const isHit = d20 === 20 || totalHit >= targetAC;
 
-    let targetsToHit: any[] = [];
-    const loweredDesc = descText.toLowerCase();
-    const aoeMatch = loweredDesc.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon|ligne|chaque créature)/i);
-
-    if (aoeMatch) {
-       let aoeType = 'circle';
-       if (loweredDesc.includes('cone') || loweredDesc.includes('cône')) aoeType = 'cone';
-       else if (loweredDesc.includes('cube') || loweredDesc.includes('square')) aoeType = 'cube';
-       else if (loweredDesc.includes('line') || loweredDesc.includes('ligne')) aoeType = 'line';
-       
-       let aoeSize = 20; 
-       const sizeMatch = loweredDesc.match(/(\d+)(?:-|\s)?(foot|ft|feet|mètres|mètre|m)(?:\b|\s|\.|,)/i);
-       if (sizeMatch) {
-          aoeSize = parseInt(sizeMatch[1]);
-          const unit = sizeMatch[2].toLowerCase();
-          if (unit.startsWith('m')) {
-             aoeSize = Math.round(aoeSize * 3.28); 
-          }
-       }
-       const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
-
-       alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer l'attaque (${aoeSize} ft).`);
-       const caughtTokens = await requestAoETargets(aoeType, sizeCases, monsterToken, maxRange);
-       targetsToHit = campaign.combat_state?.combatants?.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id)) || [];
-    } else {
-       alert(`🎯 CIBLAGE ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
-       const caughtTokens = await requestAoETargets('single', 1, monsterToken, maxRange);
-       targetsToHit = campaign.combat_state?.combatants?.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id)) || [];
-    }
-
-    targetsToHit = targetsToHit.filter(t => t.id !== monster.id);
-    if (targetsToHit.length === 0) return;
-
-    let logMsg = `⚔️ ${monster.name} utilise [${action.name}].\n`;
-    let updatedCombatants = [...(campaign?.combat_state?.combatants || [])];
-
-    const attackMatch = action.desc.match(/([+-]\d+)\s+to\s+hit/i);
-    const isPureSave = !attackMatch && descText.match(/(?:DC|DD)\s*\d+/i);
-
-    if (attackMatch || isPureSave) {
-      for (let tgt of targetsToHit) {
-        let roll = 0;
-        let total = 0;
+      if (isHit) {
+        localLog += `↳ 🎯 **${attackDef.name}** : Jet ${d20}+${attackBonus}=**${totalHit}** vs CA ${targetAC} -> **TOUCHÉ**`;
+        let hitDamage = 0;
         
-        if (attackMatch) {
-          const bonus = parseInt(attackMatch[1]);
-          const targetConds = (tgt.active_conditions || []) as ActiveCondition[];
-          const targetFlags = getConditionFlags(targetConds);
-          
-          const targetIncomingAdv = targetFlags.attackersHaveAdvantage ? "avantage" : "normal";
-          const attackerAdv = checkAdvantage(attackerConds, "attack"); 
-          const finalAdv = combineRollConditions(targetIncomingAdv, attackerAdv) as "normal" | "avantage" | "desavantage";
-
-          if (finalAdv === "avantage") {
-            const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.max(r1, r2);
-            logMsg += `[Sur ${tgt.name}] (Avantage ↑ ${r1},${r2}→${roll}) `;
-          } else if (finalAdv === "desavantage") {
-            const r1 = Math.floor(Math.random() * 20) + 1; const r2 = Math.floor(Math.random() * 20) + 1; roll = Math.min(r1, r2);
-            logMsg += `[Sur ${tgt.name}] (Désavantage ↓ ${r1},${r2}→${roll}) `;
-          } else {
-            roll = Math.floor(Math.random() * 20) + 1;
-          }
-
-          total = roll + bonus;
-          logMsg += `Jet: ${roll}${bonus >= 0 ? "+" : ""}${bonus} = ${total}.\n`;
-        } else {
-          logMsg += `[Sur ${tgt.name}] (Capacité direct/Sauvegarde)\n`;
-        }
-        const autoCrit = getConditionFlags(tgt.active_conditions || []).critVulnerability;
-        const isHit = attackMatch ? (roll === 20 || total >= (tgt.ac || 10)) : true;
-        const isCrit = attackMatch && (roll === 20 || (autoCrit && isHit));
-
-        if (isHit) {
-          const dmgMatch = action.desc.match(/\(([\d]+)d([\d]+)\s*([+-]\s*[\d]+)?\)/i);
-          let rawDamage = 0;
-          if (dmgMatch) {
-            const diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
-            const face = parseInt(dmgMatch[2]);
-            const mod = dmgMatch[3] ? parseInt(dmgMatch[3].replace(/\s+/g, "")) : 0;
-            for (let i = 0; i < diceCount; i++) rawDamage += Math.floor(Math.random() * face) + 1;
-            rawDamage = Math.max(0, rawDamage + mod);
-          } else {
-            const flat = action.desc.match(/Hit:\s*(\d+)/i) || action.desc.match(/(?:takes|subit)\s*(\d+)/i);
-            rawDamage = flat ? parseInt(flat[1]) * (isCrit ? 2 : 1) : 0;
-          }
-
-          const { finalDamage, currentLog, concentrationLost, updatedTgt } = await executeAutoSave(action.desc, tgt, rawDamage, !!attackMatch, monster.id);
-          tgt = updatedTgt;
-
-          const damageTypeMatch = action.desc.match(/(\w+)\s+damage/i);
-          const damageType = damageTypeMatch ? damageTypeMatch[1].toLowerCase() : "bludgeoning";
-
-          const actualDamage = applyResistances(finalDamage, damageType, tgt);
-          
-          if (actualDamage === 0) logMsg += ` 🛡️ ${tgt.name} est Immunisé ! (0 dégât) `;
-          else if (actualDamage < rawDamage) logMsg += ` 🩸 ${tgt.name} (Résistance) : ${actualDamage} dmg. `;
-          else if (actualDamage > rawDamage) logMsg += ` 🩸 ${tgt.name} (Vulnérabilité) : ${actualDamage} dmg ! `;
-          else logMsg += isCrit ? `🎯 CRITIQUE sur ${tgt.name} : ${actualDamage} dmg. ` : `🩸 ${tgt.name} Touché : ${actualDamage} dmg. `;
-
-          logMsg += currentLog; 
-
-          updatedCombatants = updatedCombatants.map((c: any) => {
-            if (c.id !== tgt.id) return c;
-            let newConds = tgt.active_conditions || [];
-            if (concentrationLost) newConds = newConds.filter((cond:any) => cond.id !== "concentration");
-            return { ...c, hp: Math.max(0, c.hp - actualDamage), active_conditions: newConds }; 
+        if (attackDef.damage && attackDef.damage.length > 0) {
+          attackDef.damage.forEach((dmg: any) => {
+            if(dmg.damage_dice) hitDamage += rollDiceString(dmg.damage_dice, d20 === 20);
           });
+          localLog += ` (💥 **${hitDamage}** dégâts).`;
+          totalDamage += hitDamage;
+        } else {
+          localLog += ` (✨ Effet appliqué).`;
+        }
 
-          if (!tgt.is_monster) {
-            const { data: charData } = await supabase.from("characters").select("hp, details").eq("id", tgt.id).single();
-            if (charData) {
-              let newDetailsConds = charData.details?.conditions || [];
-              if (concentrationLost) newDetailsConds = newDetailsConds.filter((cond:any) => cond.id !== "concentration");
-              
-              await supabase.from("characters").update({ 
-                hp: { ...charData.hp, current: Math.max(0, charData.hp.current - actualDamage) },
-                details: { ...charData.details, conditions: newDetailsConds }
-              }).eq("id", tgt.id);
-            }
+        // Détection basique des conditions (Poison, Paralysie, etc.) dans la description
+        const desc = attackDef.desc?.toLowerCase() || "";
+        if (desc.includes("poison")) appliedConditions.push("poisoned");
+        if (desc.includes("paralyz")) appliedConditions.push("paralyzed");
+        if (desc.includes("grappled") || desc.includes("agrippé")) appliedConditions.push("grappled");
+        if (desc.includes("restrain") || desc.includes("entravé")) appliedConditions.push("restrained");
+        if (desc.includes("disease") || desc.includes("maladie")) appliedConditions.push("poisoned"); 
+        
+      } else {
+        localLog += `↳ 🛡️ **${attackDef.name}** : Jet ${d20}+${attackBonus}=**${totalHit}** vs CA ${targetAC} -> **RATÉ**.`;
+      }
+      return localLog;
+    };
+    // ---------------------------------------------------------
+
+    // 1. DÉTECTION MULTIATTAQUE
+    if (action.name === "Multiattack" && action.actions) {
+      for (const sub of action.actions) {
+        // Chercher l'action correspondante (ex: "Tentacle") dans la fiche du monstre
+        const subActionDef = monster.data?.actions?.find((a: any) => a.name === sub.action_name) 
+                          || monster.actions?.find((a: any) => a.name === sub.action_name);
+        
+        if (subActionDef) {
+          // On lance l'attaque autant de fois que le 'count' l'indique
+          for (let i = 0; i < (sub.count || 1); i++) {
+            logMsg += processSingleAttack(subActionDef) + "\n";
           }
         } else {
-          logMsg += `🛡️ Raté sur ${tgt.name} (CA: ${tgt.ac || 10}). `;
+          logMsg += `↳ ⚠️ Action '${sub.action_name}' introuvable dans la fiche.\n`;
         }
       }
-    } else {
-      logMsg += `⚡ Capacité spéciale sur ${targetsToHit.map((t:any) => t.name).join(", ")}.`;
+    } 
+    // 2. ATTAQUE SIMPLE
+    else {
+      logMsg += processSingleAttack(action) + "\n";
     }
 
-    let newTurnIndex = campaign.combat_state.turn_index;
-    let currentRound = campaign.combat_state.round || 1;
-    if (campaign?.in_combat && updatedCombatants.length > 0) {
-      newTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
-      let safetyCounter = 0;
-      
-      // On enjambe les monstres morts
-      while (updatedCombatants[newTurnIndex]?.is_monster && updatedCombatants[newTurnIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
-        newTurnIndex = (newTurnIndex + 1) % updatedCombatants.length;
-        safetyCounter++;
-      }
-      
-      if (newTurnIndex <= campaign.combat_state.turn_index && safetyCounter < updatedCombatants.length) currentRound++;
-      logMsg += `\n🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
+    // --- APPLICATION DES DÉGÂTS ET SAUVEGARDE DB ---
+    let finalHp = typeof target.hp === 'object' ? target.hp.current : (target.hp || 0);
+    finalHp = Math.max(0, finalHp - totalDamage);
+    
+    let updatePayload: any = { hp: typeof target.hp === 'object' ? { ...target.hp, current: finalHp } : finalHp };
+
+    // Gestion de l'ajout des conditions uniques trouvées
+    let uniqueConds = [...new Set(appliedConditions)];
+    if (uniqueConds.length > 0) {
+      const newConditions = [...(target.details?.conditions || [])];
+      uniqueConds.forEach(cId => {
+         const def = Object.values(CONDITIONS_DB).find((c:any) => c.id === cId || c.name.toLowerCase().includes(cId)) as any;
+         if (def && !newConditions.some((c:any) => c.id === def.id)) {
+            newConditions.push({ id: def.id, name: def.name, startRound: campaign?.combat_state?.round || 1, durationRounds: def.duration });
+            logMsg += `\n⚠️ **${target.name}** subit l'état : ${def.name} (Jet de Sauvegarde requis !).`;
+         }
+      });
+      updatePayload.details = { ...target.details, conditions: newConditions };
     }
 
-    await supabase.from("campaigns").update({
-      combat_state: { ...campaign.combat_state, combatants: updatedCombatants, turn_index: newTurnIndex, round: currentRound },
-    }).eq("id", id);
-    setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updatedCombatants, turn_index: newTurnIndex, round: currentRound } });
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: logMsg });
+    // Détection de la perte de conscience
+    if (finalHp === 0 && (typeof target.hp === 'object' ? target.hp.current : (target.hp || 0)) > 0) {
+      logMsg += `\n💀 **${target.name}** tombe INCONSCIENT !`;
+    }
+
+    // Mise à jour de la base de données
+    await supabase.from("characters").update(updatePayload).eq("id", target.id);
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: logMsg.trim() });
+    
+    // Alerte discrète pour le MD
+    // alert(`Attaque terminée !\n${totalDamage} dégâts infligés au total.`);
   };
 
   const handleAddConditionToCombatant = async (combatantId: string, conditionId: string) => {
@@ -705,7 +656,7 @@ export default function DMDashboard() {
   });
   
   if (!error) {
-    alert(`⚒️ "${newItem.name}" forgé !`);
+    // alert(`⚒️ "${newItem.name}" forgé !`);
     setNewItem({ name: "", type: "Weapon", rarity: "Common", price: 0, weight: 0, damage: "", damageType: "Slashing", healing: "", attackType: "single", aoeSize: 20, range: "", armorClass: 0, description: "", isConsumable: false });
     setShowItemCreator(false);
   }
