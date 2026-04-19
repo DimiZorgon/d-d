@@ -24,6 +24,7 @@ export default function DMTimeline({
   setDmTargetId,
   nextTurn,
   updateMonsterHp,
+  setCombatantHp,
   removeMonster,
   toggleMonsterVisibility,
   openMonsterDetail
@@ -127,7 +128,13 @@ export default function DMTimeline({
                   </div>
                   <div className="flex items-center bg-slate-950 rounded-lg p-0.5 border border-slate-700">
                     <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, -1); }} className="text-red-500 font-black w-6 h-6 flex items-center justify-center hover:bg-slate-800 rounded-md">-</button>
-                    <span className={`text-xs font-mono font-black w-7 text-center ${displayHp <= 0 ? 'text-red-600' : 'text-white'}`}>{displayHp}</span>
+                    <input 
+                       type="number" 
+                       value={displayHp} 
+                       onChange={(e) => setCombatantHp(c.id, parseInt(e.target.value) || 0)}
+                       onClick={(e) => e.stopPropagation()}
+                       className={`w-10 text-center bg-transparent border-none outline-none font-mono font-black text-xs ${displayHp <= 0 ? 'text-red-600' : 'text-white'} [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                    />
                     <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, 1); }} className="text-green-500 font-black w-6 h-6 flex items-center justify-center hover:bg-slate-800 rounded-md">+</button>
                   </div>
                   {displayHp <= 0 && (
@@ -139,7 +146,16 @@ export default function DMTimeline({
               ) : (
                 <div className="mt-2 pt-2 border-t border-slate-700/50 flex justify-between items-center text-xs text-slate-500 font-bold">
                   <span>CA: {c.ac || 10}</span>
-                  <span>PV: {displayHp}</span>
+                  <div className="flex items-center gap-1">
+                    <span>PV:</span>
+                    <input 
+                       type="number" 
+                       value={displayHp} 
+                       onChange={(e) => setCombatantHp(c.id, parseInt(e.target.value) || 0)}
+                       onClick={(e) => e.stopPropagation()}
+                       className="w-10 py-0.5 text-center bg-slate-950 border border-slate-700 rounded font-mono font-black text-xs text-sky-400 focus:outline-none focus:border-sky-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    />
+                  </div>
                 </div>
               )}
             </div>

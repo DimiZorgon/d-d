@@ -165,7 +165,7 @@ export default function DMItemDetailModal({
                               <button onClick={() => shareToChat(act.name, act.desc)} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
                               {inTimeline && handleMonsterAttack && (
                                 <button 
-                                  onClick={() => handleMonsterAttack(act, selectedDetail)} 
+                                  onClick={() => handleMonsterAttack(selectedDetail, act)} 
                                   disabled={outOfRange}
                                   className={`text-[10px] px-2 py-1 rounded font-black shadow transition-colors ${outOfRange ? 'bg-red-950 text-red-500 cursor-not-allowed border border-red-900' : 'bg-red-700 hover:bg-red-600 text-white'}`}
                                 >

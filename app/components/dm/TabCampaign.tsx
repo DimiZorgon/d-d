@@ -31,7 +31,7 @@ export default function TabCampaign({
   campaign, characters, toggleCombat, isActionPending, dmTargetId,
   setDmTargetId, nextTurn, updateMonsterHp, removeMonster,
   toggleMonsterVisibility, handleMonsterAttack, openMonsterDetail,
-  aoeRequest, setAoeRequest
+  aoeRequest, setAoeRequest, setCombatantHp
 }: any) {
   const [isExplorerOpen, setIsExplorerOpen] = useState(false);
 
@@ -84,7 +84,7 @@ export default function TabCampaign({
             <div className="mb-8">
               <DMTimeline
                 campaign={campaign} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId}
-                nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster}
+                nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster}
                 toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack}
                 openMonsterDetail={openMonsterDetail}
               />

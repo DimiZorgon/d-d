@@ -178,6 +178,26 @@ export default function DMDashboard() {
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
   };
 
+  const setCombatantHp = async (combatantId: string, newHp: number) => {
+    if (!campaign?.combat_state) return;
+    const updated = campaign.combat_state.combatants.map((c: any) => {
+      if (c.id !== combatantId) return c;
+      const displayHp = typeof c.hp === 'object' ? { ...c.hp, current: Math.max(0, newHp) } : Math.max(0, newHp);
+      return { ...c, hp: displayHp };
+    });
+    setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
+    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
+    
+    const combatant = campaign.combat_state.combatants.find((c: any) => c.id === combatantId);
+    if (combatant && !combatant.is_monster) {
+         const char = characters.find(c => c.id === combatantId);
+         if (char) {
+             const charHp = typeof char.hp === 'object' ? { ...char.hp, current: Math.max(0, newHp) } : Math.max(0, newHp);
+             await supabase.from("characters").update({ hp: charHp }).eq("id", combatantId);
+         }
+    }
+  };
+
   const removeMonster = async (combatantId: string) => {
     if (!campaign?.combat_state) return;
     const updated = campaign.combat_state.combatants.filter((c: any) => c.id !== combatantId);
@@ -341,123 +361,130 @@ export default function DMDashboard() {
     return { finalDamage, currentLog, concentrationLost, updatedTgt: tgt };
   };
 
-  const handleMonsterAttack = async (monster: any, action: any, targetId: string) => {
-    if (!targetId) return; // alert("Veuillez sélectionner un joueur cible.");
-    const target = characters.find(c => c.id === targetId);
-    if (!target) return;
+  const handleMonsterAttack = async (monster: any, action: any) => {
+    // 1. Fermer la fiche pour voir la carte
+    setSelectedDetail(null);
 
-    // Fonction locale utilitaire : Roll de dés (ex: 1d6+2)
-    const rollDiceString = (diceStr: string, isCrit: boolean = false) => {
+    // 2. Trouver le pion du monstre sur la grille (indispensable pour les cases jaunes)
+    const monsterToken = (campaign?.map_state?.tokens || []).find(
+      (t: any) => t.id === monster.id || t.id === monster.monster_id
+    );
+
+    if (!monsterToken) {
+      console.error("Impossible de localiser le monstre sur la carte.");
+      return;
+    }
+
+    // 3. Calcul de la portée et détection AoE
+    const descText = action.desc || "";
+    let isAoE = isAoEAttack(descText);
+    let rangeCases = 999; // On initialise haut pour trouver le minimum
+
+    // --- LOGIQUE MULTI-ATTAQUE : PORTÉE LA PLUS COURTE ---
+    if (action.name === "Multiattack" && action.actions) {
+      action.actions.forEach((sub: any) => {
+        const subDef = (monster.data?.actions || monster.actions || []).find(
+          (a: any) => a.name === sub.action_name
+        );
+        if (subDef) {
+          const subRange = extractRangeInCases(subDef.desc || "");
+          if (subRange < rangeCases) rangeCases = subRange;
+        }
+      });
+      // Si aucune portée n'a été trouvée dans les sous-actions, défaut à 1 case
+      if (rangeCases === 999) rangeCases = 1;
+    } else {
+      // Attaque simple
+      rangeCases = extractRangeInCases(descText);
+    }
+
+    let caughtTokens: any[] = [];
+
+    // 4. Déclenchement du ciblage visuel (Jaune = Portée, Rouge = Cible/Zone)
+    if (isAoE) {
+      const desc = descText.toLowerCase();
+      let aoeType = 'circle';
+      if (desc.includes('cone') || desc.includes('cône')) aoeType = 'cone';
+      else if (desc.includes('line') || desc.includes('ligne')) aoeType = 'line';
+      else if (desc.includes('cube') || desc.includes('square')) aoeType = 'cube';
+
+      // Calcul de la taille de l'AoE (ex: "15-foot cone")
+      const sizeMatch = desc.match(/(\d+)(?:-|\s)?(foot|ft|feet|mètres|m)/);
+      const sizeCases = sizeMatch ? Math.ceil(parseInt(sizeMatch[1]) / 5) : 3;
+
+      // requestAoETargets(forme_rouge, taille_rouge, token_source, rayon_jaune)
+      caughtTokens = await requestAoETargets(aoeType, sizeCases, monsterToken, rangeCases);
+    } else {
+      // Attaque ciblée classique (Jaune = Portée, Rouge = 1 case cible)
+      caughtTokens = await requestAoETargets('single', 1, monsterToken, rangeCases);
+    }
+
+    if (!caughtTokens || caughtTokens.length === 0) return;
+
+    // 5. Résolution de l'attaque sur les cibles sélectionnées
+    const targets = characters.filter(c => caughtTokens.some((t: any) => t.id === c.id));
+    let logMsg = `⚔️ **${monster.name}** lance **${action.name}**.\n`;
+    let targetsUpdates = [];
+
+    const rollDice = (diceStr: string, isCrit: boolean = false) => {
       const match = diceStr.match(/(\d+)d(\d+)(?:\+(\d+))?/);
       if (!match) return parseInt(diceStr) || 0;
       let count = parseInt(match[1]);
-      const faces = parseInt(match[2]);
-      const bonus = match[3] ? parseInt(match[3]) : 0;
-      if (isCrit) count *= 2; 
-      let total = bonus;
-      for (let i = 0; i < count; i++) total += Math.floor(Math.random() * faces) + 1;
+      if (isCrit) count *= 2;
+      let total = match[3] ? parseInt(match[3]) : 0;
+      for (let i = 0; i < count; i++) total += Math.floor(Math.random() * parseInt(match[2])) + 1;
       return total;
     };
 
-    const targetAC = calculateArmorClass(
-      target.details?.stats?.dex || target.stats?.dex || 10,
-      target.details?.inventory || target.inventory || []
-    );
+    for (const target of targets) {
+      const targetAC = calculateArmorClass(
+        target.details?.stats?.dex || target.stats?.dex || 10, 
+        target.details?.inventory || target.inventory || []
+      );
+      let totalDmg = 0;
+      let subLog = `\n➤ **${target.name}** : `;
 
-    let logMsg = `⚔️ **${monster.name}** utilise **${action.name}** sur **${target.name}**.\n`;
-    let totalDamage = 0;
-    let appliedConditions: string[] = [];
-    
-    // --- SOUS-FONCTION : Exécuter une attaque individuelle ---
-    const processSingleAttack = (attackDef: any) => {
-      let localLog = "";
-      const d20 = Math.floor(Math.random() * 20) + 1;
-      const attackBonus = attackDef.attack_bonus || 0;
-      const totalHit = d20 + attackBonus;
-      const isHit = d20 === 20 || totalHit >= targetAC;
+      const execAttack = (atk: any) => {
+        const d20 = Math.floor(Math.random() * 20) + 1;
+        const totalHit = d20 + (atk.attack_bonus || 0);
+        // Si AoE, on considère que ça touche (le jet de sauv est narratif ici), sinon vs CA
+        const hit = isAoE || d20 === 20 || totalHit >= targetAC;
 
-      if (isHit) {
-        localLog += `↳ 🎯 **${attackDef.name}** : Jet ${d20}+${attackBonus}=**${totalHit}** vs CA ${targetAC} -> **TOUCHÉ**`;
-        let hitDamage = 0;
-        
-        if (attackDef.damage && attackDef.damage.length > 0) {
-          attackDef.damage.forEach((dmg: any) => {
-            if(dmg.damage_dice) hitDamage += rollDiceString(dmg.damage_dice, d20 === 20);
+        if (hit) {
+          let dmg = 0;
+          (atk.damage || []).forEach((d: any) => { 
+            if(d.damage_dice) dmg += rollDice(d.damage_dice, d20 === 20 && !isAoE); 
           });
-          localLog += ` (💥 **${hitDamage}** dégâts).`;
-          totalDamage += hitDamage;
-        } else {
-          localLog += ` (✨ Effet appliqué).`;
+          totalDmg += dmg;
+          return `${isAoE ? '🎯 Zone touchée' : `🎲 ${totalHit} (vs CA ${targetAC})`} -> **Touché** (💥${dmg})`;
         }
+        return `🛡️ Jet ${totalHit} -> **Raté**`;
+      };
 
-        // Détection basique des conditions (Poison, Paralysie, etc.) dans la description
-        const desc = attackDef.desc?.toLowerCase() || "";
-        if (desc.includes("poison")) appliedConditions.push("poisoned");
-        if (desc.includes("paralyz")) appliedConditions.push("paralyzed");
-        if (desc.includes("grappled") || desc.includes("agrippé")) appliedConditions.push("grappled");
-        if (desc.includes("restrain") || desc.includes("entravé")) appliedConditions.push("restrained");
-        if (desc.includes("disease") || desc.includes("maladie")) appliedConditions.push("poisoned"); 
-        
-      } else {
-        localLog += `↳ 🛡️ **${attackDef.name}** : Jet ${d20}+${attackBonus}=**${totalHit}** vs CA ${targetAC} -> **RATÉ**.`;
-      }
-      return localLog;
-    };
-    // ---------------------------------------------------------
-
-    // 1. DÉTECTION MULTIATTAQUE
-    if (action.name === "Multiattack" && action.actions) {
-      for (const sub of action.actions) {
-        // Chercher l'action correspondante (ex: "Tentacle") dans la fiche du monstre
-        const subActionDef = monster.data?.actions?.find((a: any) => a.name === sub.action_name) 
-                          || monster.actions?.find((a: any) => a.name === sub.action_name);
-        
-        if (subActionDef) {
-          // On lance l'attaque autant de fois que le 'count' l'indique
-          for (let i = 0; i < (sub.count || 1); i++) {
-            logMsg += processSingleAttack(subActionDef) + "\n";
+      if (action.name === "Multiattack" && action.actions) {
+        for (const s of action.actions) {
+          const subDef = (monster.data?.actions || monster.actions || []).find((a: any) => a.name === s.action_name);
+          if (subDef) {
+            for (let i = 0; i < (s.count || 1); i++) subLog += `\n  - ${execAttack(subDef)}`;
           }
-        } else {
-          logMsg += `↳ ⚠️ Action '${sub.action_name}' introuvable dans la fiche.\n`;
         }
+      } else {
+        subLog += execAttack(action);
       }
-    } 
-    // 2. ATTAQUE SIMPLE
-    else {
-      logMsg += processSingleAttack(action) + "\n";
+
+      logMsg += subLog;
+      const curHp = typeof target.hp === 'object' ? target.hp.current : (target.hp || 0);
+      targetsUpdates.push(
+        supabase.from("characters").update({ 
+          hp: typeof target.hp === 'object' ? { ...target.hp, current: Math.max(0, curHp - totalDmg) } : Math.max(0, curHp - totalDmg) 
+        }).eq("id", target.id)
+      );
     }
 
-    // --- APPLICATION DES DÉGÂTS ET SAUVEGARDE DB ---
-    let finalHp = typeof target.hp === 'object' ? target.hp.current : (target.hp || 0);
-    finalHp = Math.max(0, finalHp - totalDamage);
-    
-    let updatePayload: any = { hp: typeof target.hp === 'object' ? { ...target.hp, current: finalHp } : finalHp };
-
-    // Gestion de l'ajout des conditions uniques trouvées
-    let uniqueConds = [...new Set(appliedConditions)];
-    if (uniqueConds.length > 0) {
-      const newConditions = [...(target.details?.conditions || [])];
-      uniqueConds.forEach(cId => {
-         const def = Object.values(CONDITIONS_DB).find((c:any) => c.id === cId || c.name.toLowerCase().includes(cId)) as any;
-         if (def && !newConditions.some((c:any) => c.id === def.id)) {
-            newConditions.push({ id: def.id, name: def.name, startRound: campaign?.combat_state?.round || 1, durationRounds: def.duration });
-            logMsg += `\n⚠️ **${target.name}** subit l'état : ${def.name} (Jet de Sauvegarde requis !).`;
-         }
-      });
-      updatePayload.details = { ...target.details, conditions: newConditions };
-    }
-
-    // Détection de la perte de conscience
-    if (finalHp === 0 && (typeof target.hp === 'object' ? target.hp.current : (target.hp || 0)) > 0) {
-      logMsg += `\n💀 **${target.name}** tombe INCONSCIENT !`;
-    }
-
-    // Mise à jour de la base de données
-    await supabase.from("characters").update(updatePayload).eq("id", target.id);
+    // 6. Envoi des données et passage au tour suivant
+    await Promise.all(targetsUpdates);
     await supabase.from("campaign_logs").insert({ campaign_id: id, message: logMsg.trim() });
-    
-    // Alerte discrète pour le MD
-    // alert(`Attaque terminée !\n${totalDamage} dégâts infligés au total.`);
+    await nextTurn(); 
   };
 
   const handleAddConditionToCombatant = async (combatantId: string, conditionId: string) => {
@@ -680,7 +707,7 @@ export default function DMDashboard() {
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-purple-900/50 text-purple-300 px-4 py-2 rounded-lg font-bold">📜 Journal</button>
         </header>
 
-        {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} removeMonster={removeMonster} toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
+        {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster} toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
         {activeTab === "monsters" && <TabBestiary searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, "monsters")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === "stash" && <TabStash campaign={campaign} campaign_id={id} setCampaign={setCampaign} characters={characters} />}
         {(activeTab === "compendium" || activeTab === "grimoire") && <TabGrimoireCompendium activeTab={activeTab} searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, activeTab === "grimoire" ? "spells" : "items")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} spellClassFilter={spellClassFilter} setSpellClassFilter={setSpellClassFilter} showItemCreator={showItemCreator} setShowItemCreator={setShowItemCreator} handleCreateCustomItem={handleCreateCustomItem} newItem={newItem} setNewItem={setNewItem} />}
