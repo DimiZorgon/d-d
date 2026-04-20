@@ -21,7 +21,13 @@ export default function Login() {
 
     try {
       if (view === "signup") {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { error } = await supabase.auth.signUp({ 
+          email, 
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/login`,
+          }
+        });
         if (error) throw error;
         setMessage(`✅ Inscription réussie ! Merci de valider le mail reçu sur ${email}.`);
       } else if (view === "login") {
