@@ -238,7 +238,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
         const dist = Math.abs(x - existing.x) + Math.abs(y - existing.y);
 
         if (dist > maxCases) {
-          alert(`🚫 Déplacement impossible !\nVotre vitesse vous limite à ${maxCases} cases maximum par déplacement (vous avez tenté ${dist} cases).`);
+          // alert(`🚫 Déplacement impossible !\nVotre vitesse vous limite à ${maxCases} cases maximum par déplacement (vous avez tenté ${dist} cases).`);
           return; 
         }
         newTokens[existingTokenIndex] = { id: selectedTokenId, x, y };
@@ -295,7 +295,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     if (myToken && monsterToken) {
       const dist = Math.abs(myToken.x - monsterToken.x) + Math.abs(myToken.y - monsterToken.y);
       if (dist > 1) {
-        alert("❌ Vous êtes trop loin pour fouiller ce cadavre ! Rapprochez-vous (1 case max).");
+        // alert("❌ Vous êtes trop loin pour fouiller ce cadavre ! Rapprochez-vous (1 case max).");
         return;
       }
     }

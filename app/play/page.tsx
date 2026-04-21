@@ -267,12 +267,12 @@ function PlayContent() {
       }
       const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
 
-      alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer l'attaque de zone (${aoeSize} ft).`);
+      // alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer l'attaque de zone (${aoeSize} ft).`);
 
       const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
       targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
     } else {
-      alert(`🎯 CIBLAGE ACTIVÉ :\nCliquez sur un jeton ennemi sur la carte (Portée max: ${maxRange * 5} ft).`);
+      // alert(`🎯 CIBLAGE ACTIVÉ :\nCliquez sur un jeton ennemi sur la carte (Portée max: ${maxRange * 5} ft).`);
       const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
       targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
     }

@@ -38,7 +38,7 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
     setLoading(false);
     if (error) alert("Erreur lors de la sauvegarde : " + error.message);
     else {
-      alert("Profil mis à jour avec succès !");
+      // alert("Profil mis à jour avec succès !");
       fetchCharacters(); // Pour rafraîchir l'affichage global de l'Auberge
     }
   };
@@ -88,7 +88,7 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
     setLoading(false);
     if (error) alert("Erreur : " + error.message);
     else {
-      alert("Mot de passe mis à jour !");
+      // alert("Mot de passe mis à jour !");
       setNewPassword(""); setConfirmPassword("");
     }
   };
