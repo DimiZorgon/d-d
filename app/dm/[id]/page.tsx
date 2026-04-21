@@ -20,6 +20,7 @@ import TabStash from "../../components/dm/TabStash";
 import TabGrimoireCompendium from "../../components/dm/TabGrimoireCompendium";
 import TabPlayer from "../../components/dm/TabPlayer";
 import MapTab from "../../components/dm/MapTab";
+import { DiceProvider, useDiceRoller } from "../../components/DiceProvider";
 
 import { calculateArmorClass, extractRangeInCases, isAoEAttack } from "../../../lib/dndMath";
 
@@ -32,9 +33,20 @@ type DMTab = "campaign" | "compendium" | "grimoire" | "stash" | "monsters" | str
  * @returns Le panneau complet en jeu MD.
  */
 export default function DMDashboard() {
+  return (
+    <DiceProvider>
+      <DMDashboardContent />
+    </DiceProvider>
+  );
+}
+
+function DMDashboardContent() {
   const params = useParams();
   const id = params?.id as string;
   const router = useRouter();
+  
+  // Utilise le contexte du lanceur
+  const { roll3DDice, roll3DDiceDetailed } = useDiceRoller();
 
   const [campaign, setCampaign] = useState<any>(null);
   const [characters, setCharacters] = useState<any[]>([]);
@@ -293,7 +305,7 @@ export default function DMDashboard() {
     for (const msg of allLogs) await supabase.from("campaign_logs").insert({ campaign_id: id, message: msg });
   };
 
-  const executeAutoSave = async (desc: string, tgt: any, damage: number, isHit: boolean, attackerId?: string) => {
+  const executeAutoSave = async (desc: string, tgt: any, damage: number, isHit: boolean, d20_save?: number, d20_con?: number, attackerId?: string) => {
     let currentLog = "";
     let finalDamage = damage;
     let concentrationLost = false;
@@ -309,7 +321,11 @@ export default function DMDashboard() {
       
       const targetScore = tgt.stats?.[stat] || 10;
       const saveMod = Math.floor((targetScore - 10) / 2);
-      const d20 = Math.floor(Math.random() * 20) + 1;
+      let d20 = d20_save ?? 10;
+      if (d20_save === undefined) {
+         const { rawResults } = await roll3DDiceDetailed("1d20");
+         d20 = rawResults[0]?.value || 10;
+      }
       const saveTotal = d20 + saveMod;
       const saved = saveTotal >= dc;
 
@@ -349,7 +365,11 @@ export default function DMDashboard() {
       const conScore = tgt.stats?.con || 10;
       const conMod = Math.floor((conScore - 10) / 2);
       const dc = Math.max(10, Math.floor(finalDamage / 2));
-      const rollCon = Math.floor(Math.random() * 20) + 1;
+      let rollCon = d20_con ?? 10;
+      if (d20_con === undefined) {
+         const { rawResults } = await roll3DDiceDetailed("1d20");
+         rollCon = rawResults[0]?.value || 10;
+      }
       if (rollCon + conMod < dc) {
         concentrationLost = true;
         currentLog += ` 🧠 Perte de concentration (Jet: ${rollCon}+${conMod}=${rollCon+conMod} vs DD ${dc}) !`;
@@ -426,14 +446,26 @@ export default function DMDashboard() {
     let logMsg = `⚔️ **${monster.name}** lance **${action.name}**.\n`;
     let targetsUpdates = [];
 
-    const rollDice = (diceStr: string, isCrit: boolean = false) => {
+    // PRE-ROLL GROUPÉ POUR LES SAUVEGARDES (Point 2) ---
+    let groupedSaves: number[] = [];
+    const saveMatch = (action.desc || "").match(/(?:DC|DD)\s*(\d+)/i);
+    if (saveMatch && targets.length > 1) {
+       const { rawResults } = await roll3DDiceDetailed(`${targets.length}d20`);
+       groupedSaves = rawResults.map(r => r.value);
+    }
+    const rollDice = async (diceStr: string, isCrit: boolean = false) => {
       const match = diceStr.match(/(\d+)d(\d+)(?:\+(\d+))?/);
       if (!match) return parseInt(diceStr) || 0;
+      
       let count = parseInt(match[1]);
+      const faces = parseInt(match[2]);
+      const bonus = match[3] ? parseInt(match[3]) : 0;
+      
       if (isCrit) count *= 2;
-      let total = match[3] ? parseInt(match[3]) : 0;
-      for (let i = 0; i < count; i++) total += Math.floor(Math.random() * parseInt(match[2])) + 1;
-      return total;
+      
+      // Lance physiquement les dés
+      let rolledTotal = await roll3DDice(`${count}d${faces}`);
+      return rolledTotal + bonus;
     };
 
     for (const target of targets) {
@@ -444,45 +476,65 @@ export default function DMDashboard() {
       let totalDmg = 0;
       let subLog = `\n➤ **${target.name}** : `;
 
-      const execAttack = (atk: any) => {
-        const d20 = Math.floor(Math.random() * 20) + 1;
+      const execAttack = async (atk: any) => {
+        // Remplacement du D20 aléatoire par le dé physique
+        const d20 = await roll3DDice("1d20");
         const totalHit = d20 + (atk.attack_bonus || 0);
-        // Si AoE, on considère que ça touche (le jet de sauv est narratif ici), sinon vs CA
+        
         const hit = isAoE || d20 === 20 || totalHit >= targetAC;
 
         if (hit) {
           let dmg = 0;
-          (atk.damage || []).forEach((d: any) => { 
-            if(d.damage_dice) dmg += rollDice(d.damage_dice, d20 === 20 && !isAoE); 
-          });
+          for (const d of (atk.damage || [])) {
+            // Attention : On boucle et on await chaque groupe de dés séquentiellement
+            if(d.damage_dice) dmg += await rollDice(d.damage_dice, d20 === 20 && !isAoE); 
+          }
           totalDmg += dmg;
           return `${isAoE ? '🎯 Zone touchée' : `🎲 ${totalHit} (vs CA ${targetAC})`} -> **Touché** (💥${dmg})`;
         }
-        return `🛡️ Jet ${totalHit} -> **Raté**`;
+        return `🛡️ Jet ${totalHit} (Dé:${d20}) -> **Raté**`;
       };
 
       if (action.name === "Multiattack" && action.actions) {
         for (const s of action.actions) {
           const subDef = (monster.data?.actions || monster.actions || []).find((a: any) => a.name === s.action_name);
           if (subDef) {
-            for (let i = 0; i < (s.count || 1); i++) subLog += `\n  - ${execAttack(subDef)}`;
+            for (let i = 0; i < (s.count || 1); i++) {
+              const result = await execAttack(subDef);
+              subLog += `\n  - ${result}`;
+            }
           }
         }
       } else {
-        subLog += execAttack(action);
+        subLog += await execAttack(action);
       }
 
       logMsg += subLog;
-      const curHp = typeof target.hp === 'object' ? target.hp.current : (target.hp || 0);
-      targetsUpdates.push(
-        supabase.from("characters").update({ 
-          hp: typeof target.hp === 'object' ? { ...target.hp, current: Math.max(0, curHp - totalDmg) } : Math.max(0, curHp - totalDmg) 
-        }).eq("id", target.id)
-      );
+
+      // --- NOUVEAU : GESTION AUTO-SAVE & CONCENTRATION ---
+      const d20_save = groupedSaves.length > 0 ? groupedSaves.shift() : undefined;
+      const { finalDamage, currentLog, updatedTgt } = await executeAutoSave(action.desc || "", target, totalDmg, isAoE, d20_save, undefined, monster.id);
+      totalDmg = finalDamage;
+      logMsg += currentLog;
+      
+      const curHp = typeof updatedTgt.hp === 'object' ? updatedTgt.hp.current : (updatedTgt.hp || 0);
+      const newHp = Math.max(0, curHp - totalDmg);
+      const hpToSave = typeof updatedTgt.hp === 'object' ? { ...updatedTgt.hp, current: newHp } : newHp;
+
+      const { error } = await supabase
+        .from("characters")
+        .update({ 
+          hp: hpToSave,
+          details: { ...updatedTgt.details, conditions: updatedTgt.active_conditions }
+        })
+        .eq("id", updatedTgt.id);
+
+      if (error) {
+        console.error(`❌ Erreur BDD lors de la mise à jour des PV de ${updatedTgt.name} :`, error);
+      }
     }
 
-    // 6. Envoi des données et passage au tour suivant
-    await Promise.all(targetsUpdates);
+    // 6. Envoi du log de combat et passage au tour suivant
     await supabase.from("campaign_logs").insert({ campaign_id: id, message: logMsg.trim() });
     await nextTurn(); 
   };

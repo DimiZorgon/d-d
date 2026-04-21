@@ -3,7 +3,7 @@
  * Barre latérale combinant le système de logs de combats et de jets de dés, avec le chat textuel commun de la campagne.
  */
 import React, { useState } from "react";
-import { rollDice } from "../../../lib/dndMath";
+import { useDiceRoller } from "../DiceProvider";
 
 /**
  * Panneau rétractable qui encadre l'historique des actions et des messages textuels.
@@ -27,6 +27,7 @@ export default function SidebarLogs({
   addDiceLog,
 }: any) {
   const [tab, setTab] = useState<"system" | "chat">("system");
+  const { roll3DDice } = useDiceRoller();
 
   const chatLogs = (campaignLogs || []).filter((l: any) => l.message.startsWith("🗣️") || l.message.startsWith("📢") || l.message.startsWith("🎭"));
   const systemLogs = (campaignLogs || []).filter((l: any) => !l.message.startsWith("🗣️") && !l.message.startsWith("📢") && !l.message.startsWith("🎭"));
@@ -41,7 +42,10 @@ export default function SidebarLogs({
           {[4, 6, 8, 10, 12, 20, 100].map((s) => (
             <button
               key={s}
-              onClick={() => addDiceLog(`Jet de d${s} : ${rollDice(s)}`)}
+              onClick={async () => {
+                const res = await roll3DDice(`1d${s}`);
+                addDiceLog(`Jet de d${s} : ${res}`);
+              }}
               className="w-10 h-10 bg-purple-700 hover:bg-purple-600 rounded-lg font-black text-sm border border-purple-500 text-white shadow hover:-translate-y-1 transition-transform"
             >
               d{s}

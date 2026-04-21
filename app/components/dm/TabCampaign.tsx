@@ -8,25 +8,6 @@ import DMTimeline from "./DMTimeline";
 import MapTab from "./MapTab";
 import { supabase } from "../../../lib/supabaseClient";
 
-/**
- * Vue tableau de bord du MD pour gérer l'action du monde (Carte et Combat).
- *
- * @param props.campaign - Le socket / document central du jeu.
- * @param props.characters - Les joueurs sur la grille de jeu.
- * @param props.toggleCombat - Déclenche ou arrête l'interface d'affrontement (initiative).
- * @param props.isActionPending - Statut de mutation DB en cours (ex: chargement).
- * @param props.dmTargetId - Identifiant que le MD verrouille.
- * @param props.setDmTargetId - Setter cible MD.
- * @param props.nextTurn - Avance le tour du timeline actif.
- * @param props.updateMonsterHp - Application de dégâts directs côté MD sur un monstre.
- * @param props.removeMonster - Supprime le token monstre sélectionné.
- * @param props.toggleMonsterVisibility - Change l'état `is_hidden` pour les joueurs.
- * @param props.handleMonsterAttack - Commande MD lançant un jet de dé ennemi vers cible joueur.
- * @param props.openMonsterDetail - Action inspectant le bloc statistique.
- * @param props.aoeRequest - Structure d'action de zone de sorts lancée.
- * @param props.setAoeRequest - Bascule la demande de sort de zone.
- * @returns Onglet principal Campagne MD.
- */
 export default function TabCampaign({
   campaign, characters, toggleCombat, isActionPending, dmTargetId,
   setDmTargetId, nextTurn, updateMonsterHp, removeMonster,
@@ -62,7 +43,6 @@ export default function TabCampaign({
             <h3 className="text-xl font-bold text-purple-400">Contrôles du Maître du Donjon</h3>
 
             <div className="flex gap-4">
-              {/* --- LE BOUTON CHANGER DE CARTE EST LÀ --- */}
               <button
                 onClick={() => setIsExplorerOpen(true)}
                 className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-black shadow-lg transition-all active:scale-95"
@@ -86,7 +66,7 @@ export default function TabCampaign({
                 campaign={campaign} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId}
                 nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster}
                 toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack}
-                openMonsterDetail={openMonsterDetail}
+                openMonsterDetail={openMonsterDetail} characters={characters} // <-- AJOUT DE CHARACTERS ICI
               />
             </div>
           )}
@@ -127,7 +107,6 @@ export default function TabCampaign({
         </div>
       </div>
 
-      {/* --- LE MODAL DE L'EXPLORATEUR --- */}
       {isExplorerOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
           <div className="w-full max-w-6xl max-h-[90vh]">

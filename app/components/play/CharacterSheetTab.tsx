@@ -4,7 +4,8 @@
  */
 import React from "react";
 import { useCharacterStore, Currency } from "../../../lib/characterStore";
-import { calculateModifier, rollD20Condition, rollDice, calculateProficiencyBonus, calculateArmorClass, extractRangeInCases, calculateDistance } from "../../../lib/dndMath";
+import { calculateModifier, rollD20Condition, calculateProficiencyBonus, calculateArmorClass, extractRangeInCases, calculateDistance } from "../../../lib/dndMath";
+import { useDiceRoller } from "../DiceProvider";
 import { supabase } from "../../../lib/supabaseClient";
 import { XP_THRESHOLDS } from "./constants";
 import { getItemIcon, getSpellIcon } from "../../../lib/iconEngine";
@@ -78,9 +79,14 @@ export default function CharacterSheetTab({
     updateCurrency, shortRest, longRest, toggleEquip, removeItem, removeSpell, castSpell, addDiceLog, conditions
   } = useCharacterStore();
 
+  // TOUS LES HOOKS SONT ICI EN SÉCURITÉ AU SOMMET DU FICHIER
   const [selectedCondDesc, setSelectedCondDesc] = React.useState<string | null>(null);
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
   const spellStats = getSpellStats();
+  const { roll3DDice, roll3DDiceDetailed } = useDiceRoller();
+  const [isEditing, setIsEditing] = React.useState(false);
+  const [editName, setEditName] = React.useState(name || "");
+  const [editBg, setEditBg] = React.useState(useCharacterStore.getState().details?.background || "");
 
   const currentRound = campaign?.combat_state?.round || 1;
   const activeConditions = filterActiveConditions(conditions || [], currentRound);
@@ -107,7 +113,8 @@ export default function CharacterSheetTab({
 
   const handleDeathSaveClick = async () => {
     if (campaign?.in_combat && !isMyTurn) return // alert("Attendez votre tour !");
-    await rollDeathSave();
+    const d20 = await roll3DDice("1d20");
+    await rollDeathSave(d20);
     
     if (campaign?.in_combat) {
       setHasAttacked(true);
@@ -183,8 +190,8 @@ export default function CharacterSheetTab({
     await supabase.from('campaign_logs').insert({ campaign_id, message: msg });
   };
 
-  
 
+  // ECRAN DE MORT
   if (hp?.current <= 0) {
     return (
       <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
@@ -247,7 +254,7 @@ export default function CharacterSheetTab({
           ) : (
             <button
               onClick={handleDeathSaveClick}
-              disabled={campaign?.in_combat && hasAttacked}
+              disabled={campaign?.in_combat && (!isMyTurn || hasAttacked)}
               className={`font-black px-8 py-4 rounded-xl text-xl transition-all ${campaign?.in_combat && hasAttacked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-red-700 hover:bg-red-600 text-white active:scale-95'}`}
             >
               LANCER LE JET DE MORT
@@ -258,6 +265,7 @@ export default function CharacterSheetTab({
     );
   }
 
+  // ECRAN CLASSIQUE (VIVANT)
   return (
     <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
       <header className="border-b border-slate-600 pb-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
@@ -290,58 +298,48 @@ export default function CharacterSheetTab({
           </div>
 
           <div className="flex flex-col">
-            {(() => {
-               const [isEditing, setIsEditing] = React.useState(false);
-               const [editName, setEditName] = React.useState(name);
-               const [editBg, setEditBg] = React.useState(useCharacterStore.getState().details?.background || "");
-
-               if (isEditing) {
-                 return (
-                   <div className="flex flex-col gap-2">
-                     <input value={editName} onChange={e=>setEditName(e.target.value)} className="bg-slate-900 text-white font-bold px-2 py-1 rounded border border-slate-600" />
-                     <input value={editBg} onChange={e=>setEditBg(e.target.value)} className="bg-slate-900 text-slate-400 px-2 py-1 rounded border border-slate-600 text-sm" placeholder="Historique..." />
-                     <button 
-                       onClick={async () => {
-                         await useCharacterStore.getState().updateProfile({ name: editName, background: editBg });
-                         setIsEditing(false);
-                       }} 
-                       className="bg-green-600 text-white text-xs px-2 py-1 rounded font-bold w-fit"
-                     >
-                       Sauvegarder
-                     </button>
-                   </div>
-                 )
-               }
-
-               return (
-                 <>
-                   <div className="flex items-center gap-2">
-                     <h1 className="text-3xl font-bold text-red-500">{name}</h1>
-                     <button onClick={() => setIsEditing(true)} className="text-slate-500 hover:text-white text-sm" title="Modifier le profil">️</button>
-                   </div>
-                   <div className="flex items-center gap-6 mt-1">
-                     <p className="text-slate-400 font-bold">{useCharacterStore.getState().details?.background || 'Aventurier'} • {characterClass} - Niv {level}</p>
-                     
-                     <div className="flex flex-col w-32 md:w-48 relative">
-                       <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700 shadow-inner mb-1">
-                         <div 
-                           className="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.8)]" 
-                           style={{ width: `${Math.min(100, Math.max(0, ((xp - prevXpThreshold) / (nextXpThreshold - prevXpThreshold)) * 100))}%` }}
-                         ></div>
-                       </div>
-                       {canLevelUp && (
-                         <button 
-                           onClick={triggerLevelUpModal}
-                           className="w-full mt-1 bg-yellow-500 hover:bg-yellow-400 text-slate-900 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
-                         >
-                           ⭐ Niveau {level + 1} !
-                         </button>
-                       )}
-                     </div>
-                   </div>
-                 </>
-               )
-            })()}
+            {isEditing ? (
+              <div className="flex flex-col gap-2">
+                <input value={editName} onChange={e=>setEditName(e.target.value)} className="bg-slate-900 text-white font-bold px-2 py-1 rounded border border-slate-600" />
+                <input value={editBg} onChange={e=>setEditBg(e.target.value)} className="bg-slate-900 text-slate-400 px-2 py-1 rounded border border-slate-600 text-sm" placeholder="Historique..." />
+                <button 
+                  onClick={async () => {
+                    await useCharacterStore.getState().updateProfile({ name: editName, background: editBg });
+                    setIsEditing(false);
+                  }} 
+                  className="bg-green-600 text-white text-xs px-2 py-1 rounded font-bold w-fit"
+                >
+                  Sauvegarder
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-3xl font-bold text-red-500">{name}</h1>
+                  <button onClick={() => setIsEditing(true)} className="text-slate-500 hover:text-white text-sm" title="Modifier le profil">✏️</button>
+                </div>
+                <div className="flex items-center gap-6 mt-1">
+                  <p className="text-slate-400 font-bold">{useCharacterStore.getState().details?.background || 'Aventurier'} • {characterClass} - Niv {level}</p>
+                  
+                  <div className="flex flex-col w-32 md:w-48 relative">
+                    <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700 shadow-inner mb-1">
+                      <div 
+                        className="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.8)]" 
+                        style={{ width: `${Math.min(100, Math.max(0, ((xp - prevXpThreshold) / (nextXpThreshold - prevXpThreshold)) * 100))}%` }}
+                      ></div>
+                    </div>
+                    {canLevelUp && (
+                      <button 
+                        onClick={triggerLevelUpModal}
+                        className="w-full mt-1 bg-yellow-500 hover:bg-yellow-400 text-slate-900 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
+                      >
+                        ⭐ Niveau {level + 1} !
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -429,7 +427,8 @@ export default function CharacterSheetTab({
             disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0}
             onClick={async () => {
               if ((hitDice?.current || 0) > 0) {
-                const h = Math.max(1, rollDice(hitDice?.type || 8) + calculateModifier(safeStats.con));
+                const rollVal = await roll3DDice(`1d${hitDice?.type || 8}`);
+                const h = Math.max(1, rollVal + calculateModifier(safeStats.con));
                 shortRest(h);
                 await supabase.from('campaign_logs').insert({
                   campaign_id,
@@ -626,8 +625,7 @@ export default function CharacterSheetTab({
                               const qty = parseInt(match[1]);
                               const faces = parseInt(match[2]);
                               const bonus = match[3] ? parseInt(match[3]) : 0;
-                              for(let i=0; i<qty; i++) amount += Math.floor(Math.random() * faces) + 1;
-                              amount += bonus;
+                              amount = (await roll3DDice(`${qty}d${faces}`)) + bonus;
                             } else {
                               amount = parseInt(healDice) || 5; // Fallback si texte fixe
                             }
@@ -794,7 +792,6 @@ export default function CharacterSheetTab({
 
                             if (multiShotConfig) {
                               const { count } = multiShotConfig(level, chosenSlot);
-                              // alert(` PROJECTILES MULTIPLES :\nCe sort tire ${count} projectiles. Veuillez cliquer ${count} fois sur la carte pour désigner vos cibles (vous pouvez cliquer plusieurs fois sur le même ennemi).`);
                               
                               for (let i = 0; i < count; i++) {
                                 const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
@@ -821,12 +818,9 @@ export default function CharacterSheetTab({
                                }
                                const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
 
-                               // alert(` CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer le sort de zone (${aoeSize} ft).`);
-                               
                                const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
                                targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
                             } else {
-                               // alert(` CIBLAGE SORTS ACTIVÉ :\nCliquez sur un jeton sur la carte (Portée max: ${maxRange * 5} ft).`);
                                const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
                                targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
                             }
@@ -845,6 +839,27 @@ export default function CharacterSheetTab({
 
                             const damageType = spellData.damage?.damage_type?.index || spellData.damage?.damage_type?.name;
 
+                            // 1. Grouped Saves pour zone (5 cibles = 5d20 lancés d'un coup)
+                            let groupedSaves: number[] = [];
+                            if (spellData.dc && targets.length > 0) {
+                               const { rawResults } = await roll3DDiceDetailed(`${targets.length}d20`);
+                               groupedSaves = rawResults.map(r => r.value);
+                            }
+
+                            // 2. Dégâts uniques globaux pour les sorts de Zone (AoE)
+                            let globalDamage: number | null = null;
+                            if (aoeMatch && spellData.damage) {
+                               const rawDamageStr = getScaledDamage(spell, level, chosenSlot);
+                               const dmgMatch = rawDamageStr?.match(/(\d+)d(\d+)/);
+                               if (dmgMatch) {
+                                 const diceCount = parseInt(dmgMatch[1]);
+                                 const face = parseInt(dmgMatch[2]);
+                                 const bonusMatch = rawDamageStr?.match(/\+\s*(\d+|MOD)/i);
+                                 let flatBonus = bonusMatch ? (bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(level) : parseInt(bonusMatch[1])) : 0;
+                                 globalDamage = (await roll3DDice(`${diceCount}d${face}`)) + flatBonus;
+                               }
+                            }
+
                             for (const target of targets) {
                               const tIndex = updatedCombatants.findIndex(c => c.id === target.id);
                               let t = { ...updatedCombatants[tIndex] }; 
@@ -856,7 +871,21 @@ export default function CharacterSheetTab({
                               if (spellData.damage && !spellData.dc) {
                                 const engineCond = checkAdvantage(activeConditions, 'attack.spell');
                                 const finalCond = combineRollConditions(rollCondition, engineCond);
-                                const { baseRoll, logDetail: rollLog } = rollD20Condition(finalCond);
+                                
+                                let baseRoll = 0;
+                                let rollLog = "";
+                                if (finalCond === 'normal') {
+                                  const { rawResults } = await roll3DDiceDetailed("1d20");
+                                  baseRoll = rawResults[0]?.value || 0;
+                                  rollLog = `${baseRoll}`;
+                                } else {
+                                  const { rawResults } = await roll3DDiceDetailed("2d20");
+                                  const r1 = rawResults[0]?.value || 0;
+                                  const r2 = rawResults[1]?.value || 0;
+                                  baseRoll = finalCond === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
+                                  rollLog = `[${r1}, ${r2}] -> on garde ${baseRoll}`;
+                                }
+
                                 const totalHit = baseRoll + spellStats.attack;
                                 const targetAC = t.ac || 10;
                                 logDetail += `Jet d'attaque ${rollLog} + ${spellStats.attack} = ${totalHit}. `;
@@ -871,7 +900,7 @@ export default function CharacterSheetTab({
                                 else if (t[statKey] !== undefined) targetScore = t[statKey];
                                 
                                 const saveMod = Math.floor((targetScore - 10) / 2);
-                                const d20 = Math.floor(Math.random() * 20) + 1;
+                                const d20 = groupedSaves.length > 0 ? groupedSaves.shift()! : ((await roll3DDiceDetailed("1d20")).rawResults[0]?.value || 10);
                                 const totalSave = d20 + saveMod;
                                 
                                 logDetail += `JS ${statKey.toUpperCase()} (DD ${spellStats.dc}): 🎲 ${d20} ${saveMod >= 0 ? '+' : ''}${saveMod} = ${totalSave}. `;
@@ -893,7 +922,11 @@ export default function CharacterSheetTab({
                                     if (bonusMatch) flatBonus = bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(level) : parseInt(bonusMatch[1]);
                                     
                                     let rawDmg = flatBonus;
-                                    for (let i = 0; i < diceCount; i++) rawDmg += Math.floor(Math.random() * face) + 1;
+                                    if (globalDamage !== null && !isCrit) {
+                                       rawDmg = globalDamage;
+                                    } else {
+                                       rawDmg += await roll3DDice(`${diceCount}d${face}`);
+                                    }
                                     
                                     damageToApply = applyResistances(rawDmg, damageType, t);
                                     
@@ -918,7 +951,7 @@ export default function CharacterSheetTab({
                                 if (damageToApply > 0 && t.active_conditions?.some((c:any) => c.id === "concentration")) {
                                   const conMod = Math.floor((((t.stats?.con || t.constitution || 10) - 10) / 2));
                                   const dc = Math.max(10, Math.floor(damageToApply / 2));
-                                  const roll = Math.floor(Math.random() * 20) + 1;
+                                  const roll = await roll3DDice("1d20");
                                   if (roll + conMod < dc) {
                                     t.active_conditions = t.active_conditions.filter((c:any) => c.id !== "concentration");
                                     logDetail += ` 🧠 Perte de concentration (Jet: ${roll}+${conMod}=${roll+conMod} vs DD ${dc}) !`;
@@ -930,7 +963,7 @@ export default function CharacterSheetTab({
                                 if (t.is_monster && t.hp <= 0) {
                                   logDetail += ` 💀 MEURT !`;
                                   gainedXp += (t.data?.xp || t.xp || 0);
-}
+                                }
                               } else {
                                 logDetail += spellData.dc ? `✅ Réussi ! (Esquivé/Résisté)` : `🛡️ Raté (CA: ${t.ac || 10}).`;
                               }
@@ -1051,9 +1084,21 @@ export default function CharacterSheetTab({
                   </p>
                 )}
                 <button
-                  onClick={() => {
-                    const { baseRoll, logDetail } = rollD20Condition(finalCond);
-                    addDiceLog(`${statName.toUpperCase()} : ${logDetail} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}${finalCond !== 'normal' ? ` (${finalCond})` : ''}`);
+                  onClick={async () => {
+                    let baseRoll = 0;
+                    let rollLog = "";
+                    if (finalCond === 'normal') {
+                      const { rawResults } = await roll3DDiceDetailed("1d20");
+                      baseRoll = rawResults[0]?.value || 0;
+                      rollLog = `${baseRoll}`;
+                    } else {
+                      const { rawResults } = await roll3DDiceDetailed("2d20");
+                      const r1 = rawResults[0]?.value || 0;
+                      const r2 = rawResults[1]?.value || 0;
+                      baseRoll = finalCond === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
+                      rollLog = `[${r1}, ${r2}] -> on garde ${baseRoll}`;
+                    }
+                    addDiceLog(`${statName.toUpperCase()} : ${rollLog} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}${finalCond !== 'normal' ? ` (${finalCond})` : ''}`);
                     setRollCondition('normal');
                   }}
                   className="text-2xl md:text-4xl font-black text-slate-100 mb-2 hover:text-blue-400 cursor-pointer"

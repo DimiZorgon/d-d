@@ -20,6 +20,7 @@ import SidebarLogs from "../components/play/SidebarLogs";
 import LevelUpModal from "../components/play/LevelUpModal";
 import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
+import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
 
 const CLASS_MAP: Record<string, string> = {
   "Guerrier": "Fighter", "Mage": "Wizard", "Roublard": "Rogue", "Clerc": "Cleric", "Rôdeur": "Ranger",
@@ -41,6 +42,8 @@ function PlayContent() {
     id, campaign_id, name, level, hp, stats, inventory, xp,
     class: characterClass, heal, addDiceLog, applyLevelUp, addItem, removeItem, addSpell, loadCharacter
   } = useCharacterStore();
+
+  const { roll3DDice, roll3DDiceDetailed } = useDiceRoller();
 
   const [activeTab, setActiveTab] = useState<Tab>('fiche');
   const [rollCondition, setRollCondition] = useState<RollCondition>('normal');
@@ -300,7 +303,17 @@ function PlayContent() {
     const prof = calculateProficiencyBonus(level);
     const attackBonus = mod + prof;
 
-    const { baseRoll } = rollD20Condition(finalRollCondition);
+    let baseRoll = 0;
+    if (finalRollCondition === 'normal') {
+      const { rawResults } = await roll3DDiceDetailed("1d20");
+      baseRoll = rawResults[0]?.value || 0;
+    } else {
+      const { rawResults } = await roll3DDiceDetailed("2d20");
+      const r1 = rawResults[0]?.value || 0;
+      const r2 = rawResults[1]?.value || 0;
+      baseRoll = finalRollCondition === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
+    }
+    
     setRollCondition('normal');
 
     const totalHit = baseRoll + attackBonus;
@@ -320,9 +333,8 @@ function PlayContent() {
         if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
         if (baseRoll === 20) diceCount *= 2;
 
-        let damage = 0;
-        for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
-        damage = Math.max(0, damage + mod);
+        let rawDamageRoll = await roll3DDice(`${diceCount}d${face}`);
+        let damage = Math.max(0, rawDamageRoll + mod);
 
         const engineBonusDamage = getDamageBonus(activeConds, damageType);
         if (engineBonusDamage > 0) damage += engineBonusDamage;
@@ -504,7 +516,9 @@ function PlayContent() {
 export default function Play() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-blue-500 font-black text-2xl animate-pulse">Chargement de la partie...</div>}>
-      <PlayContent />
+      <DiceProvider>
+        <PlayContent />
+      </DiceProvider>
     </Suspense>
   );
 }

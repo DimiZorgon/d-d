@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@3d-dice/dice-box": "^1.1.4",
     "@aws-sdk/client-s3": "^3.1032.0",
     "@supabase/supabase-js": "^2.103.0",
     "dotenv": "^17.4.1",

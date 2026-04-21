@@ -4,7 +4,8 @@
  */
 "use client";
 import React, { useState } from "react";
-import { rollDice, calculateModifier, getHitDieType } from "../../../lib/dndMath";
+import { calculateModifier, getHitDieType } from "../../../lib/dndMath";
+import { useDiceRoller } from "../DiceProvider";
 
 /**
  * Modale permettant au joueur de valider son gain de points de vie maximums lors d'un passage au niveau supérieur.
@@ -23,10 +24,11 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
   
   const averageBase = (hitDie / 2) + 1;
   const averageGain = Math.max(1, averageBase + conMod);
+  const { roll3DDice } = useDiceRoller();
 
   /** Effectue le jet de dés pour augmenter les PV aléatoirement */
-  const handleRoll = () => {
-    const roll = rollDice(hitDie);
+  const handleRoll = async () => {
+    const roll = await roll3DDice(`1d${hitDie}`);
     const total = Math.max(1, roll + conMod);
     setHpGain(total);
     setRolled(true);

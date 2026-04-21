@@ -1,6 +1,6 @@
 /**
  * @file page.tsx (Landing Page)
- * Page vitrine du projet D&D Companion avec description et redirection vers la connexion.
+ * Page vitrine du projet D&D Compagnon avec description et redirection vers la connexion.
  */
 import Link from 'next/link';
 
@@ -35,7 +35,7 @@ export default function LandingPage() {
         </div>
 
         <h1 className="text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-slate-400 tracking-tight mb-6">
-          D&D <span className="text-red-600 drop-shadow-sm">Companion</span>
+          D&D <span className="text-red-600 drop-shadow-sm">Compagnon</span>
         </h1>
         
         <p className="text-xl md:text-2xl text-slate-400 mb-12 max-w-3xl font-medium leading-relaxed">
@@ -148,7 +148,7 @@ export default function LandingPage() {
 
           <div className="text-center space-y-4 max-w-2xl">
             <p className="text-slate-500 text-xs leading-relaxed">
-              D&D Companion est un outil communautaire indépendant. Ce projet utilise des données du System Reference Document (SRD) 5.1 sous licence OGL.
+              D&D Compagnon est un outil communautaire indépendant. Ce projet utilise des données du System Reference Document (SRD) 5.1 sous licence OGL.
             </p>
             <div className="inline-block px-4 py-2 bg-slate-900 rounded-lg border border-slate-800">
                <p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
@@ -158,7 +158,7 @@ export default function LandingPage() {
           </div>
 
           <p className="text-slate-600 text-[10px] mt-4">
-            © {new Date().getFullYear()} D&D Companion | Entièrement gratuit, pour la passion du jeu.
+            © {new Date().getFullYear()} D&D Compagnon | Entièrement gratuit, pour la passion du jeu.
           </p>
         </div>
       </footer>

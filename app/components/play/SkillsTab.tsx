@@ -3,7 +3,8 @@
  * L'onglet affichant les compétences du personnage (Acrobaties, Athlétisme, etc.) ainsi que son interface de lancer de dés.
  */
 import React from "react";
-import { calculateModifier, rollD20Condition, calculateProficiencyBonus } from "../../../lib/dndMath";
+import { calculateModifier, calculateProficiencyBonus } from "../../../lib/dndMath";
+import { useDiceRoller } from "../DiceProvider";
 import { SKILLS } from "./constants";
 import { useCharacterStore } from "../../../lib/characterStore";
 
@@ -35,6 +36,7 @@ export default function SkillsTab({
   
   // On récupère le niveau et les maîtrises du joueur !
   const { level, details } = useCharacterStore();
+  const { roll3DDiceDetailed } = useDiceRoller();
   const proficiencies = details?.proficiencies || [];
   const profBonus = calculateProficiencyBonus(level || 1);
 
@@ -74,8 +76,27 @@ export default function SkillsTab({
                 <span className="text-[10px] sm:text-xs text-slate-500 uppercase sm:ml-2 font-mono">({skill.stat})</span>
               </div>
               <button 
-                onClick={() => {
-                  const { baseRoll, logDetail } = rollD20Condition(rollCondition);
+                onClick={async () => {
+                  let logDetail = "";
+                  let baseRoll = 0;
+                  
+                  if (rollCondition === 'normal') {
+                    const { rawResults } = await roll3DDiceDetailed("1d20");
+                    baseRoll = rawResults[0]?.value || 0;
+                    logDetail = `${baseRoll}`;
+                  } else {
+                    const { rawResults } = await roll3DDiceDetailed("2d20");
+                    const r1 = rawResults[0]?.value || 0;
+                    const r2 = rawResults[1]?.value || 0;
+                    if (rollCondition === 'avantage') {
+                       baseRoll = Math.max(r1, r2);
+                       logDetail = `[${r1}, ${r2}] -> on garde ${baseRoll}`;
+                    } else {
+                       baseRoll = Math.min(r1, r2);
+                       logDetail = `[${r1}, ${r2}] -> on garde ${baseRoll}`;
+                    }
+                  }
+
                   const total = baseRoll + totalModifier;
                   addDiceLog(`🎲 ${skill.name} : ${logDetail} ${sign}${totalModifier} = ${total}`);
                   setRollCondition('normal');

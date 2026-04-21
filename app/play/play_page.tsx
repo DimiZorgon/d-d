@@ -1,6 +1,6 @@
 /**
- * @file play_page.tsx (Ancien/Alternate Play Page)
- * Clone du client VTT (Virtual TableTop) pour les sessions distantes.
+ * @file page.tsx (Play)
+ * Exécuteur principal de la session de jeu côté Joueur.
  */
 "use client";
 
@@ -20,6 +20,7 @@ import SidebarLogs from "../components/play/SidebarLogs";
 import LevelUpModal from "../components/play/LevelUpModal";
 import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
+import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
 
 const CLASS_MAP: Record<string, string> = {
   "Guerrier": "Fighter", "Mage": "Wizard", "Roublard": "Rogue", "Clerc": "Cleric", "Rôdeur": "Ranger",
@@ -28,9 +29,10 @@ const CLASS_MAP: Record<string, string> = {
 };
 
 /**
- * Mécanisme d'état de l'application Joueur : websocket Supabase, chargement conditionnel de MapTab, logs et fiche.
+ * Mécanisme d'état de l'application Joueur : websocket Supabase, chargement conditionnel de MapTab, logs et fiche de personnage.
+ * Attache les écouteurs de websocket pour recevoir les dégâts reçus ou l'XP donnés par le MD.
  * 
- * @returns Interface alternative / redondante du client.
+ * @returns Le client VTT en temps réel pour le joueur.
  */
 function PlayContent() {
   const searchParams = useSearchParams();
@@ -40,6 +42,8 @@ function PlayContent() {
     id, campaign_id, name, level, hp, stats, inventory, xp,
     class: characterClass, heal, addDiceLog, applyLevelUp, addItem, removeItem, addSpell, loadCharacter
   } = useCharacterStore();
+
+  const { roll3DDice, roll3DDiceDetailed } = useDiceRoller();
 
   const [activeTab, setActiveTab] = useState<Tab>('fiche');
   const [rollCondition, setRollCondition] = useState<RollCondition>('normal');
@@ -299,7 +303,17 @@ function PlayContent() {
     const prof = calculateProficiencyBonus(level);
     const attackBonus = mod + prof;
 
-    const { baseRoll } = rollD20Condition(finalRollCondition);
+    let baseRoll = 0;
+    if (finalRollCondition === 'normal') {
+      const { rawResults } = await roll3DDiceDetailed("1d20");
+      baseRoll = rawResults[0]?.value || 0;
+    } else {
+      const { rawResults } = await roll3DDiceDetailed("2d20");
+      const r1 = rawResults[0]?.value || 0;
+      const r2 = rawResults[1]?.value || 0;
+      baseRoll = finalRollCondition === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
+    }
+    
     setRollCondition('normal');
 
     const totalHit = baseRoll + attackBonus;
@@ -319,9 +333,8 @@ function PlayContent() {
         if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
         if (baseRoll === 20) diceCount *= 2;
 
-        let damage = 0;
-        for (let i = 0; i < diceCount; i++) damage += Math.floor(Math.random() * face) + 1;
-        damage = Math.max(0, damage + mod);
+        let rawDamageRoll = await roll3DDice(`${diceCount}d${face}`);
+        let damage = Math.max(0, rawDamageRoll + mod);
 
         const engineBonusDamage = getDamageBonus(activeConds, damageType);
         if (engineBonusDamage > 0) damage += engineBonusDamage;
@@ -353,7 +366,6 @@ function PlayContent() {
     }
 
     if (anyMonsterKilled) {
-      //updatedCombatants = updatedCombatants.filter((c: any) => !c.is_monster || c.hp > 0);
       logMsg += `\n💀 Cible(s) vaincue(s) ! +${gainedXp} XP.`;
       const newXp = (xp || 0) + gainedXp;
       useCharacterStore.setState({ xp: newXp });
@@ -367,26 +379,60 @@ function PlayContent() {
         combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants },
         in_combat: false
       }).eq('id', campaign_id);
-    } else {
-      let nextIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
-      let safetyCounter = 0;
-      
-      // On enjambe les cadavres !
-      while (updatedCombatants[nextIndex]?.is_monster && updatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
-        nextIndex = (nextIndex + 1) % updatedCombatants.length;
-        safetyCounter++;
-      }
-      
-      let currentRound = campaign.combat_state.round || 1;
-      if (nextIndex <= campaign.combat_state.turn_index && safetyCounter < updatedCombatants.length) currentRound++;
-
-      await supabase.from('campaigns').update({
-        combat_state: { ...campaign.combat_state, turn_index: nextIndex, round: currentRound, combatants: updatedCombatants }
-      }).eq('id', campaign_id);
+      addDiceLog(logMsg);
+      setHasAttacked(true);
+      return; 
     }
 
-    setHasAttacked(true);
+    // --- NOUVELLE LOGIQUE DE FIN DE TOUR AUTOMATIQUE ---
+    let finalUpdatedCombatants = [...updatedCombatants];
+    let logsToAdd: string[] = [];
+
+    // 1. Résolution des sauvegardes de fin de tour pour le joueur actuel
+    const currentActor = finalUpdatedCombatants[campaign.combat_state.turn_index];
+    if (currentActor && currentActor.id === id && currentActor.active_conditions?.length) {
+      const { kept, logs: saveLogs } = rollAutomaticSaves(currentActor, currentActor.active_conditions);
+      finalUpdatedCombatants[campaign.combat_state.turn_index] = { ...currentActor, active_conditions: kept };
+      logsToAdd.push(...saveLogs);
+
+      // Mise à jour locale et DB du personnage
+      await supabase.from("characters").update({ 
+        details: { ...useCharacterStore.getState().details, conditions: kept } 
+      }).eq("id", id);
+      useCharacterStore.setState({ conditions: kept });
+    }
+
+    // 2. Calcul du prochain tour
+    let nextIndex = (campaign.combat_state.turn_index + 1) % finalUpdatedCombatants.length;
+    let safetyCounter = 0;
+    while (finalUpdatedCombatants[nextIndex]?.is_monster && finalUpdatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < finalUpdatedCombatants.length) {
+      nextIndex = (nextIndex + 1) % finalUpdatedCombatants.length;
+      safetyCounter++;
+    }
+    
+    let nextRound = campaign.combat_state.round || 1;
+    if (nextIndex <= campaign.combat_state.turn_index && safetyCounter < finalUpdatedCombatants.length) nextRound++;
+
+    // 3. Mise à jour de la campagne
+    const newState = { 
+      ...campaign.combat_state, 
+      turn_index: nextIndex, 
+      round: nextRound, 
+      combatants: finalUpdatedCombatants 
+    };
+    
+    await supabase.from('campaigns').update({
+      combat_state: newState
+    }).eq('id', campaign_id);
+
+    // 4. Logs finaux
+    if (nextIndex === 0) logMsg += `\n🔔 -- DÉBUT DU ROUND ${nextRound} -- C'est à ${finalUpdatedCombatants[nextIndex].name}.`;
+    else logMsg += `\n🔔 Fin du tour de ${name}. C'est à ${finalUpdatedCombatants[nextIndex].name} !`;
+
     addDiceLog(logMsg);
+    for (const msg of logsToAdd) await supabase.from("campaign_logs").insert({ campaign_id, message: msg });
+    
+    setHasAttacked(true);
   };
 
   const handleAddItemFromCompendium = async (item: any) => {
@@ -470,7 +516,9 @@ function PlayContent() {
 export default function Play() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-blue-500 font-black text-2xl animate-pulse">Chargement de la partie...</div>}>
-      <PlayContent />
+      <DiceProvider>
+        <PlayContent />
+      </DiceProvider>
     </Suspense>
   );
 }

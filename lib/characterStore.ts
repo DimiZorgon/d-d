@@ -60,7 +60,7 @@ interface CharacterState {
   /** Utilise une ressource spécifique liée à la classe (ex: Action Surge) */
   useResource: (id: string) => Promise<void>;
   /** Effectue un jet de sauvegarde contre la mort */
-  rollDeathSave: () => Promise<number>;
+  rollDeathSave: (preRolledD20?: number) => Promise<number>;
 
   /** Modifie le nom du personnage */
   setName: (name: string) => void; 
@@ -197,12 +197,12 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     if (state.id) await supabase.from('characters').update({ resources: newResources }).eq('id', state.id);
   },
 
-  rollDeathSave: async () => {
+  rollDeathSave: async (preRolledD20?: number) => {
     const state = get();
     if (state.hp.current > 0) return 0;
     if (state.deathSaves.successes >= 3 || state.deathSaves.failures >= 3) return 0;
 
-    const roll = Math.floor(Math.random() * 20) + 1;
+    const roll = preRolledD20 !== undefined ? preRolledD20 : Math.floor(Math.random() * 20) + 1;
     let { successes, failures } = state.deathSaves;
     let logMsg = `🩸 Jet contre la Mort : ${roll}. `;
     
