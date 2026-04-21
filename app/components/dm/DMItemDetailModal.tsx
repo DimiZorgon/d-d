@@ -80,36 +80,36 @@ export default function DMItemDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setSelectedDetail(null)}>
-      <div className={`bg-slate-900 border-2 rounded-2xl w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isMonster ? 'max-w-4xl border-red-600' : 'max-w-2xl border-purple-600'}`} onClick={e => e.stopPropagation()}>
-        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 text-slate-400 hover:text-white font-black text-xl z-10">×</button>
+    <div className="fixed inset-0 bg-stone-950/80 z-50 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-sm" onClick={() => setSelectedDetail(null)}>
+      <div className={`bg-stone-900 border-2 rounded-2xl w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isMonster ? 'max-w-4xl border-red-900 shadow-[0_0_50px_rgba(153,27,27,0.2)]' : 'max-w-2xl border-amber-900 shadow-[0_0_50px_rgba(180,83,9,0.15)]'}`} onClick={e => e.stopPropagation()}>
+        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 text-stone-500 hover:text-amber-50 font-black text-2xl z-10 transition-colors">×</button>
         
         {isMonster ? (
           <>
             <div className="overflow-y-auto custom-scrollbar pr-2 flex-1 flex flex-col md:flex-row gap-8">
               
               <div className="flex-1">
-                <h2 className="text-4xl font-black text-red-500 mb-1">{selectedDetail.name}</h2>
-                <p className="text-slate-400 italic mb-4">{data.size || "Taille inconnue"} {data.type || "Créature"}, {data.alignment || "Non aligné"}</p>
+                <h2 className="text-4xl font-black text-red-700 font-serif mb-1 uppercase tracking-tighter">{selectedDetail.name}</h2>
+                <p className="text-stone-400 italic mb-4 font-serif">{data.size || "Taille inconnue"} {data.type || "Créature"}, {data.alignment || "Non aligné"}</p>
                 
                 {inTimeline && handleMonsterDash && (
                    <div className="mb-6">
-                     <button 
-                       onClick={() => handleMonsterDash(selectedDetail)} 
-                       className="w-full bg-sky-700 hover:bg-sky-600 text-white font-black py-3 rounded-lg shadow-lg border border-sky-500 transition-all active:scale-95"
-                     >
-                       💨 SE PRÉCIPITER (Dash) - Doubler Vitesse
-                     </button>
+                      <button 
+                        onClick={() => handleMonsterDash(selectedDetail)} 
+                        className="w-full bg-red-900 hover:bg-red-800 text-amber-50 font-black py-3 rounded-xl shadow-lg border border-red-950 transition-all active:scale-95 uppercase tracking-widest text-xs"
+                      >
+                        💨 SE PRÉCIPITER (Dash) - Vitesse ×2
+                      </button>
                    </div>
                 )}
 
-                <div className="border-y-2 border-red-900/50 py-3 mb-4 space-y-1 text-slate-300">
-                  <p><strong className="text-red-400">Classe d'Armure (CA) :</strong> {Array.isArray(data.armor_class) ? data.armor_class[0]?.value : data.ac || 10}</p>
-                  <p><strong className="text-red-400">Points de Vie :</strong> {selectedDetail.hp !== undefined ? (typeof selectedDetail.hp === 'object' ? selectedDetail.hp.current : selectedDetail.hp) : data.hit_points} {data.hit_dice ? `(${data.hit_dice})` : ''}</p>
-                  <p><strong className="text-red-400">Vitesse :</strong> {Object.entries(data.speed || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
+                <div className="border-y-2 border-red-900/30 py-4 mb-6 space-y-2 text-stone-300 font-serif">
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Classe d'Armure (CA) :</strong> <span className="text-amber-100 font-sans font-bold">{Array.isArray(data.armor_class) ? data.armor_class[0]?.value : data.ac || 10}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Points de Vie :</strong> <span className="text-amber-100 font-sans font-bold">{selectedDetail.hp !== undefined ? (typeof selectedDetail.hp === 'object' ? selectedDetail.hp.current : selectedDetail.hp) : data.hit_points}</span> {data.hit_dice && <span className="text-stone-500 text-xs italic">({data.hit_dice})</span>}</p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Vitesse :</strong> <span className="text-stone-400 font-sans">{Object.entries(data.speed || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</span></p>
                 </div>
 
-                <div className="grid grid-cols-6 gap-2 mb-4 bg-slate-950 p-3 rounded-lg border border-red-900/30 text-center">
+                <div className="grid grid-cols-6 gap-2 mb-6 bg-stone-950 p-4 rounded-lg border border-red-900/40 text-center shadow-inner">
                   {['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].map(stat => {
                     const statMap: any = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' };
                     const fullStat = statMap[stat.toLowerCase()];
@@ -117,64 +117,64 @@ export default function DMItemDetailModal({
                     const mod = Math.floor((val - 10) / 2);
                     return (
                       <div key={stat} className="flex flex-col">
-                        <span className="text-[10px] font-bold text-slate-500">{stat}</span>
-                        <span className="text-white font-black">{val}</span>
-                        <span className="text-[10px] text-slate-400">{mod >= 0 ? `+${mod}` : mod}</span>
+                        <span className="text-[10px] font-black text-stone-500 font-serif">{stat}</span>
+                        <span className="text-amber-100 font-black font-sans">{val}</span>
+                        <span className="text-[10px] text-stone-500 font-bold">{mod >= 0 ? `+${mod}` : mod}</span>
                       </div>
                     )
                   })}
                 </div>
 
-                <div className="space-y-1 text-sm text-slate-300 mb-6">
+                <div className="space-y-1 text-sm text-stone-300 mb-6 font-serif">
                   {hasItems(data.proficiencies) && (
-                    <p><strong className="text-red-400">Compétences/Jets :</strong> {data.proficiencies.map((p:any) => {
+                    <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Compétences :</strong> <span className="font-sans text-stone-400">{data.proficiencies.map((p:any) => {
                       if (typeof p === 'string') return p;
                       return `${p.proficiency?.name?.replace('Skill: ', '').replace('Saving Throw: ', '') || "Bonus"} +${p.value}`;
-                    }).join(', ')}</p>
+                    }).join(', ')}</span></p>
                   )}
-                  <p><strong className="text-red-400">Vulnérabilités :</strong> {formatList(data.damage_vulnerabilities)}</p>
-                  <p><strong className="text-red-400">Résistances :</strong> {formatList(data.damage_resistances)}</p>
-                  <p><strong className="text-red-400">Immunités (Dégâts) :</strong> {formatList(data.damage_immunities)}</p>
-                  <p><strong className="text-red-400">Immunités (États) :</strong> {formatList(data.condition_immunities)}</p>
-                  <p><strong className="text-red-400">Sens :</strong> {Object.entries(data.senses || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</p>
-                  <p><strong className="text-red-400">Langues :</strong> {data.languages || "Aucune"}</p>
-                  <p><strong className="text-red-400">Puissance :</strong> CR {data.challenge_rating || "?"} ({data.xp || 0} XP)</p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Vunérabilités :</strong> <span className="font-sans text-stone-400">{formatList(data.damage_vulnerabilities)}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Résistances :</strong> <span className="font-sans text-stone-400">{formatList(data.damage_resistances)}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Immunités (Dgt) :</strong> <span className="font-sans text-stone-400">{formatList(data.damage_immunities)}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Immunités (États) :</strong> <span className="font-sans text-stone-400">{formatList(data.condition_immunities)}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Sens :</strong> <span className="font-sans text-stone-400">{Object.entries(data.senses || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Langues :</strong> <span className="font-sans text-stone-400">{data.languages || "Aucune"}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Puissance :</strong> <span className="font-sans text-amber-500 font-bold">CR {data.challenge_rating || "?"} ({data.xp || 0} XP)</span></p>
                 </div>
 
                 {hasItems(data.special_abilities) && (
-                  <div className="mb-4">
-                    <h3 className="text-xl font-bold border-b border-red-900/50 pb-1 mb-2 text-red-500">Capacités Spéciales</h3>
+                  <div className="mb-6">
+                    <h3 className="text-xl font-black font-serif border-b border-red-900/30 pb-1 mb-3 text-red-700 uppercase tracking-tight">Capacités Spéciales</h3>
                     {data.special_abilities.map((abil: any, idx: number) => (
-                      <p key={idx} className="text-sm text-slate-300 mb-2"><strong className="text-slate-100">{abil.name || "Capacité"}.</strong> {abil.desc}</p>
+                      <p key={idx} className="text-sm text-stone-300 mb-3 font-serif leading-relaxed"><strong className="text-amber-100 font-black">{abil.name || "Capacité"}.</strong> {abil.desc}</p>
                     ))}
                   </div>
                 )}
 
                 {hasItems(data.actions) && (
-                  <div className="mb-4">
-                    <h3 className="text-xl font-bold border-b border-red-900/50 pb-1 mb-2 text-red-500">Actions</h3>
+                  <div className="mb-6">
+                    <h3 className="text-xl font-black font-serif border-b border-red-900/30 pb-1 mb-3 text-red-700 uppercase tracking-tight">Actions</h3>
                     {data.actions.map((act: any, idx: number) => {
                       const maxRange = extractRangeInCases(act.desc);
                       const outOfRange = distanceToTarget !== null && distanceToTarget > maxRange;
 
                       return (
-                        <div key={idx} className={`mb-3 p-3 rounded-lg border ${outOfRange ? 'bg-slate-900 border-slate-800 opacity-60' : 'bg-slate-800 border-slate-700'}`}>
-                          <div className="flex justify-between items-start mb-1">
-                            <strong className="text-slate-100">{act.name || "Action"}</strong>
+                        <div key={idx} className={`mb-3 p-4 rounded-lg border transition-all ${outOfRange ? 'bg-stone-950 border-stone-800 opacity-40 grayscale' : 'bg-stone-800 border-stone-700 shadow-md'}`}>
+                          <div className="flex justify-between items-start mb-2">
+                            <strong className="text-amber-100 font-serif text-lg">{act.name || "Action"}</strong>
                             <div className="flex items-center gap-2">
-                              <button onClick={() => shareToChat(act.name, act.desc)} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
+                              <button onClick={() => shareToChat(act.name, act.desc)} className="text-stone-400 hover:text-amber-50 bg-stone-900 hover:bg-stone-700 p-1.5 rounded transition-colors" title="Partager dans le chat">📢</button>
                               {inTimeline && handleMonsterAttack && (
                                 <button 
                                   onClick={() => handleMonsterAttack(selectedDetail, act)} 
                                   disabled={outOfRange}
-                                  className={`text-[10px] px-2 py-1 rounded font-black shadow transition-colors ${outOfRange ? 'bg-red-950 text-red-500 cursor-not-allowed border border-red-900' : 'bg-red-700 hover:bg-red-600 text-white'}`}
+                                  className={`text-[10px] px-3 py-1.5 rounded font-black shadow transition-all uppercase tracking-widest ${outOfRange ? 'bg-red-950 text-red-700 border border-red-900/50' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50'}`}
                                 >
-                                  {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER CIBLE'}
+                                  {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
                                 </button>
                               )}
                             </div>
                           </div>
-                          <p className="text-sm text-slate-400">{act.desc}</p>
+                          <p className="text-sm text-stone-400 font-serif italic leading-relaxed">{act.desc}</p>
                         </div>
                       );
                     })}
@@ -182,19 +182,19 @@ export default function DMItemDetailModal({
                 )}
 
                 {inTimeline && (
-                  <div className="mt-6 border-t border-red-900/30 pt-4">
-                    <h3 className="text-sm font-black text-red-400 uppercase mb-3">États & Altérations</h3>
+                  <div className="mt-8 border-t border-red-900/30 pt-6">
+                    <h3 className="text-xs font-black text-red-700 font-serif uppercase tracking-[0.2em] mb-4">États & Altérations</h3>
                     
                     <div className="flex flex-wrap gap-2 mb-4">
                       {(!selectedDetail.active_conditions || selectedDetail.active_conditions.length === 0) ? (
-                        <p className="text-xs text-slate-500 italic">Sain et sauf (aucune condition).</p>
+                        <p className="text-xs text-stone-500 italic font-serif">Sain et sauf (aucune condition).</p>
                       ) : (
                         selectedDetail.active_conditions.map((cond: any, idx: number) => (
-                          <div key={idx} className="flex items-center gap-1 bg-red-950 border border-red-500 text-red-200 px-2 py-1 rounded text-[10px] font-bold">
+                          <div key={idx} className="flex items-center gap-2 bg-stone-950 border border-red-900/50 text-red-400 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-inner">
                             {cond.name}
                             <button 
                               onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)}
-                              className="hover:text-white ml-1"
+                              className="hover:text-amber-50 ml-1 transition-colors"
                             >
                               ×
                             </button>
@@ -204,7 +204,7 @@ export default function DMItemDetailModal({
                     </div>
 
                     <div className="flex gap-2">
-                      <select id="dmConditionSelect" className="flex-1 bg-slate-950 border border-slate-700 text-slate-300 text-xs rounded p-2 focus:outline-none focus:border-red-500">
+                      <select id="dmConditionSelect" className="flex-1 bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-2 focus:outline-none focus:border-red-900/50 shadow-inner">
                         <option value="">-- Infliger un état --</option>
                         {Object.values(CONDITIONS_DB).map((c: any) => (
                           <option key={c.id} value={c.id}>{c.name}</option>
@@ -218,7 +218,7 @@ export default function DMItemDetailModal({
                             select.value = "";
                           }
                         }}
-                        className="bg-red-700 hover:bg-red-600 text-white text-[10px] font-black px-3 py-1 rounded transition-colors"
+                        className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 text-[10px] font-black px-4 py-2 rounded transition-all shadow-md uppercase tracking-widest"
                       >
                         OK
                       </button>
@@ -228,12 +228,12 @@ export default function DMItemDetailModal({
               </div>
 
               <div className="w-full md:w-1/3 flex flex-col items-center shrink-0 mb-6 md:mb-0">
-                <div className="w-48 h-48 md:w-full md:h-auto aspect-square rounded-2xl bg-slate-950 border-4 border-red-900/50 flex items-center justify-center overflow-hidden shadow-[0_0_30px_rgba(220,38,38,0.15)] sticky top-0">
+                <div className="w-48 h-48 md:w-full md:h-auto aspect-square rounded-2xl bg-stone-950 border-4 border-red-900/40 flex items-center justify-center overflow-hidden shadow-[0_0_50px_rgba(153,27,27,0.2)] sticky top-0">
                   {tokenUrl ? (
                     <img 
-                      src={tokenUrl} 
-                      className="w-full h-full object-cover hover:scale-110 transition-transform duration-700" 
-                      alt={selectedDetail.name} 
+                       src={tokenUrl} 
+                       className="w-full h-full object-cover grayscale-[0.3] hover:grayscale-0 hover:scale-105 transition-all duration-700" 
+                       alt={selectedDetail.name} 
                     />
                   ) : (
                     <span className="text-8xl">👹</span>
@@ -244,8 +244,8 @@ export default function DMItemDetailModal({
             </div>
 
             {!inTimeline && (
-              <div className="border-t border-slate-700 pt-4 mt-4 shrink-0">
-                 <button onClick={() => handleSpawnMonster(selectedDetail)} className="w-full bg-red-700 hover:bg-red-600 text-white font-black py-3 rounded-lg shadow-lg transition-colors">
+              <div className="border-t border-stone-800 pt-6 mt-6 shrink-0">
+                 <button onClick={() => handleSpawnMonster(selectedDetail)} className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl shadow-2xl transition-all active:scale-95 uppercase tracking-widest text-xs">
                    👹 AJOUTER À LA TIMELINE
                  </button>
               </div>
@@ -253,10 +253,10 @@ export default function DMItemDetailModal({
           </>
         ) : (
           <>
-            <h2 className="text-3xl font-black mb-2 text-purple-500 pr-6">{selectedDetail.name}</h2>
+            <h2 className="text-3xl font-black font-serif mb-2 text-amber-600 pr-6 uppercase tracking-tight">{selectedDetail.name}</h2>
             
             {descArray && (
-              <div className="text-slate-300 text-sm max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 mt-4 bg-slate-800/30 p-3 rounded-lg border border-slate-700/50">
+              <div className="text-stone-300 text-sm font-serif leading-relaxed max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-3 mt-4 bg-stone-950/40 p-4 rounded-lg border border-stone-800/50 shadow-inner">
                 {(() => {
                   let finalDesc = data.desc || data.description || [];
                   if (finalDesc.length === 0) {
@@ -274,29 +274,29 @@ export default function DMItemDetailModal({
                   } else if (typeof finalDesc === 'string') {
                     return <p>{finalDesc}</p>;
                   } else {
-                    return <p className="italic text-slate-500">Aucune description disponible.</p>;
+                    return <p className="italic text-stone-500">Aucune description disponible.</p>;
                   }
                 })()}
               </div>
             )}
 
             {inTimeline && (
-                <div className="mt-4 border-t border-purple-900/30 pt-4 mb-4">
-                  <h3 className="text-sm font-black text-purple-400 uppercase mb-3">États du Joueur</h3>
+                <div className="mt-6 border-t border-amber-900/30 pt-6 mb-6">
+                  <h3 className="text-xs font-black text-amber-600 font-serif uppercase tracking-[0.2em] mb-4">États du Joueur</h3>
                   <div className="flex flex-wrap gap-2 mb-4">
                     {(!selectedDetail.active_conditions || selectedDetail.active_conditions.length === 0) ? (
-                      <p className="text-xs text-slate-500 italic">Aucune condition.</p>
+                      <p className="text-xs text-stone-500 italic font-serif">Aucune condition.</p>
                     ) : (
                       selectedDetail.active_conditions.map((cond: any, idx: number) => (
-                        <div key={idx} className="flex items-center gap-1 bg-purple-950 border border-purple-500 text-purple-200 px-2 py-1 rounded text-[10px] font-bold">
+                        <div key={idx} className="flex items-center gap-2 bg-stone-950 border border-amber-900/50 text-amber-500 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-inner">
                           {cond.name}
-                          <button onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)} className="hover:text-white ml-1">×</button>
+                          <button onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)} className="hover:text-amber-50 ml-1 transition-colors">×</button>
                         </div>
                       ))
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <select id="dmPlayerConditionSelect" className="flex-1 bg-slate-950 border border-slate-700 text-slate-300 text-xs rounded p-2 focus:outline-none focus:border-purple-500">
+                    <select id="dmPlayerConditionSelect" className="flex-1 bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-2 focus:outline-none focus:border-amber-900/50 shadow-inner">
                       <option value="">-- Infliger un état --</option>
                       {Object.values(CONDITIONS_DB).map((c: any) => (
                         <option key={c.id} value={c.id}>{c.name}</option>
@@ -307,7 +307,7 @@ export default function DMItemDetailModal({
                         const select = document.getElementById('dmPlayerConditionSelect') as HTMLSelectElement;
                         if (select.value) { handleAddConditionToCombatant(selectedDetail.id, select.value); select.value = ""; }
                       }}
-                      className="bg-purple-700 hover:bg-purple-600 text-white text-[10px] font-black px-3 py-1 rounded transition-colors"
+                      className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 text-[10px] font-black px-4 py-2 rounded transition-all shadow-md uppercase tracking-widest"
                     >
                       OK
                     </button>
@@ -316,27 +316,27 @@ export default function DMItemDetailModal({
             )}
 
             {!inTimeline && (
-              <div className="border-t border-slate-700 pt-4 shrink-0">
-                  <div className="flex gap-2 mb-4 bg-slate-950 p-1 rounded-lg">
-                    <button onClick={() => setTransactionMode('give')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'give' ? 'bg-purple-600 text-white' : 'text-slate-500'}`}>DONNER</button>
-                    <button onClick={() => setTransactionMode('sell')} className={`flex-1 py-2 text-xs font-bold rounded ${transactionMode === 'sell' ? 'bg-yellow-600 text-white' : 'text-slate-500'}`}>VENDRE</button>
+              <div className="border-t border-stone-800 pt-6 shrink-0">
+                  <div className="flex gap-2 mb-4 bg-stone-950 p-1.5 rounded-lg border border-stone-800 shadow-inner">
+                    <button onClick={() => setTransactionMode('give')} className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded transition-all ${transactionMode === 'give' ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-400'}`}>DONNER</button>
+                    <button onClick={() => setTransactionMode('sell')} className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded transition-all ${transactionMode === 'sell' ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-400'}`}>VENDRE</button>
                   </div>
 
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Destinataire :</label>
-                  <select value={targetPlayerId} onChange={e => setTargetPlayerId(e.target.value)} className="w-full bg-slate-800 border border-slate-600 rounded p-2 mb-3 text-sm text-white">
+                  <label className="block text-[10px] font-black text-stone-500 font-serif uppercase tracking-[0.2em] mb-2">Destinataire :</label>
+                  <select value={targetPlayerId} onChange={e => setTargetPlayerId(e.target.value)} className="w-full bg-stone-800 border border-stone-700 rounded p-3 mb-4 text-sm text-amber-50 focus:outline-none focus:border-amber-900/50 shadow-md">
                     <option value="stash">📦 Coffre de Groupe</option>
                     {characters.map((c: any) => <option key={c.id} value={c.id}>👤 {c.name}</option>)}
                   </select>
 
                   {transactionMode === 'sell' && targetPlayerId !== 'stash' && (
-                    <div className="mb-4 animate-in slide-in-from-top-2">
-                      <label className="block text-[10px] font-bold text-yellow-600 uppercase mb-1">Prix de vente (po) :</label>
-                      <input type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-yellow-900/20 border border-yellow-700/50 rounded p-2 text-white font-mono focus:outline-none focus:border-yellow-500" />
+                    <div className="mb-6 animate-in slide-in-from-top-2">
+                      <label className="block text-[10px] font-black text-amber-600 font-serif uppercase tracking-[0.2em] mb-2">Prix de vente (po) :</label>
+                      <input type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-stone-950 border border-stone-800 rounded p-3 text-amber-100 font-mono focus:outline-none focus:border-amber-900/50 shadow-inner" />
                     </div>
                   )}
 
-                  <button onClick={() => handleDistributeLoot(selectedDetail)} className={`w-full font-black py-3 rounded-lg transition-colors text-white shadow-lg ${transactionMode === 'sell' ? 'bg-yellow-600 hover:bg-yellow-500' : 'bg-purple-600 hover:bg-purple-500'}`}>
-                    {transactionMode === 'sell' ? `VENDRE (${customPrice} po)` : 'DONNER'}
+                  <button onClick={() => handleDistributeLoot(selectedDetail)} className={`w-full font-black py-4 rounded-xl transition-all text-amber-50 shadow-xl uppercase tracking-widest text-xs active:scale-95 ${transactionMode === 'sell' ? 'bg-amber-700 border border-amber-900 hover:bg-amber-600' : 'bg-red-900 border border-red-950 hover:bg-red-800'}`}>
+                    {transactionMode === 'sell' ? `🔨 VENDRE (${customPrice} po)` : '🎁 OFFRIR CET OBJET'}
                   </button>
               </div>
             )}

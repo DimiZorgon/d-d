@@ -26,7 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fr">
-      <body className="bg-slate-900 text-slate-200 antialiased">
+      <body className="bg-stone-950 text-stone-300 antialiased">
         {children}
       </body>
     </html>

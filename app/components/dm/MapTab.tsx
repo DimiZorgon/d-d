@@ -405,45 +405,45 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
 
   return (
     <div 
-      className="bg-slate-900 border border-slate-800 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative"
+      className="bg-stone-900 border border-stone-800 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative shadow-2xl"
       onMouseUp={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
       onMouseLeave={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
     >
-      <div className="p-4 bg-slate-800 border-b border-slate-700 flex flex-wrap justify-between items-center shadow-md z-10 shrink-0 gap-4">
-        <h2 className="text-xl font-black text-blue-500 uppercase tracking-widest flex items-center gap-2 whitespace-nowrap">🗺️ Cartographie</h2>
+      <div className="p-4 bg-stone-800 border-b border-stone-900 flex flex-wrap justify-between items-center shadow-lg z-10 shrink-0 gap-4">
+        <h2 className="text-xl font-black text-red-700 font-serif uppercase tracking-[0.3em] flex items-center gap-3 whitespace-nowrap drop-shadow-sm">🗺️ Cartographie</h2>
         
-        <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-700 shadow-inner">
-          <span className="text-xs font-bold text-slate-500 uppercase px-2 hidden lg:block">Brouillard :</span>
-          <button onClick={() => setFogMode("off")} className={`text-xs font-bold px-3 py-1.5 rounded transition-colors ${fogMode === "off" ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}>OFF</button>
-          <button onClick={() => setFogMode("paint")} className={`text-xs font-bold px-3 py-1.5 rounded transition-colors ${fogMode === "paint" ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-white'}`}>🖌️ Cacher</button>
-          <button onClick={() => setFogMode("erase")} className={`text-xs font-bold px-3 py-1.5 rounded transition-colors ${fogMode === "erase" ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'}`}>🧽 Révéler</button>
-          <div className="w-px h-4 bg-slate-700 mx-1"></div>
-          <button onClick={fillAllFog} className="text-xs font-bold px-2 py-1.5 text-slate-400 hover:text-indigo-400" title="Tout cacher">⬛</button>
-          <button onClick={clearAllFog} className="text-xs font-bold px-2 py-1.5 text-slate-400 hover:text-amber-400" title="Tout révéler">🔲</button>
+        <div className="flex items-center gap-2 bg-stone-950 p-1.5 rounded-xl border border-stone-900 shadow-inner">
+          <span className="text-[10px] font-black text-stone-600 uppercase px-2 hidden lg:block tracking-widest font-serif">Brouillard :</span>
+          <button onClick={() => setFogMode("off")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "off" ? 'bg-stone-800 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-300'}`}>OFF</button>
+          <button onClick={() => setFogMode("paint")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "paint" ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-red-700'}`}>🖌️ Cacher</button>
+          <button onClick={() => setFogMode("erase")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "erase" ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-amber-600'}`}>🧽 Révéler</button>
+          <div className="w-px h-6 bg-stone-800 mx-2"></div>
+          <button onClick={fillAllFog} className="text-sm font-black px-3 py-2 text-stone-500 hover:text-red-700 transition-colors" title="Tout cacher">⬛</button>
+          <button onClick={clearAllFog} className="text-sm font-black px-3 py-2 text-stone-500 hover:text-amber-600 transition-colors" title="Tout révéler">🔲</button>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
           <button 
             onClick={() => setFreeMoveMode(!freeMoveMode)} 
-            className={`font-bold py-2 px-3 rounded-lg shadow-lg transition-colors text-sm flex items-center gap-1 border ${freeMoveMode ? 'bg-emerald-900/50 text-emerald-300 hover:bg-emerald-800 border-emerald-500' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border-slate-600'}`}
+            className={`font-black py-2.5 px-5 rounded-xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${freeMoveMode ? 'bg-red-950/40 text-red-700 border-red-900/30' : 'bg-stone-900 text-stone-400 border-stone-800'}`}
           >
             {freeMoveMode ? '🔓 Libre' : '🔒 Strict'}
           </button>
 
-          <button onClick={handleClearTokens} className="bg-slate-900 hover:bg-red-900/50 text-slate-300 hover:text-red-400 border border-slate-600 hover:border-red-500 font-bold py-2 px-3 rounded-lg shadow-lg transition-colors text-sm flex items-center gap-1">
+          <button onClick={handleClearTokens} className="bg-stone-900 hover:bg-red-900/20 text-stone-500 hover:text-red-700 border border-stone-800 font-black py-2.5 px-4 rounded-xl shadow-xl transition-all active:scale-95 text-sm" title="Vider la table">
             🧹
           </button>
           
-          <label className="bg-blue-700 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg shadow-lg cursor-pointer transition-colors text-sm whitespace-nowrap">
-            {isUploading ? "..." : "Upload Rapide"}
+          <label className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-2.5 px-6 rounded-xl shadow-2xl cursor-pointer transition-all active:scale-95 text-[10px] uppercase tracking-[0.2em] whitespace-nowrap">
+            {isUploading ? "..." : "Forger Carte"}
             <input type="file" accept="image/*" className="hidden" disabled={isUploading} onChange={handleMapUpload} />
           </label>
         </div>
       </div>
 
       <div className="flex-1 flex overflow-hidden relative">
-        <div className="w-48 bg-slate-900 border-r border-slate-800 p-4 flex flex-col gap-2 overflow-y-auto shrink-0 z-10 shadow-xl">
-          <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest mb-2 border-b border-slate-700 pb-2">Entités</h3>
+        <div className="w-56 bg-stone-950/80 border-r border-stone-900 p-4 flex flex-col gap-2 overflow-y-auto shrink-0 z-10 shadow-2xl backdrop-blur-md custom-scrollbar">
+          <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-3 border-b border-stone-900 pb-3 font-serif">Bestiaire & Héros</h3>
           {allEntities.map((ent: any) => {
             const entityImage = ent.avatar_url || getTokenImage(ent.name, ent.id, ent.is_monster);
             const isHiddenMonster = ent.is_monster && campaign?.combat_state?.combatants?.find((c:any) => c.id === ent.id)?.is_hidden;
@@ -452,29 +452,29 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
               <div 
                 key={ent.id} 
                 onClick={() => setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id)} 
-                className={`p-2 rounded-lg text-sm font-bold cursor-pointer transition-colors flex items-center gap-2 border ${selectedTokenId === ent.id ? 'bg-blue-900/50 border-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.3)]' : 'bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-700'}`}
+                className={`p-2.5 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-3 border shadow-sm ${selectedTokenId === ent.id ? 'bg-stone-800 border-amber-900/40 text-amber-50 shadow-[0_0_15px_rgba(217,119,6,0.15)] ring-1 ring-amber-900/20' : 'bg-stone-900/60 border-stone-800 text-stone-500 hover:bg-stone-800'}`}
               >
-                <div className={`w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-slate-950 border ${ent.is_monster ? 'border-red-500/50' : 'border-blue-500/50'}`}>
-                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover" alt={ent.name} /> : <span className="text-lg">{ent.is_monster ? '👹' : '👤'}</span>}
+                <div className={`w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-950 border-2 ${ent.is_monster ? 'border-red-900/50' : 'border-amber-900/50'}`}>
+                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover grayscale-[0.2]" alt={ent.name} /> : <span className="text-xl">{ent.is_monster ? '👹' : '👤'}</span>}
                 </div>
-                <span className="truncate flex-1">
-                  {isHiddenMonster && <span title="Caché aux joueurs">🙈 </span>}
+                <span className="truncate flex-1 font-serif tracking-tight uppercase">
+                  {isHiddenMonster && <span title="Caché">🙈 </span>}
                   {ent.name}
                 </span>
-                {ent.is_monster && ent.hp <= 0 && <span className="text-xs">💀</span>}
+                {ent.is_monster && ent.hp <= 0 && <span className="text-sm opacity-60">💀</span>}
               </div>
             );
           })}
         </div>
 
-        <div className={`flex-1 overflow-auto bg-slate-950 p-4 relative custom-scrollbar flex ${fogMode !== "off" ? "cursor-crosshair" : ""}`}>
+        <div className={`flex-1 overflow-auto bg-stone-950 p-8 relative custom-scrollbar flex ${fogMode !== "off" ? "cursor-crosshair" : ""}`}>
           {currentImageUrl ? (
             <div 
-              className="relative m-auto border-4 border-slate-800 rounded-xl shadow-2xl shrink-0 transition-all duration-300 origin-top-left"
+              className="relative m-auto border-4 border-stone-900 rounded-2xl shadow-[0_0_100px_rgba(0,0,0,0.8)] shrink-0 transition-all duration-300 origin-top-left ring-2 ring-stone-800"
               style={{ width: `${zoomLevel}%`, minWidth: '800px' }}
             >
               <div className="relative w-full h-full">
-                <img src={currentImageUrl} alt="Battlemap" className="w-full h-auto opacity-90 block pointer-events-none" />
+                <img src={currentImageUrl} alt="Battlemap" className="w-full h-auto opacity-95 block pointer-events-none" />
                 
                 <div 
                   className="absolute inset-0 grid"
@@ -512,14 +512,14 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                     }
 
                     const tileBg = (aoeRequest && isWithinAoE) 
-                      ? "bg-red-500/50 border-red-500 z-40 animate-pulse cursor-crosshair" 
+                      ? "bg-red-900/60 border-red-500 z-40 animate-pulse cursor-crosshair shadow-[inset_0_0_20px_rgba(153,27,27,0.5)]" 
                       : (aoeRequest && isWithinRangeLimit)
-                        ? "bg-yellow-500/10 border-yellow-500/30 cursor-crosshair"
+                        ? "bg-amber-900/10 border-amber-900/30 cursor-crosshair"
                         : isSelf && !aoeRequest
-                          ? "bg-blue-500/40 border-blue-400 z-10 hover:bg-white/20" 
+                          ? "bg-amber-500/30 border-amber-400 z-10 hover:bg-amber-50/10" 
                           : isReachable && !aoeRequest
-                            ? "bg-emerald-500/30 border-emerald-500/50 z-0 hover:bg-white/20" 
-                            : "border-white/5 z-0 hover:bg-white/20";
+                            ? "bg-green-900/20 border-green-900/40 z-0 hover:bg-amber-50/10" 
+                            : "border-stone-800/20 z-0 hover:bg-amber-50/5";
 
                     return (
                       <div 
@@ -552,7 +552,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                         onMouseLeave={() => {
                           if (aoeRequest) setHoverPos(null);
                         }}
-                        className={`border transition-colors relative ${tileBg} ${fogMode === "off" && !aoeRequest ? "hover:bg-white/20 cursor-pointer" : ""}`}
+                        className={`border transition-colors relative ${tileBg} ${fogMode === "off" && !aoeRequest ? "hover:bg-amber-50/10 cursor-pointer" : ""}`}
                       >
                         {tilePings.map(ping => (
                           <div key={ping.id} className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none">
@@ -562,17 +562,17 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                         ))}
 
                         {combatantInfo && (
-                          <div className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${isHiddenMonster ? 'ring-4 ring-purple-500 opacity-60' : ''}`} title={combatantInfo.name}>
-                            {isHiddenMonster && <div className="absolute -top-2 -right-2 text-[10px] bg-slate-900 rounded-full p-0.5 z-50">🙈</div>}
+                          <div className={`absolute rounded-full border-2 shadow-black/80 shadow-2xl text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-stone-900 border-red-700' : 'bg-amber-700 border-amber-400'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${isHiddenMonster ? 'ring-4 ring-red-900/50 opacity-60' : ''}`} title={combatantInfo.name}>
+                            {isHiddenMonster && <div className="absolute top-0 right-0 text-[8px] bg-stone-950 border border-red-900/50 rounded-full p-0.5 z-50">🙈</div>}
 
                             {combatantInfo.is_monster && combatantInfo.hp <= 0 ? (
-                               <div className="w-full h-full flex items-center justify-center">💀</div>
+                               <div className="w-full h-full flex items-center justify-center font-sans">💀</div>
                             ) : (
                               (() => {
-                                if (combatantInfo.avatar_url) return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-slate-800" alt="" />;
+                                if (combatantInfo.avatar_url) return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-stone-950" alt="" />;
                                 const faToken = getTokenImage(combatantInfo.name, combatantInfo.id, combatantInfo.is_monster);
-                                if (faToken) return <img src={faToken} className="w-full h-full object-cover bg-slate-800" alt="" />;
-                                return <div className="w-full h-full flex items-center justify-center font-bold bg-slate-800 text-white">{combatantInfo.is_monster ? '👹' : '👤'}</div>;
+                                if (faToken) return <img src={faToken} className="w-full h-full object-cover bg-stone-950" alt="" />;
+                                return <div className="w-full h-full flex items-center justify-center font-black bg-stone-950 text-amber-50">{combatantInfo.is_monster ? '👹' : '👤'}</div>;
                               })()
                             )}
                           </div>
@@ -587,20 +587,20 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
               </div>
             </div>
           ) : (
-            <div className="flex m-auto items-center justify-center text-slate-600 font-bold uppercase tracking-widest text-center p-8">
-              La table est vide...
+            <div className="flex m-auto items-center justify-center text-stone-700 font-black uppercase tracking-[0.3em] text-center p-12 font-serif italic border-2 border-dashed border-stone-900/50 rounded-3xl">
+              La table est vide... l'aventure n'attends que vous.
             </div>
           )}
         </div>
       </div>
 
       {currentImageUrl && (
-        <div className="absolute bottom-8 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[45]">
-          <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">-</button>
-          <span className="text-sm font-bold text-slate-300 w-12 text-center">{zoomLevel}%</span>
-          <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">+</button>
-          <div className="w-px h-6 bg-slate-600 mx-1"></div>
-          <button onClick={() => setZoomLevel(100)} className="px-2 py-1 text-xs font-bold text-slate-400 hover:text-white transition-colors uppercase">Reset</button>
+        <div className="absolute bottom-8 right-8 bg-stone-900/95 backdrop-blur-md border border-stone-800 rounded-2xl shadow-[0_10px_50px_rgba(0,0,0,0.6)] p-2.5 flex items-center gap-4 z-[45]">
+          <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-xl text-amber-50 font-black transition-all active:scale-90 shadow-sm">-</button>
+          <span className="text-[10px] font-black text-stone-500 w-12 text-center uppercase tracking-widest font-serif">{zoomLevel}%</span>
+          <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-xl text-amber-50 font-black transition-all active:scale-90 shadow-sm">+</button>
+          <div className="w-px h-6 bg-stone-800 mx-1"></div>
+          <button onClick={() => setZoomLevel(100)} className="px-3 py-1 text-[9px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest font-serif leading-none">Original</button>
         </div>
       )}
     </div>

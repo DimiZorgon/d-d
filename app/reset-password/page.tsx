@@ -51,20 +51,22 @@ export default function ResetPassword() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-      <div className="bg-slate-800 p-8 rounded-xl shadow-2xl border border-slate-700 w-full max-w-md">
+    <main className="min-h-screen bg-stone-950 flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-stone-900 via-stone-950 to-black pointer-events-none z-0"></div>
+      
+      <div className="bg-stone-900/40 border border-stone-800 p-10 rounded-[2.5rem] shadow-2xl w-full max-w-md relative z-10 backdrop-blur-xl">
         
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-black text-red-500 mb-2">Nouveau Sortilège</h1>
-          <p className="text-slate-400">
-            Forgez un nouveau mot de passe pour votre compte.
+        <div className="text-center mb-10">
+          <h1 className="text-4xl font-black text-red-700 font-serif mb-3 uppercase tracking-[0.2em] drop-shadow-sm">Nouveau Sortilège</h1>
+          <p className="text-stone-500 text-sm font-serif italic">
+            Forgez un nouveau mot de passe pour votre Grimoire.
           </p>
         </div>
 
         <form onSubmit={handleReset} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-bold text-slate-300 mb-1">
-              Nouveau mot de passe
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">
+              Nouveau Sceau (MDP)
             </label>
             <input
               type="password"
@@ -72,13 +74,13 @@ export default function ResetPassword() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-red-500"
+              className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 transition-all font-mono"
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-bold text-slate-300 mb-1">
-              Confirmez le mot de passe
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">
+              Confirmez le Sceau
             </label>
             <input
               type="password"
@@ -86,16 +88,16 @@ export default function ResetPassword() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-red-500"
+              className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 transition-all font-mono"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg mt-4 transition-colors disabled:opacity-50"
+            className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl mt-6 transition-all shadow-2xl uppercase tracking-[0.2em] text-xs"
           >
-            {loading ? "Incantation en cours..." : "Mettre à jour le mot de passe"}
+            {loading ? "Incantation..." : "Mettre à jour le Grimoire"}
           </button>
         </form>
 

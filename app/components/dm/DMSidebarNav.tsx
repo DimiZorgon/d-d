@@ -22,23 +22,23 @@ export default function DMSidebarNav({
   characters
 }: any) {
   return (
-    <nav className={`h-full w-full md:w-64 bg-slate-900 border-r border-purple-900/30 p-4 flex flex-col gap-2 overflow-y-auto ${campaign?.in_combat ? 'pt-28' : ''}`}>
-      <h2 className="text-xs font-black text-purple-500 uppercase tracking-widest mb-4">Maîtrise</h2>
-      <a href="/dashboard" className="text-center px-4 py-3 mb-4 rounded-lg font-black bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors shadow-lg">
+    <nav className={`h-full w-full md:w-64 bg-stone-900 border-r border-stone-800 p-4 flex flex-col gap-2 overflow-y-auto ${campaign?.in_combat ? 'pt-28' : ''} shadow-2xl`}>
+      <h2 className="text-xs font-black text-red-700 uppercase tracking-[0.2em] mb-4 font-serif border-b border-stone-800 pb-2">Maîtrise</h2>
+      <a href="/dashboard" className="text-center px-4 py-3 mb-4 rounded-lg font-black bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 transition-all shadow-lg active:scale-95 uppercase text-xs tracking-widest">
         🏠 Retour à l'Auberge
       </a>
-      <button onClick={() => setActiveTab("campaign")} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "campaign" ? "bg-purple-600 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>🏰 Table de Jeu</button>
-      <button onClick={() => { setActiveTab("monsters"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "monsters" ? "bg-red-800 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>🐉 Bestiaire</button>
-      <button onClick={() => { setActiveTab("compendium"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "compendium" ? "bg-amber-600 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>🛡️ Armurerie</button>
-      <button onClick={() => { setActiveTab("grimoire"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "grimoire" ? "bg-fuchsia-600 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>📖 Grimoire</button>
-      <button onClick={() => setActiveTab("stash")} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "stash" ? "bg-yellow-600 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>📦 Coffre</button>
-      <button onClick={() => setActiveTab("map")} className={`text-left px-4 py-2 rounded-lg font-bold transition-all ${activeTab === "map" ? "bg-blue-600 text-white shadow-lg" : "hover:bg-slate-800 text-slate-400"}`}>🗺️ Carte</button>
+      <button onClick={() => setActiveTab("campaign")} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "campaign" ? "bg-red-900 border border-red-950 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]" : "hover:bg-stone-800 text-stone-400"}`}>🏰 Table de Jeu</button>
+      <button onClick={() => { setActiveTab("monsters"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "monsters" ? "bg-red-800 border border-red-950 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]" : "hover:bg-stone-800 text-stone-400"}`}>🐉 Bestiaire</button>
+      <button onClick={() => { setActiveTab("compendium"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "compendium" ? "bg-stone-700 border border-stone-800 text-amber-50 shadow-inner" : "hover:bg-stone-800 text-stone-400"}`}>🛡️ Armurerie</button>
+      <button onClick={() => { setActiveTab("grimoire"); setSearchResults([]); }} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "grimoire" ? "bg-red-900 border border-red-950 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]" : "hover:bg-stone-800 text-stone-400"}`}>📖 Grimoire</button>
+      <button onClick={() => setActiveTab("stash")} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "stash" ? "bg-amber-700 border border-amber-900 text-amber-50 shadow-[0_0_10px_rgba(180,83,9,0.3)]" : "hover:bg-stone-800 text-stone-400"}`}>📦 Coffre</button>
+      <button onClick={() => setActiveTab("map")} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "map" ? "bg-stone-800 border border-stone-700 text-amber-50 shadow-inner" : "hover:bg-stone-800 text-stone-400"}`}>🗺️ Carte</button>
 
-      <h2 className="text-xs font-black text-slate-500 uppercase tracking-widest mt-8 mb-4">Joueurs</h2>
+      <h2 className="text-xs font-black text-stone-500 uppercase tracking-[0.2em] mt-8 mb-4 font-serif border-b border-stone-800 pb-2">Joueurs</h2>
       {characters.map((char: any) => (
-        <button key={char.id} onClick={() => setActiveTab(char.id)} className={`text-left px-4 py-3 rounded-lg font-bold transition-all flex justify-between items-center ${activeTab === char.id ? "bg-red-900/40 border border-red-500 text-red-200" : "hover:bg-slate-800 text-slate-400"} ${char.is_absent ? "opacity-50" : ""}`}>
-          <span className="truncate">{char.is_absent ? '💤 ' : ''}{char.name}</span>
-          <span className="text-[10px] bg-slate-800 px-1.5 py-0.5 rounded">Niv {char.level}</span>
+        <button key={char.id} onClick={() => setActiveTab(char.id)} className={`text-left px-4 py-3 rounded-lg font-bold transition-all flex justify-between items-center ${activeTab === char.id ? "bg-stone-800 border border-amber-900/50 text-amber-100 shadow-lg" : "hover:bg-stone-800 text-stone-500"} ${char.is_absent ? "opacity-40 grayscale" : ""}`}>
+          <span className="truncate font-serif">{char.is_absent ? '💤 ' : ''}{char.name}</span>
+          <span className="text-[10px] bg-stone-950 border border-stone-800 px-1.5 py-0.5 rounded shadow-inner text-stone-400">Niv {char.level}</span>
         </button>
       ))}
     </nav>

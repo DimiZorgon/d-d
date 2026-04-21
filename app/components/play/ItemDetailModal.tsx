@@ -15,11 +15,11 @@ import { getItemIcon, getSpellIcon } from "../../../lib/iconEngine";
  */
 const getRarityColor = (rarity: string) => {
   const r = rarity?.toLowerCase() || "";
-  if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
-  if (r.includes("very rare") || r.includes("très rare")) return "text-purple-400";
-  if (r.includes("rare")) return "text-blue-400";
-  if (r.includes("legendary") || r.includes("légendaire")) return "text-orange-500 font-black drop-shadow-[0_0_5px_rgba(249,115,22,0.5)]";
-  return "text-slate-300"; // Commun / Défaut
+  if (r.includes("uncommon") || r.includes("peu commun")) return "text-green-500 font-bold";
+  if (r.includes("very rare") || r.includes("très rare")) return "text-red-400 font-black";
+  if (r.includes("rare")) return "text-amber-400 font-bold";
+  if (r.includes("legendary") || r.includes("légendaire")) return "text-amber-500 font-black drop-shadow-[0_0_10px_rgba(217,119,6,0.5)]";
+  return "text-stone-300"; // Commun / Défaut
 };
 
 /**
@@ -72,21 +72,21 @@ export default function ItemDetailModal({
   const descSource = data.desc || data.description || [];
 
   return (
-    <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setSelectedDetail(null)}>
-      <div className={`bg-slate-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isSpell ? 'border-purple-600' : 'border-amber-600'}`} onClick={e => e.stopPropagation()}>
-        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-slate-800 text-slate-400 hover:text-white rounded-full hover:bg-red-600 transition-colors">×</button>
+    <div className="fixed inset-0 bg-stone-950/80 z-50 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-sm" onClick={() => setSelectedDetail(null)}>
+      <div className={`bg-stone-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isSpell ? 'border-red-900 shadow-[0_0_30px_rgba(153,27,27,0.2)]' : 'border-amber-900 shadow-[0_0_30px_rgba(180,83,9,0.2)]'}`} onClick={e => e.stopPropagation()}>
+        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-stone-800 text-stone-400 hover:text-amber-50 rounded-full hover:bg-red-900 transition-all shadow-md">×</button>
         
         <div className="mb-4 pr-8 flex items-center gap-4">
           {/* GRANDE ICÔNE DÉCORATIVE */}
-          <div className={`p-3 rounded-xl bg-slate-800 border ${isSpell ? 'border-purple-500/30 shadow-[0_0_15px_rgba(168,85,247,0.2)]' : 'border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.2)]'}`}>
+          <div className={`p-3 rounded-xl bg-stone-950 border ${isSpell ? 'border-red-900/30 shadow-[0_0_15px_rgba(153,27,27,0.2)]' : 'border-amber-900/30 shadow-[0_0_15px_rgba(217,119,6,0.2)]'}`}>
             {isSpell ? getSpellIcon(selectedDetail, "w-10 h-10") : getItemIcon(selectedDetail, "w-10 h-10")}
           </div>
 
           <div>
-            <h2 className={`text-2xl font-black ${!isSpell ? getRarityColor(data.rarity?.name || selectedDetail.rarity) : 'text-white'}`}>
+            <h2 className={`text-2xl font-black font-serif ${!isSpell ? getRarityColor(data.rarity?.name || selectedDetail.rarity) : 'text-amber-100'}`}>
               {selectedDetail.name}
             </h2>
-            <p className="text-slate-400 font-mono text-xs mt-1 flex gap-2 items-center">
+            <p className="text-stone-400 font-mono text-xs mt-1 flex gap-2 items-center">
               <span>
                 {isSpell 
                   ? `Niveau ${data.level} — ${data.school?.name || data.school}` 
@@ -95,8 +95,8 @@ export default function ItemDetailModal({
               </span>
               {!isSpell && (data.rarity?.name || selectedDetail.rarity) && (
                 <>
-                  <span className="text-slate-600">•</span>
-                  <span className={`${getRarityColor(data.rarity?.name || selectedDetail.rarity)} uppercase tracking-wider text-[10px]`}>
+                  <span className="text-stone-700">•</span>
+                  <span className={`${getRarityColor(data.rarity?.name || selectedDetail.rarity)} uppercase tracking-widest text-[9px]`}>
                     {data.rarity?.name || selectedDetail.rarity}
                   </span>
                 </>
@@ -106,29 +106,29 @@ export default function ItemDetailModal({
         </div>
 
         {isSpell ? (
-          <div className="flex gap-4 mb-4 bg-slate-950 p-3 rounded-lg border border-slate-800">
-            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Incantation</span><span className="text-sm font-bold text-white">{data.casting_time}</span></div>
-            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Portée</span><span className="text-sm font-bold text-white">{data.range}</span></div>
-            <div className="flex-1"><span className="block text-[10px] text-purple-400 uppercase font-black">Durée</span><span className="text-sm font-bold text-white">{data.duration}</span></div>
+          <div className="flex gap-4 mb-4 bg-stone-950 p-3 rounded-lg border border-stone-800 shadow-inner">
+            <div className="flex-1"><span className="block text-[10px] text-red-600 uppercase font-black tracking-widest">Incantation</span><span className="text-sm font-bold text-amber-100">{data.casting_time}</span></div>
+            <div className="flex-1"><span className="block text-[10px] text-red-600 uppercase font-black tracking-widest">Portée</span><span className="text-sm font-bold text-amber-100">{data.range}</span></div>
+            <div className="flex-1"><span className="block text-[10px] text-red-600 uppercase font-black tracking-widest">Durée</span><span className="text-sm font-bold text-amber-100">{data.duration}</span></div>
           </div>
         ) : (
           <div className="flex gap-2 mb-4">
             {isWeapon && (
               <>
-                <div className="flex-1 bg-amber-950/50 p-2 rounded border border-amber-800 text-center">
-                  <p className="text-[10px] text-amber-500 uppercase font-black">Toucher</p>
-                  <p className="text-xl font-bold text-white">+{weaponHitBonus}</p>
+                <div className="flex-1 bg-amber-900/10 p-2 rounded border border-amber-900/40 text-center shadow-inner">
+                  <p className="text-[10px] text-amber-600 uppercase font-black tracking-widest">Toucher</p>
+                  <p className="text-xl font-bold font-serif text-amber-100">+{weaponHitBonus}</p>
                 </div>
-                <div className="flex-1 bg-amber-950/50 p-2 rounded border border-amber-800 text-center">
-                  <p className="text-[10px] text-amber-500 uppercase font-black">Dégâts</p>
-                  <p className="text-xl font-bold text-white">{data.damage?.damage_dice || "?"}</p>
+                <div className="flex-1 bg-amber-900/10 p-2 rounded border border-amber-900/40 text-center shadow-inner">
+                  <p className="text-[10px] text-amber-600 uppercase font-black tracking-widest">Dégâts</p>
+                  <p className="text-xl font-bold font-serif text-amber-100">{data.damage?.damage_dice || "?"}</p>
                 </div>
               </>
             )}
           </div>
         )}
 
-        <div className="text-slate-300 text-sm max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-2 mt-4 bg-slate-800/30 p-3 rounded-lg border border-slate-700/50">
+        <div className="text-stone-300 text-sm max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar space-y-3 mt-4 bg-stone-950/40 p-4 rounded-lg border border-stone-800/50 shadow-inner font-serif leading-relaxed">
           {(() => {
             let finalDesc = data.desc || data.description || [];
             if (finalDesc.length === 0) {
@@ -146,16 +146,16 @@ export default function ItemDetailModal({
             } else if (typeof finalDesc === 'string') {
               return <p>{finalDesc}</p>;
             } else {
-              return <p className="italic text-slate-500">Aucune description disponible.</p>;
+              return <p className="italic text-stone-500">Aucune description disponible.</p>;
             }
           })()}
         </div>
         
         {(activeTab === 'compendium' || activeTab === 'grimoire') && (
           campaign_id ? (
-            <p className="mt-6 text-center text-slate-400 text-sm font-bold bg-slate-800 p-3 rounded-xl border border-slate-700">🔒 Le Maître du Donjon doit vous donner cet objet.</p>
+            <p className="mt-6 text-center text-stone-400 text-sm font-black bg-stone-800/40 p-3 rounded-xl border border-stone-800 uppercase tracking-widest text-[10px]">🔒 Le Maître du Donjon doit vous donner cet objet.</p>
           ) : (
-            <button onClick={() => isSpell ? handleAddSpellFromGrimoire(selectedDetail) : handleAddItemFromCompendium(selectedDetail)} className="mt-6 w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-xl transition-transform active:scale-95 shadow-[0_0_20px_rgba(37,99,235,0.4)]">
+            <button onClick={() => isSpell ? handleAddSpellFromGrimoire(selectedDetail) : handleAddItemFromCompendium(selectedDetail)} className="mt-6 w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl transition-all active:scale-95 shadow-[0_0_20px_rgba(153,27,27,0.4)] uppercase tracking-widest text-xs">
               {isSpell ? "📖 COPIER DANS LE GRIMOIRE" : "📥 AJOUTER À L'INVENTAIRE"}
             </button>
           )

@@ -16,20 +16,20 @@ export default function TabStash({
   setSelectedDetail
 }: any) {
   return (
-    <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
-      <h2 className="text-2xl font-black mb-6 text-yellow-500 border-b border-yellow-900/50 pb-2">Coffre de Groupe</h2>
+    <div className="bg-stone-900 p-8 rounded-2xl shadow-2xl border-2 border-stone-800 h-fit animate-in fade-in backdrop-blur-md">
+      <h2 className="text-2xl font-black mb-8 text-amber-600 border-b-2 border-amber-900/50 pb-3 font-serif uppercase tracking-widest">Le Coffre Commun</h2>
       <div className="flex flex-col gap-2">
         {(!campaign?.shared_inventory || campaign.shared_inventory.length === 0) ? (
-          <p className="text-slate-500 italic">Le coffre est vide...</p>
+          <p className="text-stone-600 italic font-serif py-4 text-center">La malle est vide, l'aventure attend...</p>
         ) : (
           campaign.shared_inventory.map((item: any, idx: number) => (
             <div 
               key={idx} 
-              className="flex justify-between items-center bg-slate-900/50 p-3 rounded-lg border border-slate-700 hover:border-yellow-500/50 transition-colors cursor-pointer" 
+              className="flex justify-between items-center bg-stone-950/40 p-4 rounded-xl border border-stone-800 hover:border-amber-900/50 transition-all cursor-pointer group shadow-inner" 
               onClick={() => setSelectedDetail(item)}
             >
-              <span className="font-bold text-yellow-400">{item.name}</span>
-              <span className="text-slate-400 text-sm">ℹ️ Détails</span>
+              <span className="font-bold text-amber-500 font-serif group-hover:text-amber-400 transition-colors uppercase tracking-tight">{item.name}</span>
+              <span className="text-stone-500 text-[10px] font-black uppercase tracking-widest opacity-60 group-hover:opacity-100 transition-all">Détails ➔</span>
             </div>
           ))
         )}

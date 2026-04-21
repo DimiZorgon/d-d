@@ -105,11 +105,11 @@ export default function Dashboard() {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-bold tracking-widest uppercase">Chargement de l'auberge...</div>;
+    return <div className="min-h-screen bg-stone-950 flex items-center justify-center text-amber-600 font-black font-serif text-2xl uppercase tracking-widest animate-pulse">Chargement de l'auberge...</div>;
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-200 p-4 md:p-12 font-sans relative overflow-hidden">
+    <main className="min-h-screen bg-stone-950 text-stone-300 p-4 md:p-12 font-sans relative overflow-hidden">
       
       <SettingsModal 
         isOpen={isSettingsOpen} 
@@ -120,23 +120,23 @@ export default function Dashboard() {
 
       <header className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center mb-12 gap-6 relative z-10">
         <div>
-          <h1 className="text-4xl md:text-5xl font-black text-white mb-2">L'Auberge</h1>
-          <p className="text-slate-400">Sélectionnez votre Héros ou créez une nouvelle légende.</p>
+          <h1 className="text-4xl md:text-5xl font-black font-serif text-red-700 mb-2">L'Auberge</h1>
+          <p className="text-stone-400">Sélectionnez votre Héros ou créez une nouvelle légende.</p>
         </div>
         <div className="flex gap-4">
           <button 
             onClick={() => setIsSettingsOpen(true)}
-            className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold px-4 py-2 rounded-lg transition-colors flex items-center gap-2 border border-slate-700"
+            className="bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold px-4 py-2 rounded-lg transition-colors flex items-center gap-2 border border-stone-700 shadow-md"
           >
             ⚙️ Paramètres
           </button>
-          <button onClick={() => router.push("/builder")} className="bg-red-600 hover:bg-red-500 text-white font-bold px-6 py-2 rounded-lg shadow-lg transition-colors">
+          <button onClick={() => router.push("/builder")} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-6 py-2 rounded-lg shadow-[0_0_15px_rgba(153,27,27,0.4)] transition-all uppercase tracking-widest text-xs">
             + NOUVEAU HÉROS
           </button>
-          <button onClick={() => router.push("/dm")} className="bg-purple-700 hover:bg-purple-600 text-white font-bold px-6 py-2 rounded-lg shadow-lg transition-colors">
+          <button onClick={() => router.push("/dm")} className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 font-black px-6 py-2 rounded-lg shadow-lg transition-all uppercase tracking-widest text-xs">
             👑 Campagnes (MD)
           </button>
-          <button onClick={handleLogout} className="bg-slate-800 hover:bg-red-900/50 hover:text-red-400 border border-slate-700 text-slate-400 font-bold px-4 py-2 rounded-lg transition-colors">
+          <button onClick={handleLogout} className="bg-stone-900 hover:bg-red-950/50 hover:text-red-400 border border-stone-800 text-stone-500 font-bold px-4 py-2 rounded-lg transition-colors">
             Quitter
           </button>
         </div>
@@ -144,24 +144,24 @@ export default function Dashboard() {
 
       <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
         {characters.length === 0 ? (
-          <div className="col-span-full text-center py-24 bg-slate-900/50 border border-slate-800 rounded-2xl">
-            <p className="text-slate-400 text-lg mb-4">Aucun héros n'est attablé pour le moment.</p>
-            <button onClick={() => router.push("/builder")} className="text-red-500 font-black hover:underline">Créer mon premier personnage</button>
+          <div className="col-span-full text-center py-24 bg-stone-900/50 border border-stone-800 rounded-2xl shadow-inner backdrop-blur-sm">
+            <p className="text-stone-400 text-lg mb-4 font-serif italic">Aucun héros n'est attablé pour le moment.</p>
+            <button onClick={() => router.push("/builder")} className="text-amber-500 font-black hover:underline uppercase tracking-widest text-sm">Créer mon premier personnage</button>
           </div>
         ) : (
           characters.map((char) => (
-            <div key={char.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl hover:border-slate-600 transition-all flex flex-col group relative">
+            <div key={char.id} className="bg-stone-900/90 border border-stone-800 rounded-2xl p-6 shadow-2xl hover:border-amber-700/50 transition-all flex flex-col group relative backdrop-blur-md">
               
               <button 
                 onClick={() => handleDeleteCharacter(char.id, char.name)}
-                className="absolute top-4 right-4 text-slate-600 hover:text-red-500 font-black opacity-0 group-hover:opacity-100 transition-opacity"
+                className="absolute top-4 right-4 text-stone-600 hover:text-red-500 font-black opacity-0 group-hover:opacity-100 transition-opacity"
                 title="Supprimer le personnage"
               >
                 ×
               </button>
 
               <div className="flex items-center gap-4 mb-6">
-                <div className="w-16 h-16 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
+                <div className="w-16 h-16 rounded-full bg-stone-950 border-2 border-stone-800 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
                   {char.avatar_url ? (
                     <img src={char.avatar_url} alt={char.name} className="w-full h-full object-cover" />
                   ) : (
@@ -169,16 +169,16 @@ export default function Dashboard() {
                   )}
                 </div>
                 <div>
-                  <h2 className="text-2xl font-black text-white">{char.name}</h2>
-                  <p className="text-slate-400 text-sm">{char.race} • {char.class}</p>
-                  <p className="text-slate-500 text-xs mt-1 font-bold">Niveau {char.level}</p>
+                  <h2 className="text-2xl font-black font-serif text-amber-100">{char.name}</h2>
+                  <p className="text-stone-400 text-sm font-bold">{char.race} • {char.class}</p>
+                  <p className="text-stone-500 text-xs mt-1 font-bold">Niveau {char.level}</p>
                 </div>
               </div>
               
               <div className="flex gap-2 mt-2">
                 <button 
                   onClick={() => handlePlay(char)}
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg transition-colors shadow"
+                  className="flex-1 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-2 rounded-lg transition-all shadow-[0_0_10px_rgba(153,27,27,0.3)] uppercase text-xs tracking-widest"
                 >
                   Jouer
                 </button>
@@ -186,7 +186,7 @@ export default function Dashboard() {
                 {char.campaign_id ? (
                   <button 
                     onClick={() => handleLeaveCampaign(char.id)}
-                    className="flex-1 font-bold py-2 rounded-lg transition-colors border text-sm bg-purple-900/30 hover:bg-red-900/40 text-purple-400 hover:text-red-400 border-purple-800 hover:border-red-800"
+                    className="flex-1 font-bold py-2 rounded-lg transition-all border text-[10px] uppercase tracking-tighter bg-amber-900/30 hover:bg-red-950/40 text-amber-400 hover:text-red-400 border-amber-800 hover:border-red-900"
                     title="Cliquer pour quitter la campagne"
                   >
                     ✓ En Campagne
@@ -194,7 +194,7 @@ export default function Dashboard() {
                 ) : (
                   <button 
                     onClick={() => handleJoinCampaign(char.id)}
-                    className="flex-1 font-bold py-2 rounded-lg transition-colors border text-sm bg-slate-700 hover:bg-slate-600 text-white border-slate-600"
+                    className="flex-1 font-bold py-2 rounded-lg transition-all border text-[10px] uppercase tracking-tighter bg-stone-800 border-stone-700 hover:border-amber-700 text-stone-300"
                   >
                     Rejoindre MD
                   </button>

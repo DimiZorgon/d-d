@@ -27,19 +27,19 @@ export default function DMSidebarLogs({
   const displayedLogs = tab === "chat" ? chatLogs : systemLogs;
 
   return (
-    <aside className="w-full h-full md:w-80 bg-slate-900 border-l border-purple-900/30 p-6 flex flex-col z-50 relative">
+    <aside className="w-full h-full md:w-80 bg-stone-900 border-l border-stone-800 p-6 flex flex-col z-50 relative shadow-2xl">
       <div className="flex gap-2 mb-4 shrink-0">
         <button 
           onClick={() => setTab('system')} 
-          className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'system' ? 'bg-purple-600 text-white shadow-lg' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
+          className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all border ${tab === 'system' ? 'bg-red-900 border-red-950 text-amber-50 shadow-lg' : 'bg-stone-800 border-stone-700 text-stone-400 hover:bg-stone-700'}`}
         >
-          ⚔️ Combat & Dés
+          ⚔️ Combat
         </button>
         <button 
           onClick={() => setTab('chat')} 
-          className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'chat' ? 'bg-purple-600 text-white shadow-lg' : 'bg-slate-800 text-slate-400 hover:bg-slate-700'}`}
+          className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all border ${tab === 'chat' ? 'bg-red-900 border-red-950 text-amber-50 shadow-lg' : 'bg-stone-800 border-stone-700 text-stone-400 hover:bg-stone-700'}`}
         >
-          💬 Discussion
+          💬 Chat
         </button>
       </div>
       
@@ -47,13 +47,13 @@ export default function DMSidebarLogs({
         {[...displayedLogs].reverse().map((log: any, i: number) => (
           <div 
             key={`${log.id}-${i}`} 
-            className={`p-3 rounded font-mono text-xs ${i === 0 ? 'bg-purple-900/40 border border-purple-500/30 text-purple-200' : 'bg-slate-800 text-slate-400'}`}
+            className={`p-3 rounded border font-mono text-[11px] leading-relaxed transition-all ${i === 0 ? 'bg-red-900/20 border-red-900/30 text-amber-100 shadow-[inset_0_0_10px_rgba(153,27,27,0.1)]' : 'bg-stone-950/40 border-stone-800/50 text-stone-400'}`}
           >
             {log.message}
           </div>
         ))}
         {displayedLogs.length === 0 && (
-          <div className="text-center text-slate-600 text-xs italic mt-4">Aucun message pour le moment.</div>
+          <div className="text-center text-stone-600 text-xs italic mt-4 font-serif">La taverne est silencieuse...</div>
         )}
       </div>
 
@@ -69,9 +69,9 @@ export default function DMSidebarLogs({
           value={dmMessage} 
           onChange={e => setDmMessage(e.target.value)} 
           placeholder="Message au groupe..." 
-          className="flex-1 bg-slate-950 border border-slate-700 rounded p-2 text-sm focus:outline-none focus:border-purple-500 text-slate-200"
+          className="flex-1 bg-stone-950 border border-stone-800 rounded p-2 text-sm focus:outline-none focus:border-red-900/50 text-stone-300 placeholder-stone-700 shadow-inner"
         />
-        <button type="submit" className="bg-purple-700 hover:bg-purple-600 text-white font-bold px-4 py-2 rounded transition-colors">
+        <button type="submit" className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-4 py-2 rounded transition-all shadow-md uppercase text-[10px] tracking-widest">
           Envoyer
         </button>
       </form>

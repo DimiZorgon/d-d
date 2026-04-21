@@ -458,23 +458,23 @@ function PlayContent() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-200 flex flex-col md:flex-row h-screen overflow-hidden relative font-sans">
-      <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-slate-900 border-b border-blue-900/30 gap-2">
-        <a href="/dashboard" className="bg-slate-800 border border-slate-700 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded text-sm font-bold shadow transition-colors">🏠</a>
-        <h1 className="text-xl font-black text-white truncate flex-1 text-center">{name}</h1>
-        <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-sm font-bold shadow-lg">{logsOpen ? "Cacher" : "📜 Journal"}</button>
+    <main className="min-h-screen bg-stone-950 text-stone-300 flex flex-col md:flex-row h-screen overflow-hidden relative font-sans">
+      <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-stone-900 border-b border-amber-900/30 gap-2">
+        <a href="/dashboard" className="bg-stone-800 border border-stone-700 hover:bg-stone-700 text-stone-400 px-3 py-1.5 rounded text-sm font-bold shadow transition-colors">🏠</a>
+        <h1 className="text-xl font-black font-serif text-amber-100 truncate flex-1 text-center">{name}</h1>
+        <button onClick={() => setLogsOpen(!logsOpen)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-3 py-1.5 rounded text-sm font-black shadow-lg">{logsOpen ? "Cacher" : "📜 Journal"}</button>
       </div>
 
       {pendingLevelUp && <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} onCancel={() => setPendingLevelUp(null)} />}
       {selectedDetail && <ItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} activeTab={activeTab} campaign_id={campaign_id} handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} handleAddItemFromCompendium={handleAddItemFromCompendium} />}
 
       <section className="flex-1 p-4 md:p-8 flex flex-col gap-4 relative z-10 w-full h-full overflow-hidden">
-        <header className="shrink-0 hidden md:flex justify-between items-center bg-slate-900/80 p-3 rounded-xl border border-slate-800 shadow-lg">
+        <header className="shrink-0 hidden md:flex justify-between items-center bg-stone-900/90 p-3 rounded-xl border border-stone-800 shadow-lg backdrop-blur-md">
           <div className="flex items-center gap-4">
-            <a href="/dashboard" className="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-4 py-2 rounded-lg font-bold shadow text-sm transition-colors">🏠 Retour à l'Auberge</a>
-            <h1 className="text-xl font-black text-white truncate px-2 border-l border-slate-700 pl-4">{name}</h1>
+            <a href="/dashboard" className="bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-400 px-4 py-2 rounded-lg font-bold shadow text-sm transition-colors">🏠 Retour à l'Auberge</a>
+            <h1 className="text-xl font-black font-serif text-amber-100 truncate px-2 border-l border-stone-800 pl-4">{name}</h1>
           </div>
-          <button onClick={() => setLogsOpen(!logsOpen)} className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-bold shadow-lg text-sm">📜 Journal & Dés</button>
+          <button onClick={() => setLogsOpen(!logsOpen)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-lg text-sm">📜 Journal & Dés</button>
         </header>
 
         {campaign_id && campaign?.in_combat && campaign?.combat_state?.combatants && (
@@ -483,12 +483,12 @@ function PlayContent() {
           </div>
         )}
 
-        <nav className="shrink-0 flex gap-2 md:gap-3 bg-slate-900 p-2 md:p-3 rounded-xl shadow border border-slate-800 overflow-x-auto no-scrollbar-mobile">
-          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'fiche' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>📇 Fiche</button>
-          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'competences' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`}>💪🏻 Compétences</button>
-          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'compendium' ? 'bg-amber-600 text-white' : 'text-slate-400'}`}>🛡️ Armurerie</button>
-          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'grimoire' ? 'bg-purple-600 text-white' : 'text-slate-400'}`}>📖 Grimoire</button>
-          {campaign_id && <button onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap ${activeTab === 'stash' ? 'bg-yellow-600 text-white' : 'text-slate-400'}`}>📦 Coffre</button>}
+        <nav className="shrink-0 flex gap-2 md:gap-3 bg-stone-900 p-2 md:p-3 rounded-xl shadow border border-stone-800 overflow-x-auto no-scrollbar-mobile">
+          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'fiche' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📇 Fiche</button>
+          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'competences' ? 'bg-green-900 text-amber-50 shadow-[0_0_10px_rgba(20,83,45,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>💪🏻 Compétences</button>
+          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'compendium' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🛡️ Armurerie</button>
+          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'grimoire' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📖 Grimoire</button>
+          {campaign_id && <button onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'stash' ? 'bg-amber-700 text-amber-50 shadow-[0_0_10px_rgba(180,83,9,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📦 Coffre</button>}
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
@@ -501,21 +501,21 @@ function PlayContent() {
         </div>
       </section>
 
-      <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 bg-slate-900 border-l border-slate-700 md:relative md:transform-none ${logsOpen ? 'translate-x-0 flex flex-col' : 'translate-x-full hidden'}`}>
+      <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 bg-stone-900 border-l border-stone-800 md:relative md:transform-none ${logsOpen ? 'translate-x-0 flex flex-col' : 'translate-x-full hidden'}`}>
         <div className="flex-1 p-4 overflow-y-auto custom-scrollbar">
           <SidebarLogs campaign_id={campaign_id} campaignLogs={campaignLogs} diceLogs={useCharacterStore(s => s.diceLogs)} playerMessage={playerMessage} setPlayerMessage={setPlayerMessage} handleSendMessage={handleSendMessage} addDiceLog={addDiceLog} />
         </div>
-        <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-white bg-slate-800 p-2 rounded">×</button>
+        <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-amber-100 bg-stone-800 p-2 rounded">×</button>
       </div>
 
-      {isActionPending && <div className="fixed inset-0 z-[100] bg-black/20 flex items-center justify-center"><div className="bg-slate-900 text-white font-bold p-4 rounded-xl border border-blue-500 animate-pulse">Action...</div></div>}
+      {isActionPending && <div className="fixed inset-0 z-[100] bg-stone-950/40 backdrop-blur-sm flex items-center justify-center"><div className="bg-stone-900 text-amber-100 font-bold p-4 rounded-xl border border-red-900 animate-pulse">Action...</div></div>}
     </main>
   );
 }
 
 export default function Play() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-blue-500 font-black text-2xl animate-pulse">Chargement de la partie...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-stone-950 flex items-center justify-center text-amber-600 font-black text-2xl font-serif animate-pulse">Chargement de la partie...</div>}>
       <DiceProvider>
         <PlayContent />
       </DiceProvider>

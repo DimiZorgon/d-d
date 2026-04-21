@@ -13,11 +13,11 @@ import React from "react";
  */
 const getRarityColor = (rarity: string) => {
   const r = rarity?.toLowerCase() || "";
-  if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
-  if (r.includes("very rare") || r.includes("très rare")) return "text-purple-400";
-  if (r.includes("rare")) return "text-blue-400";
-  if (r.includes("legendary") || r.includes("légendaire")) return "text-orange-500 font-black drop-shadow-[0_0_5px_rgba(249,115,22,0.5)]";
-  return "text-slate-400"; // Commun / Gris
+  if (r.includes("uncommon") || r.includes("peu commun")) return "text-green-700 font-serif";
+  if (r.includes("very rare") || r.includes("très rare")) return "text-amber-600 font-serif";
+  if (r.includes("rare")) return "text-amber-700 font-serif font-bold";
+  if (r.includes("legendary") || r.includes("légendaire")) return "text-red-800 font-serif font-black drop-shadow-[0_0_10px_rgba(153,27,27,0.3)] uppercase tracking-tighter";
+  return "text-stone-500 font-serif italic"; // Commun / Gris
 };
 
 
@@ -60,7 +60,7 @@ export default function TabGrimoireCompendium({
 }: any) {
   return (
     <div className="max-w-4xl animate-in fade-in">
-      <h1 className={`text-4xl font-black mb-8 border-b pb-4 ${activeTab === 'compendium' ? 'text-amber-500 border-amber-900/50' : 'text-fuchsia-500 border-fuchsia-900/50'}`}>
+      <h1 className={`text-4xl font-black mb-8 border-b-2 pb-4 font-serif uppercase tracking-tight ${activeTab === 'compendium' ? 'text-amber-600 border-stone-800' : 'text-red-700 border-stone-800'}`}>
         {activeTab === 'compendium' ? "Armurerie du Monde" : "Bibliothèque des Arcanes"}
       </h1>
       
@@ -68,38 +68,38 @@ export default function TabGrimoireCompendium({
         <div className="mb-8">
           <button 
             onClick={() => setShowItemCreator(!showItemCreator)}
-            className="mb-4 w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg shadow-lg transition-colors"
+            className="mb-6 w-full py-3 bg-stone-800 border border-stone-700 hover:border-amber-900/50 text-stone-300 font-black rounded-xl shadow-lg transition-all active:scale-95 uppercase tracking-widest text-xs"
           >
-            {showItemCreator ? "✖ ANNULER" : "➕ CRÉER UN NOUVEL OBJET"}
+            {showItemCreator ? "✖ Fermer l'Atelier" : "➕ Forger un nouvel objet"}
           </button>
 
           {showItemCreator && (
-            <form onSubmit={handleCreateCustomItem} className="bg-slate-900 border-2 border-emerald-600/30 p-6 rounded-2xl space-y-4 animate-in zoom-in-95">
+            <form onSubmit={handleCreateCustomItem} className="bg-stone-900 border border-stone-800 p-8 rounded-2xl space-y-6 animate-in zoom-in-95 shadow-[0_0_50px_rgba(0,0,0,0.4)] mb-10">
               
               {/* Ligne 1 : Nom et Type */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-700 pb-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 border-b border-stone-950 pb-6">
                 <div className="md:col-span-2">
-                  <label className="text-xs text-emerald-500 font-black mb-1 block uppercase">Nom de l'objet *</label>
-                  <input required value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white focus:border-emerald-500 outline-none" />
+                  <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Nom de l'objet *</label>
+                  <input required value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-amber-50 focus:border-amber-900/50 outline-none shadow-inner font-serif" />
                 </div>
                 <div>
-                  <label className="text-xs text-purple-400 font-black mb-1 block uppercase">Type</label>
-                  <select value={newItem.type} onChange={e => setNewItem({...newItem, type: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none">
+                  <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Catégorie</label>
+                  <select value={newItem.type} onChange={e => setNewItem({...newItem, type: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 outline-none shadow-inner">
                     <option value="Weapon">Arme</option>
                     <option value="Armor">Armure</option>
                     <option value="Potion">Potion</option>
                     <option value="Magic Item">Objet Magique</option>
-                    <option value="Adventuring Gear">Équipement basique</option>
+                    <option value="Adventuring Gear">Équipement</option>
                   </select>
                 </div>
               </div>
 
               {/* Ligne 2 : Type de ciblage (AoE) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-b border-slate-700 pb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-stone-950 pb-6">
                 <div>
-                  <label className="text-xs text-sky-400 font-black mb-1 block uppercase">Type de ciblage</label>
-                  <select value={newItem.attackType} onChange={e => setNewItem({...newItem, attackType: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none">
-                    <option value="single">Cible unique (Point & Click)</option>
+                  <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Ciblage</label>
+                  <select value={newItem.attackType} onChange={e => setNewItem({...newItem, attackType: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 outline-none shadow-inner">
+                    <option value="single">Unique (Cliquer sur cible)</option>
                     <option value="circle">Zone : Cercle / Sphère</option>
                     <option value="cone">Zone : Cône</option>
                     <option value="line">Zone : Ligne</option>
@@ -107,17 +107,17 @@ export default function TabGrimoireCompendium({
                 </div>
                 {newItem.attackType !== 'single' && (
                   <div>
-                    <label className="text-xs text-sky-400 font-black mb-1 block uppercase">Taille de la zone (ft)</label>
-                    <input type="number" value={newItem.aoeSize} onChange={e => setNewItem({...newItem, aoeSize: Number(e.target.value)})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none" />
+                    <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Rayon (ft)</label>
+                    <input type="number" value={newItem.aoeSize} onChange={e => setNewItem({...newItem, aoeSize: Number(e.target.value)})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-amber-50 outline-none shadow-inner" />
                   </div>
                 )}
               </div>
 
               {/* Ligne 3 : Stats (Rareté, Prix, Poids, CA, Portée) */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
                 <div>
-                  <label className="text-xs text-slate-400 font-black mb-1 block uppercase">Rareté</label>
-                  <select value={newItem.rarity} onChange={e => setNewItem({...newItem, rarity: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none">
+                  <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Rareté</label>
+                  <select value={newItem.rarity} onChange={e => setNewItem({...newItem, rarity: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 outline-none shadow-inner">
                     <option value="Common">Commun</option>
                     <option value="Uncommon">Peu Commun</option>
                     <option value="Rare">Rare</option>
@@ -126,38 +126,38 @@ export default function TabGrimoireCompendium({
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-yellow-500 font-black mb-1 block uppercase">Prix (PO)</label>
-                  <input type="number" value={newItem.price || ''} onChange={e => setNewItem({...newItem, price: Number(e.target.value)})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none" />
+                  <label className="text-[10px] text-amber-600 font-black mb-2 block uppercase tracking-widest font-serif">Prix (PO)</label>
+                  <input type="number" value={newItem.price || ''} onChange={e => setNewItem({...newItem, price: Number(e.target.value)})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-amber-100 outline-none shadow-inner" />
                 </div>
                 <div>
-                  <label className="text-xs text-slate-400 font-black mb-1 block uppercase">Poids (lb)</label>
-                  <input type="number" step="0.1" value={newItem.weight || ''} onChange={e => setNewItem({...newItem, weight: Number(e.target.value)})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none" />
+                  <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Poids (lb)</label>
+                  <input type="number" step="0.1" value={newItem.weight || ''} onChange={e => setNewItem({...newItem, weight: Number(e.target.value)})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 outline-none shadow-inner" />
                 </div>
                 
                 {newItem.type === "Armor" && (
                   <div>
-                    <label className="text-xs text-sky-400 font-black mb-1 block uppercase">Classe d'Armure</label>
-                    <input type="number" value={newItem.armorClass || ''} onChange={e => setNewItem({...newItem, armorClass: Number(e.target.value)})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none" />
+                    <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">CA</label>
+                    <input type="number" value={newItem.armorClass || ''} onChange={e => setNewItem({...newItem, armorClass: Number(e.target.value)})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-amber-50 outline-none shadow-inner" />
                   </div>
                 )}
                 {newItem.type === "Weapon" && (
                   <div>
-                    <label className="text-xs text-sky-400 font-black mb-1 block uppercase">Portée (ft)</label>
-                    <input placeholder="Ex: 20/60 (vide = mêlée)" value={newItem.range} onChange={e => setNewItem({...newItem, range: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none" />
+                    <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Portée</label>
+                    <input placeholder="Ex: 20/60" value={newItem.range} onChange={e => setNewItem({...newItem, range: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 outline-none shadow-inner" />
                   </div>
                 )}
               </div>
 
               {/* Ligne 4 : Dégâts et Soins */}
               {(newItem.type === "Weapon" || newItem.type === "Magic Item" || newItem.type === "Potion") && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-slate-700 pt-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-stone-950 pt-6">
                   <div>
-                    <label className="text-xs text-red-500 font-black mb-1 block uppercase">Dégâts (ex: 2d6)</label>
-                    <input placeholder="Laissez vide si aucun" value={newItem.damage} onChange={e => setNewItem({...newItem, damage: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white focus:border-red-500 outline-none" />
+                    <label className="text-[10px] text-red-700 font-black mb-2 block uppercase tracking-widest font-serif">Dégâts (ex: 2d6)</label>
+                    <input placeholder="Laissez vide si aucun" value={newItem.damage} onChange={e => setNewItem({...newItem, damage: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-amber-50 focus:border-red-900/50 outline-none shadow-inner" />
                   </div>
                   <div>
-                    <label className="text-xs text-red-400 font-black mb-1 block uppercase">Type de Dégâts</label>
-                    <select value={newItem.damageType} onChange={e => setNewItem({...newItem, damageType: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white outline-none">
+                    <label className="text-[10px] text-red-700 font-black mb-2 block uppercase tracking-widest font-serif">Type Dégâts</label>
+                    <select value={newItem.damageType} onChange={e => setNewItem({...newItem, damageType: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 outline-none shadow-inner">
                       <option value="Slashing">Tranchant</option>
                       <option value="Piercing">Perçant</option>
                       <option value="Bludgeoning">Contondant</option>
@@ -174,24 +174,24 @@ export default function TabGrimoireCompendium({
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs text-emerald-500 font-black mb-1 block uppercase">Soins (ex: 1d8+2)</label>
-                    <input placeholder="Laissez vide si aucun" value={newItem.healing} onChange={e => setNewItem({...newItem, healing: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white focus:border-emerald-500 outline-none" />
+                    <label className="text-[10px] text-green-700 font-black mb-2 block uppercase tracking-widest font-serif">Soins (ex: 1d8+2)</label>
+                    <input placeholder="Laissez vide si aucun" value={newItem.healing} onChange={e => setNewItem({...newItem, healing: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-amber-50 focus:border-green-900/50 outline-none shadow-inner" />
                   </div>
                 </div>
               )}
 
               {(newItem.type === "Magic Item" || newItem.type === "Adventuring Gear" || newItem.type === "Potion") && (
-                <div className="flex items-center gap-2 pt-2">
-                  <input type="checkbox" id="consumable" checked={newItem.isConsumable} onChange={e => setNewItem({...newItem, isConsumable: e.target.checked})} className="w-4 h-4 cursor-pointer" />
-                  <label htmlFor="consumable" className="text-sm text-slate-300 font-bold cursor-pointer">Cet objet est à usage unique (disparaît après utilisation)</label>
+                <div className="flex items-center gap-3 py-2">
+                  <input type="checkbox" id="consumable" checked={newItem.isConsumable} onChange={e => setNewItem({...newItem, isConsumable: e.target.checked})} className="w-4 h-4 cursor-pointer accent-red-900" />
+                  <label htmlFor="consumable" className="text-sm text-stone-400 font-serif italic cursor-pointer">Cet objet est à usage unique (disparaît après utilisation)</label>
                 </div>
               )}
 
               <div>
-                <label className="text-xs text-slate-400 font-black mb-1 block uppercase tracking-wider">Description</label>
-                <textarea placeholder="Racontez l'histoire et les effets de cet objet..." value={newItem.description} onChange={e => setNewItem({...newItem, description: e.target.value})} className="w-full bg-slate-950 border border-slate-700 p-3 rounded-lg text-white h-24 focus:border-emerald-500 outline-none custom-scrollbar" />
+                <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Description de l'artefact</label>
+                <textarea placeholder="Racontez l'histoire et les effets de cet objet..." value={newItem.description} onChange={e => setNewItem({...newItem, description: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 h-28 focus:border-amber-900/50 outline-none custom-scrollbar font-serif italic shadow-inner" />
               </div>
-              <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 py-3 rounded-xl font-black text-white shadow-lg transition-all active:scale-95">
+              <button type="submit" className="w-full bg-red-900 border border-red-950 hover:bg-red-800 py-4 rounded-xl font-black text-amber-50 shadow-2xl transition-all active:scale-95 uppercase tracking-[0.2em] text-sm">
                 ⚒️ FORGER L'OBJET
               </button>
             </form>
@@ -199,20 +199,20 @@ export default function TabGrimoireCompendium({
         </div>
       )}
       
-      <form onSubmit={handleSearch} className="flex flex-col gap-2 mb-8">
+      <form onSubmit={handleSearch} className="flex flex-col gap-2 mb-10">
         <div className="flex gap-2">
-          <input type="text" placeholder="Rechercher pour distribuer..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 focus:outline-none focus:border-purple-500 text-slate-200" />
-          <button type="submit" disabled={isSearching} className="px-6 py-3 rounded-lg font-bold bg-purple-600 hover:bg-purple-500 text-white">
+          <input type="text" placeholder="Rechercher par nom..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-5 py-4 focus:outline-none focus:border-red-900/50 text-stone-300 shadow-inner font-serif" />
+          <button type="submit" disabled={isSearching} className="px-8 py-4 rounded-xl font-black bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 uppercase tracking-widest text-xs transition-all shadow-xl">
             Chercher
           </button>
         </div>
         {activeTab === 'grimoire' && (
-          <div className="flex gap-2 mt-2">
-            <select value={spellLevelFilter} onChange={e => setSpellLevelFilter(e.target.value)} className="bg-slate-900 border border-slate-700 rounded p-2 text-sm text-slate-300 focus:outline-none">
+          <div className="flex gap-3 mt-3">
+            <select value={spellLevelFilter} onChange={e => setSpellLevelFilter(e.target.value)} className="bg-stone-800 border border-stone-700 rounded-lg p-2.5 text-xs text-stone-400 focus:outline-none focus:border-amber-900/50">
               <option value="all">Tous niveaux</option>
               {[0,1,2,3,4,5,6,7,8,9].map(lvl => <option key={lvl} value={lvl}>{lvl === 0 ? 'Tour de magie (0)' : `Niveau ${lvl}`}</option>)}
             </select>
-            <select value={spellClassFilter} onChange={e => setSpellClassFilter(e.target.value)} className="bg-slate-900 border border-slate-700 rounded p-2 text-sm text-slate-300 focus:outline-none">
+            <select value={spellClassFilter} onChange={e => setSpellClassFilter(e.target.value)} className="bg-stone-800 border border-stone-700 rounded-lg p-2.5 text-xs text-stone-400 focus:outline-none focus:border-amber-900/50">
               <option value="all">Toutes classes</option>
               {['Bard', 'Cleric', 'Druid', 'Paladin', 'Ranger', 'Sorcerer', 'Warlock', 'Wizard'].map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -221,37 +221,37 @@ export default function TabGrimoireCompendium({
       </form>
       
       <div className="flex flex-col gap-4">
-        {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-slate-400">Aucun résultat.</p>}
+        {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-stone-500 italic font-serif">La bibliothèque est vide...</p>}
         {searchResults.map((res: any) => {
           const data = res.data || res;
           
-          let descText = "Équipement standard";
+          let descText = "Équipement de voyageur";
           const descSource = data.desc || data.description;
           if (Array.isArray(descSource) && descSource.length > 0) {
             descText = descSource.join(' ');
           } else if (typeof descSource === 'string' && descSource.trim() !== '') {
             descText = descSource;
           } else {
-            if (data.damage?.damage_dice) descText = `Arme : ${data.damage.damage_dice} dégâts (${data.damage.damage_type?.name || ''})`;
-            else if (data.armor_class) descText = `Armure : CA ${data.armor_class.base}`;
+            if (data.damage?.damage_dice) descText = `Frappe : ${data.damage.damage_dice} (${data.damage.damage_type?.name || ''})`;
+            else if (data.armor_class) descText = `Protection : CA ${data.armor_class.base}`;
           }
 
           return (
-            <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-purple-500 transition-colors group">
+            <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm">
               <div className="flex-1 min-w-0">
-                <h3 className={`text-lg font-bold group-hover:text-white truncate ${activeTab === 'compendium' ? getRarityColor(data.rarity?.name || res.rarity) : 'text-slate-300'}`}>
+                <h3 className={`text-xl font-bold font-serif group-hover:text-amber-50 truncate transition-colors ${activeTab === 'compendium' ? getRarityColor(data.rarity?.name || res.rarity) : 'text-amber-100'}`}>
                   {res.name}
                 </h3>
-                <div className="text-xs font-mono text-slate-500 mt-1 flex gap-3">
+                <div className="text-[10px] font-black uppercase tracking-widest text-stone-500 mt-1.5 flex gap-4">
                   {activeTab === 'compendium' ? (
-                    <><span>⚖️ {data.weight || 0} lb</span>{data.cost && <span className="text-yellow-500">💰 {data.cost.quantity} {data.cost.unit}</span>}</>
+                    <><span>⚖️ {data.weight || 0} lb</span>{data.cost && <span className="text-amber-600">💰 {data.cost.quantity} {data.cost.unit}</span>}</>
                   ) : (
-                    <span>Niveau: {data.level} | {data.casting_time}</span>
+                    <span>🔮 Niveau: {data.level} | {data.casting_time}</span>
                   )}
                 </div>
-                <div className="text-xs text-slate-600 mt-2 truncate">{descText}</div>
+                <div className="text-xs text-stone-600 mt-2.5 truncate font-serif italic leading-relaxed">{descText}</div>
               </div>
-              <span className="text-slate-500 group-hover:text-purple-400 font-black pl-4 shrink-0">➔</span>
+              <span className="text-stone-600 group-hover:text-amber-600 font-black pl-5 shrink-0 transition-colors">➔</span>
             </div>
           );
         })}

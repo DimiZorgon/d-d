@@ -55,10 +55,10 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
           container: "#dice-3d-target-isolated",
           assetPath: "/assets/",
           theme: "default",
-          themeColor: "#ff0000",
+          themeColor: "#991b1b",
           scale: 10,
-          throwForce: 8,
-          spinForce: 8,
+          throwForce: 4,
+          spinForce: 6,
           startingHeight: 15,
           width: window.innerWidth,
           height: window.innerHeight,
@@ -136,7 +136,7 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
         if (container) container.style.pointerEvents = "none";
         if (diceBoxRef.current?.clear) diceBoxRef.current.clear();
         resolve({ total: 10, rawResults: [{ value: 10 }] });
-      }, 70000);
+      }, 40000);
 
       if (diceBoxRef.current.show) diceBoxRef.current.show();
 

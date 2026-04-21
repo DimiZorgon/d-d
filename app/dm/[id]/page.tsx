@@ -741,22 +741,22 @@ function DMDashboardContent() {
   }
 };
 
-  if (loading) return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-purple-500 font-black text-2xl animate-pulse">Chargement du Donjon...</div>;
+  if (loading) return <div className="min-h-screen bg-stone-950 flex items-center justify-center text-red-700 font-black font-serif text-2xl animate-pulse uppercase tracking-[0.2em]">Chargement du Donjon...</div>;
   const activeChar = characters.find(c => c.id === activeTab);
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-200 flex overflow-hidden font-sans selection:bg-purple-500/30 relative">
-      <div className={`fixed inset-y-0 left-0 z-50 h-full w-64 bg-slate-900 shadow-2xl border-r border-slate-800 transform transition-transform duration-300 ease-in-out ${isNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
+    <main className="min-h-screen bg-stone-950 text-stone-300 flex overflow-hidden font-sans selection:bg-red-900/40 relative">
+      <div className={`fixed inset-y-0 left-0 z-50 h-full w-64 bg-stone-900 shadow-2xl border-r border-stone-800 transform transition-transform duration-300 ease-in-out ${isNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <DMSidebarNav campaign={campaign} activeTab={activeTab} setActiveTab={setActiveTab} setSearchResults={setSearchResults} characters={characters} />
       </div>
 
       <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col h-full w-full transition-all duration-300 ${isNavOpen ? "md:ml-64" : ""} ${logsOpen ? "md:mr-80" : ""}`}>
-        <header className="flex justify-between items-center mb-6 bg-slate-900/50 p-2 rounded-xl border border-slate-800 shrink-0">
+        <header className="flex justify-between items-center mb-6 bg-stone-900/90 p-2 rounded-xl border border-stone-800 shrink-0 shadow-lg backdrop-blur-md">
           <div className="flex gap-2">
-            <button onClick={() => setIsNavOpen(!isNavOpen)} className="bg-slate-800 text-slate-300 px-4 py-2 rounded-lg font-bold">☰ {isNavOpen ? "Fermer" : "Menu"}</button>
-            <a href="/dashboard" className="md:hidden bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg font-bold transition-colors">🏠 Auberge</a>
+            <button onClick={() => setIsNavOpen(!isNavOpen)} className="bg-stone-800 border border-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold shadow-md transition-all hover:bg-stone-700">☰ {isNavOpen ? "Fermer" : "Menu"}</button>
+            <a href="/dashboard" className="md:hidden bg-stone-800 border border-stone-700 hover:bg-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold transition-all shadow-md">🏠 Auberge</a>
           </div>
-          <button onClick={() => setLogsOpen(!logsOpen)} className="bg-purple-900/50 text-purple-300 px-4 py-2 rounded-lg font-bold">📜 Journal</button>
+          <button onClick={() => setLogsOpen(!logsOpen)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-lg uppercase text-xs tracking-widest">📜 Journal</button>
         </header>
 
         {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster} toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}

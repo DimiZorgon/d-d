@@ -40,13 +40,14 @@ const getScaledDamage = (spell: any, characterLevel: number, slotLevel: number) 
   return slotLevelMap ? slotLevelMap[slotLevel] : null;
 };
 
-const getRarityColor = (rarity: string) => {
-  const r = rarity?.toLowerCase() || "";
-  if (r.includes("uncommon") || r.includes("peu commun")) return "text-emerald-400";
-  if (r.includes("very rare") || r.includes("très rare")) return "text-purple-400";
-  if (r.includes("rare")) return "text-blue-400";
-  if (r.includes("legendary") || r.includes("légendaire")) return "text-orange-500 font-black drop-shadow-[0_0_5px_rgba(249,115,22,0.5)]";
-  return "text-slate-300"; // Commun / Défaut
+const getRarityColor = (r: string) => {
+  if (!r) return "text-stone-400";
+  r = r.toLowerCase();
+  if (r.includes("legendary") || r.includes("legendaire")) return "text-red-500 font-black animate-pulse";
+  if (r.includes("very rare") || r.includes("tres rare")) return "text-amber-500 font-bold";
+  if (r.includes("rare")) return "text-amber-400";
+  if (r.includes("uncommon") || r.includes("peu commun")) return "text-stone-300";
+  return "text-stone-400"; // Commun / Défaut
 };
 
 /**
@@ -194,46 +195,46 @@ export default function CharacterSheetTab({
   // ECRAN DE MORT
   if (hp?.current <= 0) {
     return (
-      <div className="bg-black p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
+      <div className="bg-stone-950 p-6 rounded-xl shadow-2xl border-2 border-red-900 h-fit animate-in fade-in relative overflow-hidden">
         <div className="absolute inset-0 bg-red-900/20 pointer-events-none z-0 animate-pulse"></div>
         <header className="border-b border-red-900/50 pb-4 mb-6 flex justify-between items-end relative z-10">
           <div>
-            <h1 className="text-3xl font-bold text-red-700">{name}</h1>
-            <p className="text-slate-500 font-bold">{characterClass} - Niv {level}</p>
+            <h1 className="text-3xl font-bold font-serif text-red-700">{name}</h1>
+            <p className="text-stone-400 font-bold">{characterClass} - Niv {level}</p>
           </div>
           <div className="text-right">
             <p className="text-4xl font-mono font-black text-red-600">0 <span className="text-xl text-red-900">/ {hp?.max}</span></p>
           </div>
         </header>
       <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center shadow-inner">
-          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Classe d'Armure</span>
-          <p className="text-4xl font-black text-white mt-1">
+        <div className="bg-stone-900/80 border border-stone-800 backdrop-blur-md rounded-xl p-4 text-center shadow-inner">
+          <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">Classe d'Armure</span>
+          <p className="text-4xl font-black text-amber-100 mt-1">
             {calculateArmorClass(safeStats.dex, inventory.filter((i: any) => i.isEquipped))}
           </p>
         </div>
-        <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center shadow-inner">
-          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Initiative</span>
-          <p className="text-4xl font-black text-white mt-1">
+        <div className="bg-stone-900/80 border border-stone-800 backdrop-blur-md rounded-xl p-4 text-center shadow-inner">
+          <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">Initiative</span>
+          <p className="text-4xl font-black text-amber-100 mt-1">
             {calculateModifier(safeStats.dex) >= 0 ? `+${calculateModifier(safeStats.dex)}` : calculateModifier(safeStats.dex)}
           </p>
         </div>
-        <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 text-center shadow-inner">
-          <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Vitesse</span>
-          <p className="text-4xl font-black text-white mt-1">
-            {useCharacterStore.getState().details?.speed || 30} <span className="text-lg text-slate-500">ft</span>
+        <div className="bg-stone-900/80 border border-stone-800 backdrop-blur-md rounded-xl p-4 text-center shadow-inner">
+          <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">Vitesse</span>
+          <p className="text-4xl font-black text-amber-100 mt-1">
+            {useCharacterStore.getState().details?.speed || 30} <span className="text-lg text-stone-400">ft</span>
           </p>
         </div>
       </div>
 
-        <div className="relative z-10 flex flex-col items-center justify-center p-8 bg-black/60 rounded-xl border border-red-900/50 backdrop-blur-sm mt-4">
-          <h2 className="text-4xl font-black text-red-600 mb-2">INCONSCIENT</h2>
+        <div className="relative z-10 flex flex-col items-center justify-center p-8 bg-stone-950/60 rounded-xl border border-red-900/50 backdrop-blur-sm mt-4">
+          <h2 className="text-4xl font-black font-serif text-red-600 mb-2">INCONSCIENT</h2>
           <div className="flex gap-12 mb-8">
             <div className="flex flex-col items-center gap-2">
               <span className="text-green-500 font-bold text-sm">Succès</span>
               <div className="flex gap-3">
                 {[1, 2, 3].map(i => (
-                  <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.successes >= i ? 'bg-green-500 border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]' : 'bg-slate-900 border-green-900'}`}></div>
+                  <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.successes >= i ? 'bg-green-500 border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.8)]' : 'bg-stone-900 border-green-900'}`}></div>
                 ))}
               </div>
             </div>
@@ -241,7 +242,7 @@ export default function CharacterSheetTab({
               <span className="text-red-500 font-bold text-sm">Échecs</span>
               <div className="flex gap-3">
                 {[1, 2, 3].map(i => (
-                  <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.failures >= i ? 'bg-red-500 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]' : 'bg-slate-900 border-red-900'}`}></div>
+                  <div key={i} className={`w-8 h-8 rounded-full border-2 ${deathSaves.failures >= i ? 'bg-red-500 border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]' : 'bg-stone-900 border-red-900'}`}></div>
                 ))}
               </div>
             </div>
@@ -255,7 +256,7 @@ export default function CharacterSheetTab({
             <button
               onClick={handleDeathSaveClick}
               disabled={campaign?.in_combat && (!isMyTurn || hasAttacked)}
-              className={`font-black px-8 py-4 rounded-xl text-xl transition-all ${campaign?.in_combat && hasAttacked ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-red-700 hover:bg-red-600 text-white active:scale-95'}`}
+              className={`font-black px-8 py-4 rounded-xl text-xl transition-all ${campaign?.in_combat && hasAttacked ? 'bg-stone-800 text-stone-600 cursor-not-allowed border border-stone-700' : 'bg-red-700 hover:bg-red-600 text-white active:scale-95 shadow-[0_0_20px_rgba(185,28,28,0.4)]'}`}
             >
               LANCER LE JET DE MORT
             </button>
@@ -267,10 +268,10 @@ export default function CharacterSheetTab({
 
   // ECRAN CLASSIQUE (VIVANT)
   return (
-    <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in">
-      <header className="border-b border-slate-600 pb-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div className="bg-stone-900/90 p-6 rounded-xl shadow-[0_0_15px_rgba(217,119,6,0.1)] border border-stone-800 h-fit animate-in fade-in backdrop-blur-md">
+      <header className="border-b border-stone-800 pb-4 mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
         <div className="flex items-center gap-4">
-          <div className="relative group w-20 h-20 rounded-full border-2 border-slate-600 overflow-hidden bg-slate-900 shrink-0">
+          <div className="relative group w-20 h-20 rounded-full border-2 border-stone-700 overflow-hidden bg-stone-950 shrink-0">
             {useCharacterStore.getState().avatarUrl ? (
                <img src={useCharacterStore.getState().avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
             ) : (
@@ -300,8 +301,8 @@ export default function CharacterSheetTab({
           <div className="flex flex-col">
             {isEditing ? (
               <div className="flex flex-col gap-2">
-                <input value={editName} onChange={e=>setEditName(e.target.value)} className="bg-slate-900 text-white font-bold px-2 py-1 rounded border border-slate-600" />
-                <input value={editBg} onChange={e=>setEditBg(e.target.value)} className="bg-slate-900 text-slate-400 px-2 py-1 rounded border border-slate-600 text-sm" placeholder="Historique..." />
+                <input value={editName} onChange={e=>setEditName(e.target.value)} className="bg-stone-950 text-amber-100 font-bold px-2 py-1 rounded border border-stone-800" />
+                <input value={editBg} onChange={e=>setEditBg(e.target.value)} className="bg-stone-950 text-stone-400 px-2 py-1 rounded border border-stone-800 text-sm" placeholder="Historique..." />
                 <button 
                   onClick={async () => {
                     await useCharacterStore.getState().updateProfile({ name: editName, background: editBg });
@@ -315,23 +316,23 @@ export default function CharacterSheetTab({
             ) : (
               <>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-3xl font-bold text-red-500">{name}</h1>
-                  <button onClick={() => setIsEditing(true)} className="text-slate-500 hover:text-white text-sm" title="Modifier le profil">✏️</button>
+                  <h1 className="text-3xl font-bold font-serif text-red-500">{name}</h1>
+                  <button onClick={() => setIsEditing(true)} className="text-stone-500 hover:text-amber-100 text-sm" title="Modifier le profil">✏️</button>
                 </div>
                 <div className="flex items-center gap-6 mt-1">
-                  <p className="text-slate-400 font-bold">{useCharacterStore.getState().details?.background || 'Aventurier'} • {characterClass} - Niv {level}</p>
+                  <p className="text-stone-400 font-bold">{useCharacterStore.getState().details?.background || 'Aventurier'} • {characterClass} - Niv {level}</p>
                   
                   <div className="flex flex-col w-32 md:w-48 relative">
-                    <div className="w-full bg-slate-900 rounded-full h-2.5 overflow-hidden border border-slate-700 shadow-inner mb-1">
+                    <div className="w-full bg-stone-950 rounded-full h-2.5 overflow-hidden border border-stone-800 shadow-inner mb-1">
                       <div 
-                        className="bg-blue-500 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(59,130,246,0.8)]" 
+                        className="bg-amber-600 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(217,119,6,0.8)]" 
                         style={{ width: `${Math.min(100, Math.max(0, ((xp - prevXpThreshold) / (nextXpThreshold - prevXpThreshold)) * 100))}%` }}
                       ></div>
                     </div>
                     {canLevelUp && (
                       <button 
                         onClick={triggerLevelUpModal}
-                        className="w-full mt-1 bg-yellow-500 hover:bg-yellow-400 text-slate-900 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
+                        className="w-full mt-1 bg-amber-500 hover:bg-amber-400 text-stone-950 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors"
                       >
                         ⭐ Niveau {level + 1} !
                       </button>
@@ -343,11 +344,11 @@ export default function CharacterSheetTab({
           </div>
         </div>
 
-        <div className="flex bg-slate-900/80 rounded-lg border border-slate-700 p-2 gap-3 shadow-inner relative mt-4 md:mt-0">
+        <div className="flex bg-stone-950/80 rounded-lg border border-stone-800 p-2 gap-3 shadow-inner relative mt-4 md:mt-0 backdrop-blur-sm">
           {(['pc', 'pa', 'pe', 'po', 'pp'] as (keyof Currency)[]).map((coin) => (
             <div key={coin} className="flex flex-col items-center">
-              <span className={`text-[10px] font-black uppercase ${coin==='po'?'text-yellow-400':coin==='pp'?'text-slate-100':coin==='pa'?'text-slate-300':coin==='pe'?'text-blue-200':'text-orange-400'}`}>{coin}</span>
-              <span className="w-10 bg-transparent text-center font-mono text-sm text-slate-200 block py-0.5">{currency?.[coin] || 0}</span>
+              <span className={`text-[10px] font-black uppercase ${coin==='po'?'text-amber-500':coin==='pp'?'text-stone-100':coin==='pa'?'text-stone-300':coin==='pe'?'text-stone-500 opacity-60':'text-orange-900'}`}>{coin}</span>
+              <span className="w-10 bg-transparent text-center font-mono text-sm text-stone-200 block py-0.5">{currency?.[coin] || 0}</span>
             </div>
           ))}
         </div>
@@ -355,7 +356,7 @@ export default function CharacterSheetTab({
 
       {/* BOUTON SE PRÉCIPITER (DASH) */}
       {campaign?.in_combat && isMyTurn && !hasAttacked && condFlags.canAct && (
-        <button onClick={handleDash} className="w-full bg-sky-600 hover:bg-sky-500 text-white font-black py-3 rounded-lg shadow-[0_0_15px_rgba(2,132,199,0.5)] mb-6 border-2 border-sky-400 transition-all active:scale-95 flex items-center justify-center gap-2">
+        <button onClick={handleDash} className="w-full bg-red-900 border-2 border-red-950 hover:bg-red-800 text-amber-50 font-black py-3 rounded-lg shadow-[0_0_15px_rgba(153,27,27,0.4)] mb-6 transition-all active:scale-95 flex items-center justify-center gap-2">
           <span className="text-xl">💨</span> SE PRÉCIPITER (DASH) - Doubler le déplacement
         </button>
       )}
@@ -364,13 +365,13 @@ export default function CharacterSheetTab({
       {resources && resources.length > 0 && (
         <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-3">
           {resources.map((res: any) => (
-            <div key={res.id} className="bg-slate-900 p-3 rounded-lg border border-blue-900/30 flex justify-between items-center">
+            <div key={res.id} className="bg-stone-950 p-3 rounded-lg border border-amber-900/30 shadow-inner flex justify-between items-center">
               <div>
-                <p className="text-[10px] text-blue-400 font-bold uppercase mb-1">Recharge : Repos {res.recharge === 'short' ? 'Court/Long' : 'Long'}</p>
-                <span className="text-sm font-bold text-slate-300">{res.name}</span>
+                <p className="text-[10px] text-amber-500 font-bold uppercase mb-1">Recharge : Repos {res.recharge === 'short' ? 'Court/Long' : 'Long'}</p>
+                <span className="text-sm font-bold text-stone-300">{res.name}</span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-white font-mono text-xl">{res.current} <span className="text-slate-500 text-sm">/ {res.max}</span></span>
+                <span className="text-amber-100 font-mono text-xl">{res.current} <span className="text-stone-500 text-sm">/ {res.max}</span></span>
                 <button 
                   onClick={async () => {
                     useResource(res.id);
@@ -402,7 +403,7 @@ export default function CharacterSheetTab({
                     addDiceLog(`⚡ utilise : ${res.name}. ${res.description || ''}${logAddon}`);
                   }}
                   disabled={res.current <= 0 || (campaign?.in_combat && !isMyTurn)}
-                  className={`text-[10px] font-black px-3 py-1.5 rounded shadow transition-all ${res.current <= 0 || (campaign?.in_combat && !isMyTurn) ? 'bg-slate-800 text-slate-600 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-500 text-white'}`}
+                  className={`text-[10px] font-black px-3 py-1.5 rounded shadow transition-all ${res.current <= 0 || (campaign?.in_combat && !isMyTurn) ? 'bg-stone-800 text-stone-600 cursor-not-allowed' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50'}`}
                 >
                   UTILISER
                 </button>
@@ -414,10 +415,10 @@ export default function CharacterSheetTab({
 
       {/* PV + REPOS */}
       <section className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-slate-700 p-4 rounded-lg flex justify-between items-center border border-slate-600 shadow-inner">
+        <div className="bg-stone-950 p-4 rounded-lg flex justify-between items-center border border-stone-800 shadow-inner">
           <div className="text-right flex-1">
             <p className={`text-4xl font-mono font-black ${(hp?.current || 0) <= (hp?.max || 1)/4 ? 'text-red-500 animate-pulse' : 'text-green-400'}`}>
-              {hp?.current || 0} <span className="text-xl text-slate-500">/ {hp?.max || 0}</span>
+              {hp?.current || 0} <span className="text-xl text-stone-500">/ {hp?.max || 0}</span>
             </p>
           </div>
         </div>
@@ -436,7 +437,7 @@ export default function CharacterSheetTab({
                 });
               }
             }} 
-            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat || (hitDice?.current || 0) <= 0 ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-amber-700 hover:bg-amber-600 border-amber-500/30'}`}
+            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat || (hitDice?.current || 0) <= 0 ? 'bg-stone-800 border-stone-800 text-stone-600 cursor-not-allowed' : 'bg-stone-800 border-stone-700 hover:border-amber-700 text-stone-300'}`}
           >
             <span className="font-black text-sm">REPOS COURT</span>
             <span className="text-[10px] opacity-80">Dés : {hitDice?.current || 0}/{hitDice?.max || 1}</span>
@@ -451,7 +452,7 @@ export default function CharacterSheetTab({
                 message: `🌙 [${name}] prend un Repos Long, Santé et Sorts restaurés ! (PV : ${hp?.max || 0}/${hp?.max || 0})`
               });
             }} 
-            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat ? 'bg-slate-800 border-slate-700 text-slate-600 cursor-not-allowed' : 'bg-indigo-700 hover:bg-indigo-600 border-indigo-500/30'}`}
+            className={`flex-1 flex flex-col items-center justify-center py-2 rounded-lg shadow-lg border transition-all ${campaign?.in_combat ? 'bg-stone-800 border-stone-800 text-stone-600 cursor-not-allowed' : 'bg-stone-800 border-stone-700 hover:border-amber-700 text-stone-300'}`}
           >
             <span className="font-black text-sm">REPOS LONG</span>
             <span className="text-[10px] opacity-80">Restauration totale</span>
@@ -461,13 +462,13 @@ export default function CharacterSheetTab({
       </section>
 
       {/* CONDITIONS */}
-      <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700 mb-8 relative">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-3 border-b border-slate-600 pb-2">
-          <h2 className="text-xl font-bold text-sky-400">États & Conditions</h2>
+      <section className="bg-stone-950/80 p-4 rounded-lg border border-stone-800 mb-8 relative backdrop-blur-md shadow-inner">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-3 border-b border-stone-800 pb-2">
+          <h2 className="text-xl font-bold font-serif text-amber-400">États & Conditions</h2>
           <div className="flex gap-2">
             <select
               id="conditionSelect"
-              className="bg-slate-950 border border-slate-600 text-slate-300 text-xs rounded p-1"
+              className="bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-1"
             >
               <option value="">-- Ajouter --</option>
               {Object.values(CONDITIONS_DB).map((c: any) => (
@@ -482,7 +483,7 @@ export default function CharacterSheetTab({
                 handleAddCondition(select.value);
                 select.value = "";
               }}
-              className="bg-sky-700 hover:bg-sky-600 text-white text-[10px] font-black px-2 py-1 rounded"
+              className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 text-[10px] font-black px-2 py-1 rounded"
             >
               APPLIQUER
             </button>
@@ -497,13 +498,13 @@ export default function CharacterSheetTab({
             {(condFlags.autoFailStr || condFlags.autoFailDex) && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">💀 Échec auto {condFlags.autoFailStr ? 'FOR' : ''}{condFlags.autoFailStr && condFlags.autoFailDex ? '/' : ''}{condFlags.autoFailDex ? 'DEX' : ''}</span>}
             {condFlags.attackersHaveAdvantage && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-yellow-950 border border-yellow-700 text-yellow-300">⚔️ Attaquants avantagés</span>}
             {condFlags.critVulnerability && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-purple-950 border border-purple-700 text-purple-300">🎯 Vulnerable aux critiques</span>}
-            {condFlags.speedMultiplier < 1 && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-slate-700 border border-slate-500 text-slate-300">🐌 Vitesse {condFlags.speedMultiplier === 0 ? '×0' : '×½'}</span>}
+            {condFlags.speedMultiplier < 1 && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-stone-950 border border-stone-800 text-stone-500">🐌 Vitesse {condFlags.speedMultiplier === 0 ? '×0' : '×½'}</span>}
           </div>
         )}
 
         <div className="flex flex-wrap gap-2">
           {(!activeConditions || activeConditions.length === 0) ? (
-            <span className="text-slate-500 text-sm italic">Aucune condition active.</span>
+            <span className="text-stone-500 text-sm italic">Aucune condition active.</span>
           ) : (
             activeConditions.map((cond: any, idx: number) => {
               const def = CONDITIONS_DB[cond.id];
@@ -514,13 +515,13 @@ export default function CharacterSheetTab({
                 <div 
                   key={idx} 
                   onClick={() => setSelectedCondDesc(selectedCondDesc === cond.id ? null : cond.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm shadow-sm cursor-help transition-all border ${selectedCondDesc === cond.id ? 'bg-sky-600 border-sky-400 text-white' : 'bg-slate-800 border-sky-900/50 text-sky-200 hover:border-sky-500'}`}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm shadow-sm cursor-help transition-all border ${selectedCondDesc === cond.id ? 'bg-amber-900/50 border-amber-600 text-amber-100' : 'bg-stone-900 border-amber-900/50 text-amber-400 hover:border-amber-500'}`}
                 >
                   <span className="text-base leading-none">{def.icon}</span>
                   <span className="font-bold">{cond.name}</span>
-                  {remaining !== null && <span className={`text-[9px] font-mono font-black px-1 py-0.5 rounded ${isExpiring ? 'bg-red-700 text-white' : 'bg-slate-700 text-slate-300'}`}>{remaining}R</span>}
-                  {remaining === null && <span className="text-[9px] text-slate-500">∞</span>}
-                  <button onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }} className="text-slate-400 hover:text-red-400 ml-1 font-black leading-none">×</button>
+                  {remaining !== null && <span className={`text-[9px] font-mono font-black px-1 py-0.5 rounded ${isExpiring ? 'bg-red-700 text-white' : 'bg-stone-950 text-stone-500'}`}>{remaining}R</span>}
+                  {remaining === null && <span className="text-[9px] text-stone-600">∞</span>}
+                  <button onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }} className="text-stone-500 hover:text-red-500 ml-1 font-black leading-none">×</button>
                 </div>
               );
             })
@@ -533,9 +534,9 @@ export default function CharacterSheetTab({
           if (!def) return null;
           const remaining = cond ? getRemainingRounds(cond, currentRound) : null;
           return (
-            <div className="mt-4 p-3 bg-sky-950/40 border border-sky-800 rounded-lg text-xs text-sky-100 animate-in slide-in-from-top-1">
-              <p className="font-bold text-sky-300 mb-1">{def.icon} {def.name}{remaining !== null ? ` — ${remaining} round(s) restant(s)` : ' — Permanent'}</p>
-              <p className="leading-relaxed">{def.description}</p>
+            <div className="mt-4 p-4 bg-stone-950/80 border border-amber-900/40 rounded-xl text-xs text-stone-300 animate-in slide-in-from-top-2 shadow-2xl backdrop-blur-md">
+              <p className="font-black text-amber-500 mb-2 font-serif uppercase tracking-widest">{def.icon} {def.name}{remaining !== null ? ` — ${remaining} round(s) restant(s)` : ' — Effet Permanent'}</p>
+              <p className="leading-relaxed italic">{def.description}</p>
             </div>
           );
         })()}
@@ -545,8 +546,8 @@ export default function CharacterSheetTab({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         
         {/* SAC À DOS */}
-        <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
-          <h2 className="text-xl font-bold text-amber-500 border-b border-slate-600 pb-2 mb-4">Sac à Dos</h2>
+        <section className="bg-stone-950/80 p-4 rounded-lg border border-stone-800 backdrop-blur-md shadow-inner">
+          <h2 className="text-xl font-bold font-serif text-amber-500 border-b border-stone-800 pb-2 mb-4">Sac à Dos</h2>
           <div className="flex flex-col gap-1">
             {inventory.map((item: any) => {
               const itemData = item.data || item;
@@ -573,10 +574,10 @@ export default function CharacterSheetTab({
               const versatileDice = itemData.two_handed_damage?.damage_dice || (itemData.damage?.damage_dice === "1d8" ? "1d10" : "1d8");
 
               return (
-                <div key={item.id} className={`flex flex-col gap-1 p-1.5 rounded bg-slate-800 border ${item.isEquipped ? 'border-red-500/50' : 'border-slate-600'}`}>
+                <div key={item.id} className={`flex flex-col gap-1 p-1.5 rounded bg-stone-900 border ${item.isEquipped ? 'border-amber-900/50 shadow-[0_0_10px_rgba(153,27,27,0.2)]' : 'border-stone-800'}`}>
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-2">
-                      <button onClick={async () => { toggleEquip(item.id); }} className={`w-5 h-5 flex items-center justify-center shrink-0 rounded border text-xs ${item.isEquipped ? 'bg-red-600 border-red-600 text-white' : 'border-slate-500 text-transparent'}`}>⚔️</button>
+                      <button onClick={async () => { toggleEquip(item.id); }} className={`w-5 h-5 flex items-center justify-center shrink-0 rounded border text-xs ${item.isEquipped ? 'bg-red-900 border-red-950 text-amber-100 shadow-[0_0_10px_rgba(153,27,27,0.4)]' : 'bg-stone-950 border-stone-800 text-transparent'}`}>⚔️</button>
                       <div className="shrink-0 opacity-80">{icon}</div>
                       <span onClick={() => setSelectedDetail(item)} className={`cursor-pointer hover:underline text-sm font-bold truncate max-w-[120px] md:max-w-none ${getRarityColor(item.data?.rarity?.name || item.rarity)}`}>
                         {item.name}
@@ -584,7 +585,7 @@ export default function CharacterSheetTab({
                     </div>
                     
                     <div className="flex items-center gap-2 shrink-0">
-                      <button onClick={() => shareToChat(item.name, "🎒", descText || "Un objet d'inventaire.")} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager les infos dans le chat">📢</button>
+                      <button onClick={() => shareToChat(item.name, "🎒", descText || "Un objet d'inventaire.")} className="text-stone-400 hover:text-amber-100 bg-stone-800 hover:bg-stone-700 p-1 rounded" title="Partager les infos dans le chat">📢</button>
 
                       {/* --- 1. LES ARMES CLASSIQUES --- */}
                       {item.isEquipped && itemData.damage && campaign?.in_combat && !specialRule && (
@@ -592,7 +593,7 @@ export default function CharacterSheetTab({
                           <button 
                             onClick={() => handleWeaponAttack(item)} 
                             disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange} 
-                            className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700' : outOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-600 hover:bg-red-500 text-white animate-pulse'}`}
+                            className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-stone-950 text-stone-600 cursor-not-allowed border border-stone-800' : outOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)] animate-pulse'}`}
                           >
                             {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
                           </button>
@@ -671,11 +672,11 @@ export default function CharacterSheetTab({
                         </button>
                       )}
 
-                      <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-slate-500 hover:text-red-500 font-bold px-1 ml-1">×</button>
+                      <button onClick={async () => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-stone-600 hover:text-red-700 font-black px-1 ml-1 transition-colors">×</button>
                     </div>
                   </div>
-                  <div className="pl-10 text-[10px] text-slate-400 italic line-clamp-1">
-                    {item.data?.desc ? item.data.desc[0] : (item.data?.damage?.damage_dice ? `Arme : ${item.data.damage.damage_dice} dégâts` : (item.description?.[0] || "Équipement standard"))}
+                  <div className="pl-10 text-[10px] text-stone-500 italic line-clamp-1">
+                    {item.data?.desc ? item.data.desc[0] : (item.data?.damage?.damage_dice ? `Arme : ${item.data.damage.damage_dice} dégâts` : (item.description?.[0] || "Équipement de voyage"))}
                   </div>
                 </div>
               );
@@ -684,19 +685,19 @@ export default function CharacterSheetTab({
         </section>
 
         {/* SORTS */}
-        <section className="bg-slate-900/50 p-4 rounded-lg border border-slate-700">
-          <h2 className="text-xl font-bold text-purple-400 border-b border-slate-600 pb-2 mb-3">Sorts</h2>
+        <section className="bg-stone-950/80 p-4 rounded-lg border border-stone-800 backdrop-blur-md shadow-inner">
+          <h2 className="text-xl font-bold font-serif text-red-400 border-b border-stone-800 pb-2 mb-3">Sorts</h2>
 
           {spellSlots && Object.keys(spellSlots).length > 0 && (
-            <div className="mb-4 p-2 bg-slate-950/60 rounded-lg border border-purple-900/40">
+            <div className="mb-4 p-2 bg-stone-950/60 rounded-lg border border-red-900/40">
               <div className="flex flex-wrap gap-2">
                 {Object.entries(spellSlots)
                   .filter(([, slot]: any) => slot.max > 0)
                   .sort(([a], [b]) => parseInt(a) - parseInt(b))
                   .map(([lvl, slot]: any) => (
-                    <div key={lvl} className="flex flex-col items-center bg-slate-800 border border-purple-900/50 rounded-lg px-2 py-1 min-w-[40px]">
-                      <span className="text-[9px] text-purple-400 font-black uppercase mb-1">Niv {lvl}</span>
-                      <span className={`text-xs font-mono font-bold ${slot.current === 0 ? 'text-red-400' : 'text-slate-200'}`}>
+                    <div key={lvl} className="flex flex-col items-center bg-stone-900 border border-red-900/50 rounded-lg px-2 py-1 min-w-[40px]">
+                      <span className="text-[9px] text-red-400 font-black uppercase mb-1">Niv {lvl}</span>
+                      <span className={`text-xs font-mono font-bold ${slot.current === 0 ? 'text-red-500' : 'text-amber-100'}`}>
                         {slot.current}/{slot.max}
                       </span>
                     </div>
@@ -737,17 +738,17 @@ export default function CharacterSheetTab({
               const hasSpellAdv = finalSpellCondition !== 'normal';
 
               return (
-                <div key={spell.id} className={`flex flex-col p-1.5 rounded border bg-slate-800 transition-all ${isLevelTooHigh ? 'border-red-900/50 opacity-40' : 'border-slate-600'}`}>
+                <div key={spell.id} className={`flex flex-col p-1.5 rounded border bg-stone-900 transition-all ${isLevelTooHigh ? 'border-red-900/50 opacity-40' : 'border-stone-800'}`}>
                   <div className="flex justify-between items-center w-full">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
-                          spellData.level === 0 ? 'bg-slate-700 text-slate-400' : 'bg-purple-900/50 text-purple-300'
+                          spellData.level === 0 ? 'bg-stone-800 text-stone-400' : 'bg-red-900/50 text-amber-100'
                         }`}>
                           {spellData.level === 0 ? 'Tour' : `L${spellData.level}`}
                         </span>
                         <div className="shrink-0 opacity-90">{getSpellIcon(spell, "w-4 h-4 text-xs")}</div>
-                        <span onClick={() => setSelectedDetail(spell)} className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-slate-500' : 'text-slate-300 hover:text-purple-400'}`}>
+                        <span onClick={() => setSelectedDetail(spell)} className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-stone-500' : 'text-stone-300 hover:text-red-400'}`}>
                           {spell.name}
                         </span>
                       </div>
@@ -755,7 +756,7 @@ export default function CharacterSheetTab({
 
                     <div className="flex items-center gap-2 flex-wrap justify-end">
                       {spellData.level > 0 && availableSlots.length > 0 && !isBlocked && (
-                        <select id={`slot-select-${spell.id}`} className="bg-slate-900 border border-purple-700/50 text-purple-300 text-[10px] rounded px-1 py-0.5 outline-none font-bold cursor-pointer" defaultValue={availableSlots[0]}>
+                        <select id={`slot-select-${spell.id}`} className="bg-stone-950 border border-red-900/50 text-amber-100 text-[10px] rounded px-1 py-0.5 outline-none font-bold cursor-pointer" defaultValue={availableSlots[0]}>
                           {availableSlots.map((slotLvl) => (
                             <option key={slotLvl} value={slotLvl}>Slot {slotLvl}</option>
                           ))}
@@ -763,7 +764,7 @@ export default function CharacterSheetTab({
                       )}
 
                       {/* BOUTON PARTAGER */}
-                      <button onClick={() => shareToChat(spell.name, "✨", spellDescText || "Un sortilège magique.")} className="text-slate-400 hover:text-white bg-slate-700 hover:bg-slate-600 p-1 rounded" title="Partager dans le chat">📢</button>
+                      <button onClick={() => shareToChat(spell.name, "✨", spellDescText || "Un sortilège magique.")} className="text-stone-400 hover:text-amber-100 bg-stone-800 hover:bg-stone-700 p-1 rounded" title="Partager dans le chat">📢</button>
 
                       {isCombatSpell && campaign?.in_combat && !isCombatLocked && (
                         <button
@@ -1021,8 +1022,8 @@ export default function CharacterSheetTab({
                           disabled={!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct || spellOutOfRange}
                           className={`text-[10px] font-black px-2 py-1 rounded shadow ${
                             (!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct)
-                              ? 'bg-slate-800 text-slate-600 cursor-not-allowed border border-slate-700'
-                              : spellOutOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-500 text-white animate-pulse'
+                              ? 'bg-stone-950 text-stone-600 cursor-not-allowed border border-stone-800'
+                              : spellOutOfRange ? 'bg-red-950/50 text-red-500 border border-red-900 cursor-not-allowed' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)] animate-pulse'
                           }`}
                           title={!condFlags.canAct ? 'Actions bloquées' : spellOutOfRange ? 'Cible hors de portée' : undefined}
                         >
@@ -1038,16 +1039,16 @@ export default function CharacterSheetTab({
                             castSpell(spell, chosenSlot);
                           }}
                           disabled={isCombatLocked || isBlocked}
-                          className={`text-[10px] font-bold px-2 py-1 rounded text-white shadow ${
+                          className={`text-[10px] font-bold px-2 py-1 rounded text-amber-50 shadow ${
                             isCombatLocked || isBlocked
-                              ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                              : 'bg-purple-600 hover:bg-purple-500'
+                              ? 'bg-stone-800 text-stone-500 cursor-not-allowed border border-stone-700'
+                              : 'bg-red-900 border border-red-950 hover:bg-red-800'
                           }`}
                         >
                           Lancer
                         </button>
                       )}
-                      <button onClick={async () => { if (window.confirm(`Oublier [${spell.name}] ?`)) removeSpell(spell.id); }} className="text-slate-500 hover:text-red-500 font-bold px-1 ml-1">×</button>
+                      <button onClick={async () => { if (window.confirm(`Oublier [${spell.name}] ?`)) removeSpell(spell.id); }} className="text-stone-600 hover:text-red-600 font-black px-1 ml-1 transition-colors">×</button>
                     </div>
                   </div>
                 </div>
@@ -1059,7 +1060,7 @@ export default function CharacterSheetTab({
 
       {/* CARTE INTÉGRÉE ICI (SOUS LES SORTS) */}
       {campaign?.id && (
-        <div className="h-[500px] md:h-[600px] mb-8 relative rounded-xl overflow-hidden border border-slate-700 shadow-2xl">
+        <div className="h-[500px] md:h-[600px] mb-8 relative rounded-xl overflow-hidden border border-stone-800 shadow-2xl shadow-stone-950/50">
           <MapTab campaign={campaign} playerId={id || ""} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />
         </div>
       )}
@@ -1074,10 +1075,10 @@ export default function CharacterSheetTab({
             const adv = finalCond !== 'normal';
 
             return (
-              <div key={statName} className={`bg-slate-700 p-2 md:p-4 rounded-lg text-center border transition-all ${
-                adv ? finalCond === 'avantage' ? 'border-green-500/60' : 'border-red-500/60' : 'border-slate-600'
+              <div key={statName} className={`bg-stone-800/50 p-2 md:p-4 rounded-lg text-center border transition-all ${
+                adv ? finalCond === 'avantage' ? 'border-amber-500/60' : 'border-red-500/60' : 'border-stone-800 shadow-inner'
               }`}>
-                <h3 className="uppercase font-bold text-slate-400 mb-1 text-xs md:text-base">{statName}</h3>
+                <h3 className="uppercase font-bold font-serif text-stone-400 mb-1 text-xs md:text-base">{statName}</h3>
                 {adv && (
                   <p className={`text-[9px] font-black uppercase mb-0.5 ${finalCond === 'avantage' ? 'text-green-400' : 'text-red-400'}`}>
                     {finalCond === 'avantage' ? '▲ AVT' : '▼ DES'}
@@ -1101,7 +1102,7 @@ export default function CharacterSheetTab({
                     addDiceLog(`${statName.toUpperCase()} : ${rollLog} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}${finalCond !== 'normal' ? ` (${finalCond})` : ''}`);
                     setRollCondition('normal');
                   }}
-                  className="text-2xl md:text-4xl font-black text-slate-100 mb-2 hover:text-blue-400 cursor-pointer"
+                  className="text-2xl md:text-4xl font-black text-amber-100 mb-2 hover:text-amber-400 cursor-pointer"
                 >
                   {modifier >= 0 ? `+${modifier}` : modifier}
                 </button>

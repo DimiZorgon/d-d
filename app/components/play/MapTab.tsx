@@ -174,7 +174,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
 
   const handlePing = (x: number, y: number) => {
     const pingId = Date.now().toString() + Math.random().toString();
-    const color = 'bg-blue-500'; 
+    const color = 'bg-red-500'; 
     const payload = { x, y, id: pingId, color };
 
     setPings((prev) => [...prev, payload]);
@@ -399,17 +399,17 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
   const activeMaxCases = activeTokenInfo ? getSpeedInCases(activeTokenInfo) : 0;
 
   return (
-    <div className="bg-slate-900 border border-slate-700 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative">
-      <div className="p-3 bg-slate-800 border-b border-slate-700 flex justify-between items-center shadow-md z-10 shrink-0">
-        <h2 className="text-lg font-black text-blue-400 uppercase tracking-widest flex items-center gap-2">
+    <div className="bg-stone-900/40 border border-stone-800 rounded-2xl flex flex-col h-full overflow-hidden animate-in fade-in relative backdrop-blur-md shadow-2xl">
+      <div className="p-4 bg-stone-900/50 border-b border-stone-800 flex justify-between items-center shadow-md z-10 shrink-0">
+        <h2 className="text-sm font-black text-amber-500 uppercase tracking-[0.2em] flex items-center gap-2 font-serif">
           🗺️ Plateau Tactique
         </h2>
       </div>
 
-      <div className="flex-1 overflow-auto bg-slate-950 p-4 relative custom-scrollbar flex">
+      <div className="flex-1 overflow-auto bg-stone-950 p-4 relative custom-scrollbar flex">
           {currentImageUrl ? (
             <div 
-              className="relative m-auto border-4 border-slate-800 rounded-xl shadow-2xl shrink-0 transition-all duration-300 origin-top-left"
+              className="relative m-auto border-[6px] border-stone-800 rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.8)] shrink-0 transition-all duration-300 origin-top-left"
               style={{ width: `${zoomLevel}%`, minWidth: '800px' }}
             >
               <div className="relative w-full h-full">
@@ -468,10 +468,10 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                     } else if (aoeRequest && isWithinRangeLimit) {
                       tileBg += " bg-yellow-500/10 border-yellow-500/30 cursor-crosshair"; 
                     } else if (isSelf && !aoeRequest) {
-                      tileBg += " bg-blue-500/40 border-blue-400 cursor-pointer hover:bg-blue-500/60";
-                      if (!combatantInfo) tileZ = "z-10"; // La case bleue ne passe plus par-dessus un monstre adjacent
+                      tileBg += " bg-red-900/40 border-red-500/50 cursor-pointer hover:bg-red-900/60";
+                      if (!combatantInfo) tileZ = "z-10"; // La case rouge ne passe plus par-dessus un monstre adjacent
                     } else if (isReachable && !aoeRequest) {
-                      tileBg += " bg-emerald-500/30 border-emerald-500/50 cursor-pointer hover:bg-emerald-500/50";
+                      tileBg += " bg-amber-900/30 border-amber-500/40 cursor-pointer hover:bg-amber-900/50";
                     } else {
                       tileBg += " hover:bg-white/20 cursor-pointer";
                     }
@@ -500,10 +500,9 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                           </div>
                         ))}
 
-                        {/*  : On cache totalement le token si isHiddenMonster est vrai ! */}
                         {combatantInfo && !isFogged && !isHiddenMonster && (
                           <div 
-                            className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-slate-900 border-red-500 hover:scale-110 z-20' : 'bg-blue-600 border-blue-300'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} 
+                            className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-stone-900 border-red-700 hover:scale-110 z-20' : 'bg-red-900 border-amber-400/40'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} 
                             title={combatantInfo.name}
                             onClick={(e) => {
                               if (combatantInfo.is_monster) {
@@ -516,10 +515,10 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                                <div className="w-full h-full flex items-center justify-center">💀</div>
                             ) : (
                               (() => {
-                                if (combatantInfo.avatar_url) return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-slate-800" alt="" />;
+                                if (combatantInfo.avatar_url) return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-stone-950" alt="" />;
                                 const faToken = getTokenImage(combatantInfo.name, combatantInfo.id, combatantInfo.is_monster);
-                                if (faToken) return <img src={faToken} className="w-full h-full object-cover bg-slate-800" alt="" />;
-                                return <div className="w-full h-full flex items-center justify-center font-bold bg-slate-800 text-white">{combatantInfo.is_monster ? '👹' : '👤'}</div>;
+                                if (faToken) return <img src={faToken} className="w-full h-full object-cover bg-stone-950" alt="" />;
+                                return <div className="w-full h-full flex items-center justify-center font-bold bg-stone-950 text-white">{combatantInfo.is_monster ? '👹' : '👤'}</div>;
                               })()
                             )}
                           </div>
@@ -532,25 +531,25 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
               </div>
             </div>
           ) : (
-            <div className="flex m-auto items-center justify-center text-slate-600 font-bold uppercase tracking-widest text-center p-8">
-              La table est vide...
+            <div className="flex m-auto items-center justify-center text-stone-700 font-black uppercase tracking-[0.2em] text-center p-8 font-serif italic">
+              — La table est vide —
             </div>
           )}
 
           
         </div>
         {currentImageUrl && (
-            <div className="absolute bottom-24 right-8 bg-slate-800/90 backdrop-blur border border-slate-700 rounded-lg shadow-2xl p-2 flex items-center gap-3 z-[100]">
-              <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">-</button>
-              <span className="text-sm font-bold text-slate-300 w-12 text-center">{zoomLevel}%</span>
-              <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-8 h-8 flex items-center justify-center bg-slate-700 hover:bg-slate-600 rounded text-white font-black transition-colors">+</button>
-              <div className="w-px h-6 bg-slate-600 mx-1"></div>
-              <button onClick={() => setZoomLevel(100)} className="px-2 py-1 text-xs font-bold text-slate-400 hover:text-white transition-colors uppercase">Reset</button>
+            <div className="absolute bottom-24 right-8 bg-stone-900/90 backdrop-blur border border-stone-800 rounded-xl shadow-2xl p-2 flex items-center gap-3 z-[100]">
+              <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-90">-</button>
+              <span className="text-xs font-black text-stone-400 w-12 text-center font-mono">{zoomLevel}%</span>
+              <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-95">+</button>
+              <div className="w-px h-6 bg-stone-800 mx-1"></div>
+              <button onClick={() => setZoomLevel(100)} className="px-3 py-1.5 text-[10px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest">Reset</button>
             </div>
           )}
 
-        <div className="bg-slate-900 border-t border-slate-800 p-3 flex items-center gap-4 overflow-x-auto shrink-0 z-10 shadow-xl">
-          <span className="text-xs font-black text-slate-500 uppercase tracking-widest whitespace-nowrap hidden md:block">Les Héros :</span>
+        <div className="bg-stone-900 border-t border-stone-800 p-4 flex items-center gap-4 overflow-x-auto shrink-0 z-10 shadow-[0_-10px_30px_rgba(0,0,0,0.4)]">
+          <span className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] whitespace-nowrap hidden md:block font-serif ml-2">Les Héros vifs :</span>
           {players.map((ent: any) => {
             const entityImage = ent.avatar_url || getTokenImage(ent.name, ent.id, ent.is_monster);
             const isMe = ent.id === playerId; 
@@ -561,10 +560,10 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                 onClick={() => {
                   if (isMe) setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id);
                 }} 
-                className={`p-2 rounded-lg text-sm font-bold transition-colors flex items-center gap-2 border ${isMe ? 'cursor-pointer hover:bg-slate-700' : 'cursor-default opacity-70'} ${selectedTokenId === ent.id ? 'bg-blue-900/50 border-blue-500 text-white shadow-[0_0_10px_rgba(59,130,246,0.3)]' : 'bg-slate-800 border-slate-700 text-slate-400'}`}
+                className={`p-2.5 pr-4 rounded-xl text-xs font-black transition-all flex items-center gap-3 border uppercase tracking-tight ${isMe ? 'cursor-pointer hover:shadow-inner' : 'cursor-default opacity-60'} ${selectedTokenId === ent.id ? 'bg-red-900/40 border-red-900 text-amber-50 shadow-[0_0_15px_rgba(153,27,27,0.3)]' : 'bg-stone-950/50 border-stone-800 text-stone-500'}`}
               >
-                <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-slate-950 border border-blue-500/50">
-                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover" alt={ent.name} /> : <span className="text-lg">👤</span>}
+                <div className={`w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-900 border ${selectedTokenId === ent.id ? 'border-amber-400/50' : 'border-stone-800'}`}>
+                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover" alt={ent.name} /> : <span className="text-base">👤</span>}
                 </div>
                 <span className="truncate whitespace-nowrap">{ent.name} {isMe && "(Vous)"}</span>
               </div>
@@ -573,11 +572,11 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
         </div>
 
         {inspectedEntity && (
-          <div className="fixed inset-0 bg-black/80 z-80 flex items-center justify-center p-4 animate-in fade-in" onClick={() => setInspectedEntity(null)}>
-            <div className="bg-slate-900 border-2 border-red-600 rounded-2xl p-8 shadow-2xl relative flex flex-col items-center max-w-sm w-full transform transition-all scale-100" onClick={e => e.stopPropagation()}>
-              <button onClick={() => setInspectedEntity(null)} className="absolute top-4 right-4 text-slate-400 hover:text-white font-black text-2xl z-10 leading-none">×</button>
-              <h2 className="text-3xl font-black text-red-500 mb-6 text-center tracking-wide">{inspectedEntity.name}</h2>
-              <div className="w-56 h-56 rounded-2xl bg-slate-950 border-4 border-red-900/50 flex items-center justify-center overflow-hidden shadow-[0_0_40px_rgba(220,38,38,0.2)] relative">
+          <div className="fixed inset-0 bg-stone-950/90 z-[100] flex items-center justify-center p-4 animate-in fade-in backdrop-blur-md" onClick={() => setInspectedEntity(null)}>
+            <div className="bg-stone-900 border-2 border-red-900 rounded-[2rem] p-10 shadow-[0_0_80px_rgba(0,0,0,0.8)] relative flex flex-col items-center max-w-sm w-full transform transition-all scale-100 ring-4 ring-red-950/20" onClick={e => e.stopPropagation()}>
+              <button onClick={() => setInspectedEntity(null)} className="absolute top-6 right-6 text-stone-600 hover:text-amber-500 font-black text-2xl z-10 leading-none transition-colors">×</button>
+              <h2 className="text-3xl font-black text-red-700 mb-8 text-center uppercase tracking-widest font-serif drop-shadow-md">{inspectedEntity.name}</h2>
+              <div className="w-60 h-60 rounded-2xl bg-stone-950 border-4 border-red-950 flex items-center justify-center overflow-hidden shadow-2xl relative">
                 {(() => {
                   if (inspectedEntity.avatar_url) return <img src={inspectedEntity.avatar_url} className="w-full h-full object-cover" alt="" />;
                   const faToken = getTokenImage(inspectedEntity.name, inspectedEntity.id, true);
@@ -587,23 +586,23 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
               </div>
 
               {inspectedEntity.hp <= 0 && (
-                <div className="mt-6 flex flex-col gap-2 w-full">
-                  <div className="bg-red-950/50 border border-red-900 text-red-500 font-bold px-4 py-2 rounded-lg flex items-center justify-center gap-2">
-                    <span>💀</span> Créature vaincue
+                <div className="mt-10 flex flex-col gap-4 w-full">
+                  <div className="bg-red-950/40 border border-red-900/50 text-red-600 font-black px-4 py-3 rounded-xl flex items-center justify-center gap-3 uppercase tracking-widest text-xs font-serif italic">
+                    <span className="text-lg">💀</span> Créature vaincue
                   </div>
                   
                   {inspectedEntity.is_monster && !inspectedEntity.is_looted && (
                     <button 
                       onClick={handleLootMonster}
-                      className="bg-yellow-600 hover:bg-yellow-500 text-white font-black px-4 py-3 rounded-lg shadow-[0_0_15px_rgba(202,138,4,0.5)] transition-all active:scale-95"
+                      className="bg-amber-700 hover:bg-amber-600 text-amber-50 font-black px-6 py-4 rounded-xl shadow-2xl transition-all active:scale-95 uppercase tracking-widest text-xs border border-amber-800"
                     >
                       💰 Fouiller le cadavre
                     </button>
                   )}
                   
                   {inspectedEntity.is_monster && inspectedEntity.is_looted && (
-                    <div className="bg-slate-800 border border-slate-700 text-slate-500 font-bold px-4 py-2 rounded-lg text-center text-sm">
-                      Sac vide (Déjà fouillé)
+                    <div className="bg-stone-950/40 border border-stone-800 text-stone-600 font-black px-4 py-3 rounded-xl text-center text-[10px] uppercase tracking-widest font-serif italic">
+                      Déjà fouillé
                     </div>
                   )}
                 </div>

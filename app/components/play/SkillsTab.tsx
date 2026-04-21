@@ -41,18 +41,18 @@ export default function SkillsTab({
   const profBonus = calculateProficiencyBonus(level || 1);
 
   return (
-    <div className="bg-slate-800 p-4 md:p-6 rounded-xl shadow-2xl border border-slate-700 h-fit animate-in fade-in w-full overflow-hidden">
-      <header className="mb-6 border-b border-slate-600 pb-4 flex justify-between items-center">
-        <h2 className="text-2xl font-black text-emerald-500">Les Compétences</h2>
-        <div className="bg-slate-900 px-3 py-1 rounded text-sm text-slate-300 font-bold border border-slate-700">
-          Bonus de Maîtrise : <span className="text-emerald-400">+{profBonus}</span>
+    <div className="bg-stone-900/90 p-4 md:p-6 rounded-xl shadow-2xl border border-stone-800 h-fit animate-in fade-in w-full overflow-hidden backdrop-blur-md">
+      <header className="mb-6 border-b border-stone-800 pb-4 flex justify-between items-center">
+        <h2 className="text-2xl font-black font-serif text-green-600">Les Compétences</h2>
+        <div className="bg-stone-950 px-3 py-1 rounded text-sm text-stone-400 font-bold border border-stone-800 shadow-inner">
+          Bonus de Maîtrise : <span className="text-green-500">+{profBonus}</span>
         </div>
       </header>
       
       <section className="mb-6 flex justify-center gap-2">
-        <button onClick={() => setRollCondition('desavantage')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'desavantage' ? 'bg-red-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Désavantage</button>
-        <button onClick={() => setRollCondition('normal')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'normal' ? 'bg-slate-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Normal</button>
-        <button onClick={() => setRollCondition('avantage')} className={`px-4 py-1 rounded font-bold text-sm ${rollCondition === 'avantage' ? 'bg-green-600 text-white' : 'bg-slate-700 text-slate-400'}`}>Avantage</button>
+        <button onClick={() => setRollCondition('desavantage')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'desavantage' ? 'bg-red-900 text-amber-50 shadow-lg border border-red-950' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Désavantage</button>
+        <button onClick={() => setRollCondition('normal')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'normal' ? 'bg-stone-700 text-amber-50 shadow-inner border border-stone-600' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Normal</button>
+        <button onClick={() => setRollCondition('avantage')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'avantage' ? 'bg-green-900 text-amber-50 shadow-lg border border-green-950' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Avantage</button>
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
@@ -68,12 +68,12 @@ export default function SkillsTab({
           const sign = totalModifier >= 0 ? '+' : '';
 
           return (
-            <div key={skill.name} className={`flex justify-between items-center bg-slate-900/50 p-3 rounded-lg border transition-colors w-full gap-2 ${isProficient ? 'border-emerald-500/50' : 'border-slate-700 hover:border-slate-500'}`}>
+            <div key={skill.name} className={`flex justify-between items-center bg-stone-950/40 p-3 rounded-lg border transition-all w-full gap-2 ${isProficient ? 'border-green-900/50 shadow-[0_0_10px_rgba(34,197,94,0.1)]' : 'border-stone-800 hover:border-stone-700 shadow-inner'}`}>
               <div className="flex-1 min-w-0 flex items-center gap-2">
                 {/* Petite étoile si maîtrisé */}
-                <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${isProficient ? 'bg-emerald-500 border-emerald-400' : 'bg-slate-800 border-slate-600'}`}></span>
-                <span className={`font-bold truncate block sm:inline ${isProficient ? 'text-white' : 'text-slate-300'}`}>{skill.name}</span>
-                <span className="text-[10px] sm:text-xs text-slate-500 uppercase sm:ml-2 font-mono">({skill.stat})</span>
+                <span className={`w-3 h-3 rounded-full border flex-shrink-0 ${isProficient ? 'bg-green-600 border-green-400 shadow-[0_0_5px_rgba(34,197,94,0.5)]' : 'bg-stone-900 border-stone-800'}`}></span>
+                <span className={`font-bold truncate font-serif block sm:inline ${isProficient ? 'text-amber-100' : 'text-stone-300'}`}>{skill.name}</span>
+                <span className="text-[10px] sm:text-xs text-stone-500 uppercase sm:ml-2 font-mono">({skill.stat})</span>
               </div>
               <button 
                 onClick={async () => {
@@ -101,7 +101,7 @@ export default function SkillsTab({
                   addDiceLog(`🎲 ${skill.name} : ${logDetail} ${sign}${totalModifier} = ${total}`);
                   setRollCondition('normal');
                 }} 
-                className={`px-4 py-1.5 rounded-lg font-black transition-colors border shadow flex-shrink-0 ${isProficient ? 'bg-emerald-900/50 hover:bg-emerald-600 text-emerald-400 hover:text-white border-emerald-700' : 'bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white border-slate-600'}`}
+                className={`px-4 py-1.5 rounded-lg font-black transition-all border shadow flex-shrink-0 ${isProficient ? 'bg-green-900/40 hover:bg-green-800 text-green-400 hover:text-amber-50 border-green-800' : 'bg-stone-900 hover:bg-stone-800 text-stone-500 hover:text-amber-100 border-stone-800'}`}
               >
                 {sign}{totalModifier}
               </button>

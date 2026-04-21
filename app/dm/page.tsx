@@ -106,17 +106,17 @@ export default function DMHome() {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-slate-950 flex items-center justify-center text-white font-black text-2xl">Chargement...</div>;
+    return <div className="min-h-screen bg-stone-950 flex items-center justify-center text-amber-600 font-black font-serif text-2xl animate-pulse">Chargement de la partie...</div>;
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8">
+    <main className="min-h-screen bg-stone-950 p-8 font-sans">
       <div className="max-w-6xl mx-auto">
-        <header className="flex justify-between items-center mb-12 border-b border-slate-800 pb-4">
-          <h1 className="text-4xl font-black text-purple-500">Panneau de campagnes</h1>
+        <header className="flex justify-between items-center mb-12 border-b border-stone-800 pb-4">
+          <h1 className="text-4xl font-black font-serif text-red-700">Panneau de campagnes</h1>
           <div className="flex gap-4">
-            <button onClick={() => router.push("/dashboard")} className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded transition-colors font-bold">Retour à l'Auberge</button>
-            <button onClick={handleLogout} className="text-slate-500 hover:text-red-400 font-bold transition-colors">Déconnexion</button>
+            <button onClick={() => router.push("/dashboard")} className="bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 px-4 py-2 rounded transition-all font-bold shadow-md">Retour à l'Auberge</button>
+            <button onClick={handleLogout} className="text-stone-500 hover:text-red-400 font-bold transition-colors">Déconnexion</button>
           </div>
         </header>
 
@@ -124,35 +124,35 @@ export default function DMHome() {
           {/* BOUTON CREER */}
           <button 
             onClick={handleCreateCampaign}
-            className="h-48 border-2 border-dashed border-slate-700 hover:border-purple-400 bg-slate-800/50 hover:bg-slate-800 rounded-xl flex flex-col items-center justify-center text-purple-500 hover:text-purple-300 transition-all group"
+            className="h-48 border-2 border-dashed border-stone-800 hover:border-amber-700 bg-stone-900/50 hover:bg-stone-900 rounded-xl flex flex-col items-center justify-center text-amber-600 hover:text-amber-400 transition-all group shadow-inner"
           >
-            <span className="text-5xl mb-2 group-hover:scale-110 transition-transform">+</span>
-            <span className="font-bold">Nouvelle Campagne</span>
+            <span className="text-5xl mb-2 group-hover:scale-110 transition-transform font-serif">+</span>
+            <span className="font-bold font-serif uppercase tracking-widest text-sm">Nouvelle Campagne</span>
           </button>
 
           {/* LISTE DES CAMPAGNES */}
           {campaigns.map((camp) => (
-            <div key={camp.id} className="h-48 bg-slate-800 border border-slate-700 rounded-xl p-6 flex flex-col justify-between shadow-xl hover:border-purple-500/50 transition-colors relative group">
+            <div key={camp.id} className="h-48 bg-stone-900/90 border border-stone-800 rounded-xl p-6 flex flex-col justify-between shadow-2xl hover:border-amber-700/50 transition-colors relative group backdrop-blur-md">
               
               {/* Bouton de suppression caché qui s'affiche au survol */}
               <button 
                 onClick={() => handleDeleteCampaign(camp.id, camp.name)} 
-                className="absolute top-4 right-4 text-slate-600 hover:text-red-500 text-xl font-black opacity-0 group-hover:opacity-100 transition-opacity"
+                className="absolute top-4 right-4 text-stone-600 hover:text-red-500 text-xl font-black opacity-0 group-hover:opacity-100 transition-opacity"
                 title="Supprimer la campagne"
               >
                 ×
               </button>
 
               <div>
-                <h2 className="text-2xl font-bold text-white mb-1 truncate pr-6" title={camp.name}>{camp.name}</h2>
-                <div className="mt-2 bg-slate-900 p-2 rounded flex justify-between items-center border border-slate-700">
-                  <span className="text-xs text-slate-400 uppercase font-bold">Code :</span>
-                  <span className="text-purple-400 font-mono font-bold tracking-widest">{camp.join_code}</span>
+                <h2 className="text-2xl font-bold font-serif text-amber-100 mb-1 truncate pr-6" title={camp.name}>{camp.name}</h2>
+                <div className="mt-2 bg-stone-950 p-2 rounded flex justify-between items-center border border-stone-800 shadow-inner">
+                  <span className="text-[10px] text-stone-500 uppercase font-bold tracking-tighter">Code d'accès :</span>
+                  <span className="text-amber-500 font-mono font-bold tracking-widest">{camp.join_code}</span>
                 </div>
               </div>
               <button 
                 onClick={() => router.push(`/dm/${camp.id}`)}
-                className="w-full bg-purple-700 hover:bg-purple-600 text-white font-bold py-3 rounded-lg shadow-lg transition-colors mt-2"
+                className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-3 rounded-lg shadow-[0_0_15px_rgba(153,27,27,0.3)] transition-all mt-2 uppercase text-xs tracking-widest"
               >
                 Lancer la partie
               </button>

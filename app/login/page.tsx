@@ -49,39 +49,42 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-      <div className="bg-slate-800 p-8 rounded-xl shadow-2xl border border-slate-700 w-full max-w-md">
+    <main className="min-h-screen bg-stone-950 flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-stone-900 via-stone-950 to-black pointer-events-none z-0"></div>
+      <div className="fixed top-[-10%] right-[-10%] w-[500px] h-[500px] bg-red-900/10 blur-[100px] rounded-full pointer-events-none z-0"></div>
+      
+      <div className="bg-stone-900/40 border border-stone-800 p-10 rounded-[2.5rem] shadow-2xl w-full max-w-md relative z-10 backdrop-blur-xl">
         
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-black text-red-500 mb-2">Compagnon D&D</h1>
-          <p className="text-slate-400">
-            {view === "login" && "Connectez-vous pour jouer"}
-            {view === "signup" && "Créez votre compte joueur"}
-            {view === "forgot_password" && "Récupérez l'accès à votre grimoire"}
+        <div className="text-center mb-10">
+          <h1 className="text-4xl font-black text-red-700 font-serif mb-3 uppercase tracking-[0.2em] drop-shadow-sm">Compagnon D&D</h1>
+          <p className="text-stone-500 text-sm font-serif italic">
+            {view === "login" && "Prenez place à l'Auberge pour jouer"}
+            {view === "signup" && "Forgez votre identité d'Aventurier"}
+            {view === "forgot_password" && "Récupérez l'accès à votre Grimoire"}
           </p>
         </div>
 
         <form onSubmit={handleAuth} className="flex flex-col gap-4">
-          <div>
-            <label className="block text-sm font-bold text-slate-300 mb-1">Email</label>
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">Sceau Email</label>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-red-500"
+              className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all font-mono"
             />
           </div>
 
           {view !== "forgot_password" && (
-            <div>
+            <div className="space-y-1.5">
               <div className="flex justify-between items-center mb-1">
-                <label className="text-sm font-bold text-slate-300">Mot de passe</label>
+                <label className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">Mot de Passe</label>
                 {view === "login" && (
                   <button 
                     type="button"
                     onClick={() => { setView("forgot_password"); setMessage(""); }}
-                    className="text-xs text-red-500 hover:underline"
+                    className="text-[10px] font-black text-red-900 hover:text-red-700 uppercase tracking-widest transition-colors font-serif"
                   >
                     Oublié ?
                   </button>
@@ -93,7 +96,7 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
-                className="w-full bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-slate-200 focus:outline-none focus:border-red-500"
+                className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all font-mono"
               />
             </div>
           )}
@@ -101,11 +104,11 @@ export default function Login() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg mt-4 transition-colors disabled:opacity-50"
+            className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl mt-6 transition-all active:scale-95 shadow-2xl uppercase tracking-[0.3em] text-xs"
           >
-            {loading ? "Traitement..." : 
-             view === "login" ? "Se connecter" : 
-             view === "signup" ? "S'inscrire" : "Envoyer le lien"}
+            {loading ? "Invocation..." : 
+             view === "login" ? "Entrer" : 
+             view === "signup" ? "S'Inscrire" : "Envoyer Missive"}
           </button>
         </form>
 
@@ -115,15 +118,15 @@ export default function Login() {
           </div>
         )}
 
-        <div className="mt-6 text-center">
+        <div className="mt-8 text-center">
           <button
             onClick={() => {
               setView(view === "login" ? "signup" : "login");
               setMessage("");
             }}
-            className="text-sm text-slate-400 hover:text-white transition-colors"
+            className="text-[10px] font-black text-stone-500 hover:text-amber-600 transition-colors uppercase tracking-[0.2em] font-serif"
           >
-            {view === "login" ? "Pas encore de compte ? S'inscrire" : "Retour à la connexion"}
+            {view === "login" ? "Pas encore de héros ? Forger un compte" : "Retour à la Porte de Fer"}
           </button>
         </div>
       </div>

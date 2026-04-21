@@ -36,8 +36,8 @@ export default function SidebarLogs({
 
   return (
     <div className="w-full h-full flex flex-col gap-4">
-      <section className="bg-slate-800 p-4 rounded-xl shadow-2xl border border-slate-700 text-center">
-        <h2 className="text-sm font-bold text-slate-400 uppercase mb-3">Trousse à Dés</h2>
+      <section className="bg-stone-900/90 p-4 rounded-xl shadow-2xl border border-stone-800 text-center backdrop-blur-md">
+        <h2 className="text-xs font-black text-stone-500 uppercase mb-3 tracking-widest font-serif">Trousse à Dés</h2>
         <div className="flex flex-wrap gap-2 justify-center">
           {[4, 6, 8, 10, 12, 20, 100].map((s) => (
             <button
@@ -46,7 +46,7 @@ export default function SidebarLogs({
                 const res = await roll3DDice(`1d${s}`);
                 addDiceLog(`Jet de d${s} : ${res}`);
               }}
-              className="w-10 h-10 bg-purple-700 hover:bg-purple-600 rounded-lg font-black text-sm border border-purple-500 text-white shadow hover:-translate-y-1 transition-transform"
+              className="w-10 h-10 bg-red-900 hover:bg-red-800 rounded-lg font-black text-sm border border-red-950 text-amber-50 shadow-lg hover:-translate-y-0.5 transition-all active:scale-90"
             >
               d{s}
             </button>
@@ -54,21 +54,21 @@ export default function SidebarLogs({
         </div>
       </section>
 
-      <div className="bg-slate-800 p-6 rounded-xl shadow-2xl border border-slate-700 flex-1 flex flex-col max-h-[600px]">
-        
+      <div className="bg-stone-900/90 p-6 rounded-xl shadow-2xl border border-stone-800 flex-1 flex flex-col max-h-[600px] backdrop-blur-md">
+
         {campaign_id && (
-          <div className="flex gap-2 mb-4 shrink-0">
-            <button 
-              onClick={() => setTab('system')} 
-              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'system' ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-700'}`}
+          <div className="flex gap-2 mb-4 shrink-0 bg-stone-950 p-1 rounded-lg border border-stone-800">
+            <button
+              onClick={() => setTab('system')}
+              className={`flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-md transition-all ${tab === 'system' ? 'bg-red-900 text-amber-50 shadow-lg' : 'text-stone-500 hover:text-stone-300'}`}
             >
-              ⚔️ Combat & Dés
+              ⚔️ Système
             </button>
-            <button 
-              onClick={() => setTab('chat')} 
-              className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${tab === 'chat' ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-900 text-slate-400 hover:bg-slate-700'}`}
+            <button
+              onClick={() => setTab('chat')}
+              className={`flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-md transition-all ${tab === 'chat' ? 'bg-red-900 text-amber-50 shadow-lg' : 'text-stone-500 hover:text-stone-300'}`}
             >
-              💬 Discussion
+              💬 Chat
             </button>
           </div>
         )}
@@ -78,9 +78,8 @@ export default function SidebarLogs({
             displayedLogs.map((log: any, i: number) => (
               <div
                 key={log.id}
-                className={`p-3 rounded font-mono text-xs ${
-                  i === 0 ? "bg-blue-900/50 text-blue-200 border border-blue-800/50" : "bg-slate-700 text-slate-300"
-                }`}
+                className={`p-3 rounded font-mono text-[11px] leading-relaxed ${i === 0 ? "bg-red-900/40 text-amber-50 border border-red-900/30" : "bg-stone-950/40 text-stone-300 border border-stone-800/50"
+                  }`}
               >
                 {log.message}
               </div>
@@ -89,29 +88,28 @@ export default function SidebarLogs({
             diceLogs.map((log: any, i: number) => (
               <div
                 key={i}
-                className={`p-3 rounded font-mono text-xs ${
-                  i === 0 ? "bg-blue-900/50 text-blue-200 border border-blue-800/50" : "bg-slate-700 text-slate-300"
-                }`}
+                className={`p-3 rounded font-mono text-[11px] leading-relaxed ${i === 0 ? "bg-red-900/40 text-amber-50 border border-red-900/30" : "bg-stone-950/40 text-stone-300 border border-stone-800/50"
+                  }`}
               >
                 {log}
               </div>
             ))
           )}
           {campaign_id && displayedLogs.length === 0 && (
-            <div className="text-center text-slate-500 text-xs italic mt-4">Aucun message.</div>
+            <div className="text-center text-stone-500 text-xs italic mt-6 font-serif">Aucune légende n'est encore écrite...</div>
           )}
         </div>
 
         {campaign_id && (
-          <form onSubmit={handleSendMessage} className="flex gap-2 pt-2 border-t border-slate-700">
+          <form onSubmit={handleSendMessage} className="flex gap-2 pt-3 border-t border-stone-800">
             <input
               type="text"
               value={playerMessage}
               onChange={(e) => setPlayerMessage(e.target.value)}
               placeholder="Parler au groupe..."
-              className="flex-1 bg-slate-900 border border-slate-600 rounded p-2 text-xs focus:outline-none focus:border-blue-500"
+              className="flex-1 bg-stone-950 border border-stone-800 rounded-lg p-2.5 text-xs text-stone-200 focus:outline-none focus:border-red-900/50 transition-all font-serif italic"
             />
-            <button type="submit" className="bg-blue-600 hover:bg-blue-500 px-3 py-2 rounded font-bold text-xs text-white transition-colors">
+            <button type="submit" className="bg-red-900 hover:bg-red-800 px-4 py-2 rounded-lg font-black text-[10px] uppercase tracking-widest text-amber-50 transition-all active:scale-95 border border-red-950">
               Envoyer
             </button>
           </form>

@@ -26,21 +26,21 @@ export default function TabBestiary({
 }: any) {
   return (
     <div className="max-w-4xl animate-in fade-in">
-      <h1 className="text-4xl font-black mb-8 border-b pb-4 text-red-500 border-red-900/50">Le Bestiaire</h1>
-      <form onSubmit={handleSearch} className="flex gap-2 mb-8">
+      <h1 className="text-4xl font-black mb-8 border-b-2 pb-4 text-red-700 border-red-900/40 font-serif uppercase tracking-tight">Le Bestiaire</h1>
+      <form onSubmit={handleSearch} className="flex gap-2 mb-10">
         <input 
           type="text" 
-          placeholder="Rechercher un monstre (ex: Goblin...)" 
+          placeholder="Rechercher par nom..." 
           value={searchTerm} 
           onChange={(e) => setSearchTerm(e.target.value)} 
-          className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 focus:outline-none focus:border-red-500 text-slate-200" 
+          className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-5 py-4 focus:outline-none focus:border-red-900/50 text-stone-300 placeholder-stone-700 shadow-inner font-serif" 
         />
-        <button type="submit" disabled={isSearching} className="px-6 py-3 rounded-lg font-bold bg-red-700 hover:bg-red-600 text-white">
+        <button type="submit" disabled={isSearching} className="px-8 py-4 rounded-xl font-black bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 uppercase tracking-[0.2em] text-xs transition-all shadow-xl active:scale-95 disabled:opacity-50">
           Traquer
         </button>
       </form>
       <div className="flex flex-col gap-4">
-        {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-slate-400">Aucun monstre trouvé.</p>}
+        {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-stone-600 font-serif italic py-10 text-center uppercase tracking-widest text-[10px]">Aucun monstre trouvé dans les grimoires...</p>}
         {searchResults.map((res: any) => {
           const data = res.data || res; // Compatibilité avec la nouvelle base
           
@@ -51,11 +51,11 @@ export default function TabBestiary({
             <div 
               key={res.id} 
               onClick={() => setSelectedDetail(res)} 
-              className="bg-slate-900 p-4 rounded-lg border border-slate-800 flex justify-between items-center cursor-pointer hover:border-red-500 transition-colors group"
+              className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-5">
                 {/* Bulle d'aperçu du Token */}
-                <div className="w-12 h-12 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center shrink-0 overflow-hidden shadow-inner group-hover:border-red-500/50 transition-colors">
+                <div className="w-16 h-16 rounded-full bg-stone-950 border-2 border-stone-800 flex items-center justify-center shrink-0 overflow-hidden shadow-inner group-hover:border-red-900/50 transition-all">
                   {tokenUrl ? (
                     <img 
                       src={tokenUrl} 
@@ -71,13 +71,13 @@ export default function TabBestiary({
                 </div>
 
                 <div>
-                  <h3 className="text-lg font-bold text-red-400 group-hover:text-red-300">{res.name}</h3>
-                  <p className="text-xs text-slate-500">
-                    {data.size} {data.type} • CR {data.challenge_rating} • {data.hit_points || data.hp} PV
+                  <h3 className="text-xl font-bold text-amber-100 font-serif group-hover:text-amber-50 transition-colors">{res.name}</h3>
+                  <p className="text-xs text-stone-500 font-serif tracking-tight">
+                    {data.size} {data.type} • <span className="text-red-700 font-bold font-sans">CR {data.challenge_rating}</span> • <span className="text-stone-400 font-sans">{data.hit_points || data.hp} PV</span>
                   </p>
                 </div>
               </div>
-              <span className="text-red-600 font-bold text-sm">Examiner ➔</span>
+              <span className="text-red-900 font-black text-[10px] uppercase tracking-[0.2em] opacity-60 group-hover:opacity-100 transition-all">Examiner ➔</span>
             </div>
           );
         })}
