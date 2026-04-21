@@ -2,15 +2,21 @@
 
 import React, { useEffect, useRef, useImperativeHandle, useState } from "react";
 
+function releaseCanvas() {
+  const container = document.getElementById("dice-3d-target-isolated");
+  if (container) container.style.pointerEvents = "none";
+}
+
 export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
   const diceBoxRef = useRef<any>(null);
-  const [isRolling, setIsRolling] = useState(false);
+  const isRollingRef = useRef(false);
+  // ✅ On track le timer du clear() pour pouvoir l'annuler
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     let container: HTMLDivElement | null = null;
 
-    // Force le canvas interne à remplir son container
     const injectCanvasStyles = () => {
       const styleId = "dice-box-canvas-styles";
       if (document.getElementById(styleId)) return;
@@ -66,7 +72,6 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
 
         await diceBox.init();
 
-        // Double sécurité : on force le canvas généré après le init()
         const canvas = container.querySelector("canvas");
         if (canvas) {
           canvas.style.cssText = `
@@ -78,7 +83,6 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
           `;
         }
 
-        // Resize handler : on met à jour DiceBox si la fenêtre change de taille
         const handleResize = () => {
           if (diceBoxRef.current?.updateConfig) {
             diceBoxRef.current.updateConfig({
@@ -86,7 +90,6 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
               height: window.innerHeight,
             });
           }
-          // Re-forcer le canvas après resize
           const c = container?.querySelector("canvas");
           if (c) {
             c.style.width = "100%";
@@ -97,12 +100,13 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
 
         if (isMounted) {
           diceBoxRef.current = diceBox;
-          // Stocker le handler pour le cleanup
           (diceBox as any)._resizeHandler = handleResize;
           console.log("✅ DiceBox PRÊT — canvas plein écran");
         }
       } catch (err) {
         console.error("❌ Échec DiceBox :", err);
+        releaseCanvas();
+        isRollingRef.current = false;
       }
     };
 
@@ -110,33 +114,70 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
 
     return () => {
       isMounted = false;
+      // Annuler tout clear() en attente au démontage
+      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+      releaseCanvas();
+      isRollingRef.current = false;
       if (diceBoxRef.current?._resizeHandler) {
         window.removeEventListener("resize", diceBoxRef.current._resizeHandler);
       }
       if (container && document.body.contains(container)) {
         document.body.removeChild(container);
       }
-      // Nettoyer le style injecté
       const style = document.getElementById("dice-box-canvas-styles");
       if (style) style.remove();
     };
   }, []);
 
-  const handleRollResolution = async (notation: string) => {
+  const handleRollResolution = async (notation: string): Promise<{ total: number; rawResults: any[] }> => {
+    if (!diceBoxRef.current) return { total: 0, rawResults: [] };
+
+    // ✅ Annuler le clear() différé du lancer PRÉCÉDENT avant tout
+    // C'était la cause du bug : le timer expirait pendant le lancer suivant
+    if (clearTimerRef.current) {
+      clearTimeout(clearTimerRef.current);
+      clearTimerRef.current = null;
+    }
+
+    // Nettoyer les dés résiduels immédiatement
+    try { if (diceBoxRef.current.clear) diceBoxRef.current.clear(); } catch (_) {}
+
+    // Si un lancer est en cours (ex: double-clic), on attend qu'il finisse
+    if (isRollingRef.current) {
+      await new Promise<void>((res) => {
+        const wait = setInterval(() => {
+          if (!isRollingRef.current) { clearInterval(wait); res(); }
+        }, 100);
+        // Sécurité : on ne attend pas plus de 12s
+        setTimeout(() => { clearInterval(wait); res(); }, 12000);
+      });
+    }
+
+    isRollingRef.current = true;
+
+    const containerEl = document.getElementById("dice-3d-target-isolated");
+    if (containerEl) containerEl.style.pointerEvents = "auto";
+
+    const cleanup = (delayedClear: boolean) => {
+      isRollingRef.current = false;
+      releaseCanvas();
+      if (delayedClear) {
+        // ✅ On stocke le timer pour pouvoir l'annuler si un nouveau lancer arrive
+        clearTimerRef.current = setTimeout(() => {
+          clearTimerRef.current = null;
+          try { if (diceBoxRef.current?.clear) diceBoxRef.current.clear(); } catch (_) {}
+        }, 3000);
+      } else {
+        try { if (diceBoxRef.current?.clear) diceBoxRef.current.clear(); } catch (_) {}
+      }
+    };
+
     return new Promise<{ total: number; rawResults: any[] }>((resolve) => {
-      if (!diceBoxRef.current) return resolve({ total: 0, rawResults: [] });
-
-      setIsRolling(true);
-
-      const container = document.getElementById("dice-3d-target-isolated");
-      if (container) container.style.pointerEvents = "auto";
-
       const safetyTimeout = setTimeout(() => {
-        setIsRolling(false);
-        if (container) container.style.pointerEvents = "none";
-        if (diceBoxRef.current?.clear) diceBoxRef.current.clear();
-        resolve({ total: 10, rawResults: [{ value: 10 }] });
-      }, 40000);
+        console.warn("⚠️ Safety timeout — libération forcée du canvas");
+        cleanup(false);
+        resolve({ total: 0, rawResults: [] });
+      }, 10000);
 
       if (diceBoxRef.current.show) diceBoxRef.current.show();
 
@@ -144,14 +185,12 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
         .roll(notation)
         .then((results: any) => {
           clearTimeout(safetyTimeout);
-          setIsRolling(false);
-          if (container) container.style.pointerEvents = "none";
 
           let total = 0;
           let rawResults: any[] = [];
 
           if (Array.isArray(results)) {
-            total = results.reduce((acc, group) => {
+            total = results.reduce((acc: number, group: any) => {
               if (group.rolls) group.rolls.forEach((r: any) => rawResults.push(r));
               else rawResults.push(group);
               return acc + (group.value || 0);
@@ -162,16 +201,13 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
             else rawResults.push(results);
           }
 
-          setTimeout(() => {
-            if (diceBoxRef.current?.clear) diceBoxRef.current.clear();
-          }, 3000);
-
           resolve({ total, rawResults });
+          cleanup(true); // les dés restent visibles 3s, mais le timer est annulable
         })
-        .catch(() => {
+        .catch((err: any) => {
           clearTimeout(safetyTimeout);
-          setIsRolling(false);
-          if (container) container.style.pointerEvents = "none";
+          console.error("❌ Erreur roll():", err);
+          cleanup(false);
           resolve({ total: 0, rawResults: [] });
         });
     });
