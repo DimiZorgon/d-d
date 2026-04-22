@@ -595,13 +595,13 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
       </div>
 
       {currentImageUrl && (
-        <div className="absolute bottom-8 right-8 bg-stone-900/95 backdrop-blur-md border border-stone-800 rounded-2xl shadow-[0_10px_50px_rgba(0,0,0,0.6)] p-2.5 flex items-center gap-4 z-[45]">
-          <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-xl text-amber-50 font-black transition-all active:scale-90 shadow-sm">-</button>
-          <span className="text-[10px] font-black text-stone-500 w-12 text-center uppercase tracking-widest font-serif">{zoomLevel}%</span>
-          <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 border border-stone-700 rounded-xl text-amber-50 font-black transition-all active:scale-90 shadow-sm">+</button>
-          <div className="w-px h-6 bg-stone-800 mx-1"></div>
-          <button onClick={() => setZoomLevel(100)} className="px-3 py-1 text-[9px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest font-serif leading-none">Original</button>
-        </div>
+         <div className="absolute bottom-24 right-8 bg-stone-900/90 backdrop-blur border border-stone-800 rounded-xl shadow-2xl p-2 flex items-center gap-3 z-[100]">
+           <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-90">-</button>
+           <span className="text-xs font-black text-stone-400 w-12 text-center font-mono">{zoomLevel}%</span>
+           <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-95">+</button>
+           <div className="w-px h-6 bg-stone-800 mx-1"></div>
+           <button onClick={() => setZoomLevel(100)} className="px-3 py-1.5 text-[10px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest">Reset</button>
+         </div>
       )}
     </div>
   );

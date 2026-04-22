@@ -73,6 +73,7 @@ export default function CharacterSheetTab({
   requestAoETargets,
   aoeRequest,
   setAoeRequest,
+  handleEndTurn,
 }: any) {
   const { 
     name, level, hp, hitDice, stats, inventory, spells, currency, xp, spellSlots, 
@@ -118,17 +119,8 @@ export default function CharacterSheetTab({
     await rollDeathSave(d20);
     
     if (campaign?.in_combat) {
-      setHasAttacked(true);
-      if (campaign?.combat_state?.combatants) {
-        const combatants = campaign.combat_state.combatants;
-        const nextIndex = (campaign.combat_state.turn_index + 1) % combatants.length;
-        await supabase.from('campaigns').update({ 
-          combat_state: { ...campaign.combat_state, turn_index: nextIndex } 
-        }).eq('id', campaign_id);
-        await supabase.from('campaign_logs').insert({ 
-          campaign_id, 
-          message: `🔔 Fin du tour. C'est à ${combatants[nextIndex].name}.` 
-        });
+      if (handleEndTurn) {
+        await handleEndTurn();
       }
     }
   };
@@ -187,7 +179,7 @@ export default function CharacterSheetTab({
   const shareToChat = async (itemName: string, icon: string, descText: string) => {
     if (!campaign_id) return;
     const cleanDesc = descText.length > 200 ? descText.substring(0, 200) + '...' : descText;
-    const msg = `📢 **${name}** partage les informations de : **${icon} ${itemName}**\n*« ${cleanDesc} »*`;
+    const msg = `📢 ${name} partage les informations de : ${icon} ${itemName}\n« ${cleanDesc} »`;
     await supabase.from('campaign_logs').insert({ campaign_id, message: msg });
   };
 
@@ -889,7 +881,8 @@ export default function CharacterSheetTab({
 
                                 const totalHit = baseRoll + spellStats.attack;
                                 const targetAC = t.ac || 10;
-                                logDetail += `Jet d'attaque ${rollLog} + ${spellStats.attack} = ${totalHit}. `;
+                                const rollFormula = `1d20 ${spellStats.attack >= 0 ? "+" : "-"} ${Math.abs(spellStats.attack)}`;
+                                logDetail += `Jet d'attaque 🎲 ${rollFormula} -> ${totalHit} (vs CA ${targetAC}). `;
                                 isHit = baseRoll === 20 || totalHit >= targetAC;
                                 isCrit = baseRoll === 20;
 
@@ -904,7 +897,7 @@ export default function CharacterSheetTab({
                                 const d20 = groupedSaves.length > 0 ? groupedSaves.shift()! : ((await roll3DDiceDetailed("1d20")).rawResults[0]?.value || 10);
                                 const totalSave = d20 + saveMod;
                                 
-                                logDetail += `JS ${statKey.toUpperCase()} (DD ${spellStats.dc}): 🎲 ${d20} ${saveMod >= 0 ? '+' : ''}${saveMod} = ${totalSave}. `;
+                                logDetail += `JS ${statKey.toUpperCase()} (DD ${spellStats.dc}): 🎲 1d20 ${saveMod >= 0 ? '+' : '-'} ${Math.abs(saveMod)} -> ${totalSave}. `;
                                 isHit = totalSave < spellStats.dc;
                               } else {
                                 isHit = true;
@@ -929,12 +922,13 @@ export default function CharacterSheetTab({
                                        rawDmg += await roll3DDice(`${diceCount}d${face}`);
                                     }
                                     
+                                    const dmgFormula = `${diceCount}d${face} ${flatBonus >= 0 ? "+" : "-"} ${Math.abs(flatBonus)}`;
                                     damageToApply = applyResistances(rawDmg, damageType, t);
                                     
                                     if (damageToApply === 0) logDetail += `🛡️ Immunisé ! (0 dégât) `;
-                                    else if (damageToApply < rawDmg) logDetail += `🩸 Touché (Résistance) : ${damageToApply} dégâts. `;
-                                    else if (damageToApply > rawDmg) logDetail += `🩸 Touché (Vulnérabilité) : ${damageToApply} dégâts ! `;
-                                    else logDetail += isCrit ? `🎯 CRITIQUE : ${damageToApply} dégâts. ` : `🩸 Touché : ${damageToApply} dégâts. `;
+                                    else if (damageToApply < rawDmg) logDetail += `🩸 Touché (Résistance) : (💥 ${dmgFormula} -> ${damageToApply}) dégâts. `;
+                                    else if (damageToApply > rawDmg) logDetail += `🩸 Touché (Vulnérabilité) : (💥 ${dmgFormula} -> ${damageToApply}) dégâts ! `;
+                                    else logDetail += isCrit ? `🎯 CRITIQUE (💥 ${dmgFormula} -> ${damageToApply}) ! ` : `🩸 Touché (💥 ${dmgFormula} -> ${damageToApply}). `;
 
                                     t.hp = Math.max(0, (typeof t.hp === 'object' ? t.hp.current : t.hp) - damageToApply);
                                   }
@@ -955,9 +949,9 @@ export default function CharacterSheetTab({
                                   const roll = await roll3DDice("1d20");
                                   if (roll + conMod < dc) {
                                     t.active_conditions = t.active_conditions.filter((c:any) => c.id !== "concentration");
-                                    logDetail += ` 🧠 Perte de concentration (Jet: ${roll}+${conMod}=${roll+conMod} vs DD ${dc}) !`;
+                                    logDetail += ` 🧠 Perte de concentration (Jet: 1d20 ${conMod >= 0 ? '+' : '-'} ${Math.abs(conMod)} -> ${roll + conMod} vs DD ${dc}) !`;
                                   } else {
-                                    logDetail += ` 🧠 Concentration maintenue (Jet: ${roll}+${conMod}=${roll+conMod} vs DD ${dc}).`;
+                                    logDetail += ` 🧠 Concentration maintenue (Jet: 1d20 ${conMod >= 0 ? '+' : '-'} ${Math.abs(conMod)} -> ${roll + conMod} vs DD ${dc}).`;
                                   }
                                 }
 
@@ -988,9 +982,10 @@ export default function CharacterSheetTab({
 
                             const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
                             let newTurnIndex = campaign.combat_state.turn_index;
+                            let endTurnLog = "";
 
                             if (aliveMonsters.length === 0) {
-                              logMsg += `\n🏆 Victoire ! FIN DU COMBAT.`;
+                              endTurnLog = `🏆 Victoire ! FIN DU COMBAT.`;
                               await supabase.from('campaigns').update({
                                 combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants },
                                 in_combat: false
@@ -1005,7 +1000,7 @@ export default function CharacterSheetTab({
                               await supabase.from('campaigns').update({
                                 combat_state: { ...campaign.combat_state, turn_index: newTurnIndex, combatants: updatedCombatants }
                               }).eq('id', campaign_id);
-                              logMsg += `\n🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
+                              endTurnLog = `🔔 C'est à ${updatedCombatants[newTurnIndex].name}.`;
                             }
 
                             if (gainedXp > 0) {
@@ -1015,7 +1010,11 @@ export default function CharacterSheetTab({
                               logMsg += ` (+${gainedXp} XP)`;
                             }
 
-                            await supabase.from('campaign_logs').insert({ campaign_id, message: logMsg });
+                            await supabase.from('campaign_logs').insert([
+                              { campaign_id, message: logMsg },
+                              { campaign_id, message: endTurnLog }
+                            ]);
+                            
                             setRollCondition('normal');
                             setHasAttacked(true);
                           }}
@@ -1099,7 +1098,8 @@ export default function CharacterSheetTab({
                       baseRoll = finalCond === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
                       rollLog = `[${r1}, ${r2}] -> on garde ${baseRoll}`;
                     }
-                    addDiceLog(`${statName.toUpperCase()} : ${rollLog} ${modifier >= 0 ? "+" : ""}${modifier} = ${baseRoll + modifier}${finalCond !== 'normal' ? ` (${finalCond})` : ''}`);
+                    const rollFormula = `1d20 ${modifier >= 0 ? "+" : "-"} ${Math.abs(modifier)}`;
+                    addDiceLog(`${statName.toUpperCase()} : 🎲 ${rollFormula} -> ${baseRoll + modifier}${finalCond !== 'normal' ? ` (${finalCond})` : ''}`);
                     setRollCondition('normal');
                   }}
                   className="text-2xl md:text-4xl font-black text-amber-100 mb-2 hover:text-amber-400 cursor-pointer"

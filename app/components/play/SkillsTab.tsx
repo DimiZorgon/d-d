@@ -98,7 +98,8 @@ export default function SkillsTab({
                   }
 
                   const total = baseRoll + totalModifier;
-                  addDiceLog(`🎲 ${skill.name} : ${logDetail} ${sign}${totalModifier} = ${total}`);
+                  const rollFormula = `1d20 ${totalModifier >= 0 ? "+" : "-"} ${Math.abs(totalModifier)}`;
+                  addDiceLog(`🎲 ${skill.name} : ${rollFormula} -> ${total}`);
                   setRollCondition('normal');
                 }} 
                 className={`px-4 py-1.5 rounded-lg font-black transition-all border shadow flex-shrink-0 ${isProficient ? 'bg-green-900/40 hover:bg-green-800 text-green-400 hover:text-amber-50 border-green-800' : 'bg-stone-900 hover:bg-stone-800 text-stone-500 hover:text-amber-100 border-stone-800'}`}

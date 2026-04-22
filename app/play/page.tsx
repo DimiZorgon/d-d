@@ -18,7 +18,7 @@ import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
 import LevelUpModal from "../components/play/LevelUpModal";
-import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine";
+import { checkAdvantage, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
 import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
 
@@ -261,18 +261,12 @@ function PlayContent() {
       if (sizeMatch) {
         aoeSize = parseInt(sizeMatch[1]);
         const unit = sizeMatch[2].toLowerCase();
-        if (unit.startsWith('m')) {
-          aoeSize = Math.round(aoeSize * 3.28);
-        }
+        if (unit.startsWith('m')) aoeSize = Math.round(aoeSize * 3.28);
       }
       const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
-
-      // alert(`🔥 CIBLAGE ZONE ACTIVÉ :\nCliquez sur la carte pour placer l'attaque de zone (${aoeSize} ft).`);
-
       const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
       targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
     } else {
-      // alert(`🎯 CIBLAGE ACTIVÉ :\nCliquez sur un jeton ennemi sur la carte (Portée max: ${maxRange * 5} ft).`);
       const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
       targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
     }
@@ -318,35 +312,43 @@ function PlayContent() {
 
     const totalHit = baseRoll + attackBonus;
 
-    let logMsg = `⚔️ ${name} attaque avec [${weapon.name}]. Jet: ${baseRoll}+${attackBonus}=${totalHit}.\n`;
+    let logMsg = `⚔️ ${name} attaque avec [${weapon.name}].`;
     let updatedCombatants = [...campaign.combat_state.combatants];
     let gainedXp = 0;
     let anyMonsterKilled = false;
 
     for (const tgt of targetsToHit) {
       const targetAC = tgt.ac || 10;
+      let targetLog = `\n➤ Sur ${tgt.name}: `;
 
       if (baseRoll === 20 || totalHit >= targetAC) {
         let diceCount = 1, face = 6;
         const damageStr = weapon.data?.damage?.damage_dice || weapon.damage?.damage_dice || "";
         const dmgMatch = damageStr.match(/(\d+)d(\d+)/);
         if (dmgMatch) { diceCount = parseInt(dmgMatch[1]); face = parseInt(dmgMatch[2]); }
+        
+        const originalDiceCount = diceCount;
         if (baseRoll === 20) diceCount *= 2;
 
         let rawDamageRoll = await roll3DDice(`${diceCount}d${face}`);
+        
+        // ⚠️ CORRECTION DU CRASH : Retrait du getDamageBonus qui n'existait plus
         let damage = Math.max(0, rawDamageRoll + mod);
 
-        const engineBonusDamage = getDamageBonus(activeConds, damageType);
-        if (engineBonusDamage > 0) damage += engineBonusDamage;
-
-        logMsg += baseRoll === 20 ? `🎯 CRITIQUE sur ${tgt.name} (${damage} dmg) ! ` : `🩸 Touché ${tgt.name} (${damage} dmg). `;
+        const rollFormula = `1d20 ${attackBonus >= 0 ? "+" : "-"} ${Math.abs(attackBonus)}`;
+        const dmgFormula = `${diceCount}d${face} ${mod >= 0 ? "+" : "-"} ${Math.abs(mod)}`;
+        
+        targetLog += `Jet d'attaque 🎲 ${rollFormula} -> ${totalHit} (vs CA ${targetAC}). `;
+        targetLog += baseRoll === 20 
+          ? `🎯 CRITIQUE (💥 ${dmgFormula} -> ${damage}) !` 
+          : `🩸 Touché (💥 ${dmgFormula} -> ${damage}).`;
 
         updatedCombatants = updatedCombatants.map((c: any) => {
           if (c.id === tgt.id) {
             if (c.is_monster) {
               const newHp = Math.max(0, c.hp - damage);
               const monsterXp = c.data?.xp || c.xp || 0;
-              if (newHp === 0) { anyMonsterKilled = true; gainedXp += monsterXp; }
+              if (newHp === 0) { anyMonsterKilled = true; gainedXp += monsterXp; targetLog += ` 💀 MEURT !`; }
               return { ...c, hp: newHp };
             } else {
               return { ...c, hp: { ...c.hp, current: Math.max(0, (c.hp?.current || 0) - damage) } };
@@ -361,12 +363,15 @@ function PlayContent() {
           });
         }
       } else {
-        logMsg += `🛡️ Raté sur ${tgt.name} (CA: ${targetAC}). `;
+        const rollFormula = `1d20 ${attackBonus >= 0 ? "+" : "-"} ${Math.abs(attackBonus)}`;
+        targetLog += `Jet d'attaque 🎲 ${rollFormula} -> ${totalHit} (vs CA ${targetAC}). 🛡️ Raté.`;
       }
+
+      logMsg += targetLog;
     }
 
-    if (anyMonsterKilled) {
-      logMsg += `\n💀 Cible(s) vaincue(s) ! +${gainedXp} XP.`;
+    if (anyMonsterKilled && gainedXp > 0) {
+      logMsg += `\n🏆 +${gainedXp} XP gagné !`;
       const newXp = (xp || 0) + gainedXp;
       useCharacterStore.setState({ xp: newXp });
       await supabase.from('characters').update({ xp: newXp }).eq('id', id);
@@ -384,25 +389,21 @@ function PlayContent() {
       return; 
     }
 
-    // --- NOUVELLE LOGIQUE DE FIN DE TOUR AUTOMATIQUE ---
     let finalUpdatedCombatants = [...updatedCombatants];
     let logsToAdd: string[] = [];
 
-    // 1. Résolution des sauvegardes de fin de tour pour le joueur actuel
     const currentActor = finalUpdatedCombatants[campaign.combat_state.turn_index];
     if (currentActor && currentActor.id === id && currentActor.active_conditions?.length) {
       const { kept, logs: saveLogs } = rollAutomaticSaves(currentActor, currentActor.active_conditions);
       finalUpdatedCombatants[campaign.combat_state.turn_index] = { ...currentActor, active_conditions: kept };
       logsToAdd.push(...saveLogs);
 
-      // Mise à jour locale et DB du personnage
       await supabase.from("characters").update({ 
         details: { ...useCharacterStore.getState().details, conditions: kept } 
       }).eq("id", id);
       useCharacterStore.setState({ conditions: kept });
     }
 
-    // 2. Calcul du prochain tour
     let nextIndex = (campaign.combat_state.turn_index + 1) % finalUpdatedCombatants.length;
     let safetyCounter = 0;
     while (finalUpdatedCombatants[nextIndex]?.is_monster && finalUpdatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < finalUpdatedCombatants.length) {
@@ -413,7 +414,6 @@ function PlayContent() {
     let nextRound = campaign.combat_state.round || 1;
     if (nextIndex <= campaign.combat_state.turn_index && safetyCounter < finalUpdatedCombatants.length) nextRound++;
 
-    // 3. Mise à jour de la campagne
     const newState = { 
       ...campaign.combat_state, 
       turn_index: nextIndex, 
@@ -421,15 +421,17 @@ function PlayContent() {
       combatants: finalUpdatedCombatants 
     };
     
-    await supabase.from('campaigns').update({
-      combat_state: newState
-    }).eq('id', campaign_id);
-
-    // 4. Logs finaux
-    if (nextIndex === 0) logMsg += `\n🔔 -- DÉBUT DU ROUND ${nextRound} -- C'est à ${finalUpdatedCombatants[nextIndex].name}.`;
-    else logMsg += `\n🔔 Fin du tour de ${name}. C'est à ${finalUpdatedCombatants[nextIndex].name} !`;
+    setCampaign({ ...campaign, combat_state: newState });
+    await supabase.from('campaigns').update({ combat_state: newState }).eq('id', campaign_id);
 
     addDiceLog(logMsg);
+    
+    if (nextIndex === 0) {
+      logsToAdd.push(`🔔 -- DÉBUT DU ROUND ${nextRound} -- C'est à ${finalUpdatedCombatants[nextIndex].name}.`);
+    } else {
+      logsToAdd.push(`🔔 Fin du tour de ${name}. C'est à ${finalUpdatedCombatants[nextIndex].name} !`);
+    }
+
     for (const msg of logsToAdd) await supabase.from("campaign_logs").insert({ campaign_id, message: msg });
     
     setHasAttacked(true);
@@ -492,7 +494,7 @@ function PlayContent() {
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} />}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (

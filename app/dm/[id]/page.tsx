@@ -98,7 +98,7 @@ function DMDashboardContent() {
       const { data: chars } = await supabase.from("characters").select("*").eq("campaign_id", id);
       if (chars) setCharacters(chars);
       const { data: logData } = await supabase.from("campaign_logs").select("*").eq("campaign_id", id).order("created_at", { ascending: false }).limit(100);
-      if (logData) setLogs(logData.reverse());
+      if (logData) setLogs(logData);
       setLoading(false);
     };
     fetchAll();
@@ -128,7 +128,7 @@ function DMDashboardContent() {
       
     const logSub = supabase.channel(`logs_${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "campaign_logs", filter: `campaign_id=eq.${id}` }, p => {
-        setLogs(prev => [...prev, p.new].slice(-100)); 
+        setLogs(prev => [p.new, ...prev].slice(0, 100)); 
       }).subscribe();
 
     return () => { supabase.removeChannel(campSub); supabase.removeChannel(charSub); supabase.removeChannel(logSub); };
@@ -330,10 +330,10 @@ function DMDashboardContent() {
       const saved = saveTotal >= dc;
 
       if (saved) {
-        currentLog += ` 🛡️ JS ${stat.toUpperCase()} réussi (${d20}${saveMod>=0?'+':''}${saveMod}=${saveTotal} vs DD ${dc}).`;
+        currentLog += ` 🛡️ JS ${stat.toUpperCase()} réussi (Jet: 1d20 ${saveMod>=0?'+':'-'} ${Math.abs(saveMod)} -> ${saveTotal} vs DD ${dc}).`;
         if (!isHit) finalDamage = Math.floor(finalDamage / 2); 
       } else {
-        currentLog += ` 💥 JS ${stat.toUpperCase()} raté (${d20}${saveMod>=0?'+':''}${saveMod}=${saveTotal} vs DD ${dc}).`;
+        currentLog += ` 💥 JS ${stat.toUpperCase()} raté (Jet: 1d20 ${saveMod>=0?'+':'-'} ${Math.abs(saveMod)} -> ${saveTotal} vs DD ${dc}).`;
         if (condMatch) {
           const rawCond = condMatch[1].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
           const condMap: Record<string, string> = { 
@@ -372,9 +372,9 @@ function DMDashboardContent() {
       }
       if (rollCon + conMod < dc) {
         concentrationLost = true;
-        currentLog += ` 🧠 Perte de concentration (Jet: ${rollCon}+${conMod}=${rollCon+conMod} vs DD ${dc}) !`;
+        currentLog += ` 🧠 Perte de concentration (Jet: 1d20 ${conMod >= 0 ? '+' : '-'} ${Math.abs(conMod)} -> ${rollCon + conMod} vs DD ${dc}) !`;
       } else {
-        currentLog += ` 🧠 Concentration maintenue (Jet: ${rollCon}+${conMod}=${rollCon+conMod} vs DD ${dc}).`;
+        currentLog += ` 🧠 Concentration maintenue (Jet: 1d20 ${conMod >= 0 ? '+' : '-'} ${Math.abs(conMod)} -> ${rollCon + conMod} vs DD ${dc}).`;
       }
     }
 
@@ -454,18 +454,28 @@ function DMDashboardContent() {
        groupedSaves = rawResults.map(r => r.value);
     }
     const rollDice = async (diceStr: string, isCrit: boolean = false) => {
-      const match = diceStr.match(/(\d+)d(\d+)(?:\+(\d+))?/);
-      if (!match) return parseInt(diceStr) || 0;
+      const match = diceStr.match(/(\d+)d(\d+)(?:\s*([+\-])\s*(\d+))?/);
+      if (!match) return { value: parseInt(diceStr) || 0, formula: diceStr, breakdown: diceStr };
       
       let count = parseInt(match[1]);
       const faces = parseInt(match[2]);
-      const bonus = match[3] ? parseInt(match[3]) : 0;
+      const op = match[3] || "+";
+      const bonus = match[4] ? parseInt(match[4]) : 0;
       
+      const originalCount = count;
       if (isCrit) count *= 2;
+      
+      const formula = `${count}d${faces}${bonus !== 0 ? ` ${op} ${bonus}` : ""}`;
       
       // Lance physiquement les dés
       let rolledTotal = await roll3DDice(`${count}d${faces}`);
-      return rolledTotal + bonus;
+      const finalValue = op === "+" ? rolledTotal + bonus : rolledTotal - bonus;
+      
+      return { 
+        value: finalValue, 
+        formula, 
+        breakdown: `${formula} -> ${finalValue}` 
+      };
     };
 
     for (const target of targets) {
@@ -474,25 +484,30 @@ function DMDashboardContent() {
         target.details?.inventory || target.inventory || []
       );
       let totalDmg = 0;
+      let damageBreakdowns: string[] = [];
       let subLog = `\n➤ **${target.name}** : `;
 
       const execAttack = async (atk: any) => {
-        // Remplacement du D20 aléatoire par le dé physique
+        const bonus = atk.attack_bonus || 0;
         const d20 = await roll3DDice("1d20");
-        const totalHit = d20 + (atk.attack_bonus || 0);
+        const totalHit = d20 + bonus;
         
         const hit = isAoE || d20 === 20 || totalHit >= targetAC;
+        const rollInfo = `🎲 1d20 ${bonus >= 0 ? "+" : "-"} ${Math.abs(bonus)} -> ${totalHit} (vs CA ${targetAC})`;
 
         if (hit) {
           let dmg = 0;
           for (const d of (atk.damage || [])) {
-            // Attention : On boucle et on await chaque groupe de dés séquentiellement
-            if(d.damage_dice) dmg += await rollDice(d.damage_dice, d20 === 20 && !isAoE); 
+            if(d.damage_dice) {
+              const res = await rollDice(d.damage_dice, d20 === 20 && !isAoE);
+              dmg += res.value;
+              damageBreakdowns.push(res.breakdown);
+            }
           }
           totalDmg += dmg;
-          return `${isAoE ? '🎯 Zone touchée' : `🎲 ${totalHit} (vs CA ${targetAC})`} -> **Touché** (💥${dmg})`;
+          return `${isAoE ? '🎯 Zone touchée' : rollInfo} -> **Touché** (💥 ${damageBreakdowns.join(" + ")})`;
         }
-        return `🛡️ Jet ${totalHit} (Dé:${d20}) -> **Raté**`;
+        return `🛡️ ${rollInfo} -> **Raté**`;
       };
 
       if (action.name === "Multiattack" && action.actions) {
