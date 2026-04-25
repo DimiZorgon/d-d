@@ -47,7 +47,8 @@ export default function DMItemDetailModal({
   characters,
   handleMonsterAttack,
   handleAddConditionToCombatant,
-  handleRemoveConditionFromCombatant
+  handleRemoveConditionFromCombatant,
+  handleMonsterStatCheck
 }: any) {
   if (!selectedDetail) return null;
 
@@ -116,11 +117,16 @@ export default function DMItemDetailModal({
                     const val = selectedDetail.stats?.[stat.toLowerCase()] || data[fullStat] || 10;
                     const mod = Math.floor((val - 10) / 2);
                     return (
-                      <div key={stat} className="flex flex-col">
+                      <button 
+                        key={stat} 
+                        onClick={() => handleMonsterStatCheck && handleMonsterStatCheck(selectedDetail, stat)}
+                        className="flex flex-col hover:bg-stone-800 rounded p-1 transition-colors"
+                        title={`Lancer un jet de ${stat}`}
+                      >
                         <span className="text-[10px] font-black text-stone-500 font-serif">{stat}</span>
                         <span className="text-amber-100 font-black font-sans">{val}</span>
                         <span className="text-[10px] text-stone-500 font-bold">{mod >= 0 ? `+${mod}` : mod}</span>
-                      </div>
+                      </button>
                     )
                   })}
                 </div>

@@ -4,6 +4,7 @@
  */
 import React from "react";
 import { calculateModifier, calculateProficiencyBonus } from "../../../lib/dndMath";
+import { checkAdvantage, combineRollConditions } from "../../../lib/conditionEngine";
 import { useDiceRoller } from "../DiceProvider";
 import { SKILLS } from "./constants";
 import { useCharacterStore } from "../../../lib/characterStore";
@@ -32,6 +33,8 @@ export default function SkillsTab({
   rollCondition,
   setRollCondition,
   addDiceLog,
+  forcedCond,
+  activeConditions
 }: any) {
   
   // On récupère le niveau et les maîtrises du joueur !
@@ -67,6 +70,12 @@ export default function SkillsTab({
           const totalModifier = baseModifier + (isProficient ? profBonus : 0);
           const sign = totalModifier >= 0 ? '+' : '';
 
+          const engineCond = checkAdvantage(activeConditions, `roll.${skill.stat}`);
+          let finalCond = rollCondition;
+          if (rollCondition === 'normal') {
+            finalCond = combineRollConditions(engineCond, forcedCond || 'normal');
+          }
+
           return (
             <div key={skill.name} className={`flex justify-between items-center bg-stone-950/40 p-3 rounded-lg border transition-all w-full gap-2 ${isProficient ? 'border-green-900/50 shadow-[0_0_10px_rgba(34,197,94,0.1)]' : 'border-stone-800 hover:border-stone-700 shadow-inner'}`}>
               <div className="flex-1 min-w-0 flex items-center gap-2">
@@ -80,7 +89,7 @@ export default function SkillsTab({
                   let logDetail = "";
                   let baseRoll = 0;
                   
-                  if (rollCondition === 'normal') {
+                  if (finalCond === 'normal') {
                     const { rawResults } = await roll3DDiceDetailed("1d20");
                     baseRoll = rawResults[0]?.value || 0;
                     logDetail = `${baseRoll}`;
@@ -88,7 +97,7 @@ export default function SkillsTab({
                     const { rawResults } = await roll3DDiceDetailed("2d20");
                     const r1 = rawResults[0]?.value || 0;
                     const r2 = rawResults[1]?.value || 0;
-                    if (rollCondition === 'avantage') {
+                    if (finalCond === 'avantage') {
                        baseRoll = Math.max(r1, r2);
                        logDetail = `[${r1}, ${r2}] -> on garde ${baseRoll}`;
                     } else {
@@ -99,7 +108,7 @@ export default function SkillsTab({
 
                   const total = baseRoll + totalModifier;
                   const rollFormula = `1d20 ${totalModifier >= 0 ? "+" : "-"} ${Math.abs(totalModifier)}`;
-                  addDiceLog(`🎲 ${skill.name} : ${rollFormula} -> ${total}`);
+                  addDiceLog(`🎲 ${skill.name} : ${rollFormula} -> ${total}${finalCond !== 'normal' ? ` (${finalCond})` : ''}`);
                   setRollCondition('normal');
                 }} 
                 className={`px-4 py-1.5 rounded-lg font-black transition-all border shadow flex-shrink-0 ${isProficient ? 'bg-green-900/40 hover:bg-green-800 text-green-400 hover:text-amber-50 border-green-800' : 'bg-stone-900 hover:bg-stone-800 text-stone-500 hover:text-amber-100 border-stone-800'}`}

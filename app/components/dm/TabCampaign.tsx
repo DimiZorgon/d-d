@@ -12,7 +12,7 @@ export default function TabCampaign({
   campaign, characters, toggleCombat, isActionPending, dmTargetId,
   setDmTargetId, nextTurn, updateMonsterHp, removeMonster,
   toggleMonsterVisibility, handleMonsterAttack, openMonsterDetail,
-  aoeRequest, setAoeRequest, setCombatantHp
+  aoeRequest, setAoeRequest, setCombatantHp, handleToggleAdvantage
 }: any) {
   const [isExplorerOpen, setIsExplorerOpen] = useState(false);
 
@@ -66,7 +66,8 @@ export default function TabCampaign({
                 campaign={campaign} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId}
                 nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster}
                 toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack}
-                openMonsterDetail={openMonsterDetail} characters={characters} // <-- AJOUT DE CHARACTERS ICI
+                openMonsterDetail={openMonsterDetail} characters={characters}
+                handleToggleAdvantage={handleToggleAdvantage}
               />
             </div>
           )}

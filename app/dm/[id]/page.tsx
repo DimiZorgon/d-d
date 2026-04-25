@@ -71,9 +71,9 @@ function DMDashboardContent() {
   const [isActionPending, setIsActionPending] = useState(false);
   const [aoeRequest, setAoeRequest] = useState<any>(null);
 
-  const requestAoETargets = (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number) => {
+  const requestAoETargets = (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number, color?: string) => {
     return new Promise<any[]>((resolve) => {
-      setAoeRequest({ type, sizeCases, resolve, source: sourceToken, maxRange: maxRangeCases });
+      setAoeRequest({ type, sizeCases, resolve, source: sourceToken, maxRange: maxRangeCases, color });
     });
   };
 
@@ -223,6 +223,37 @@ function DMDashboardContent() {
     const updated = campaign.combat_state.combatants.map((c: any) => {
       if (c.id !== combatantId) return c;
       return { ...c, is_hidden: !c.is_hidden };
+    });
+    setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
+    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
+  };
+
+  const handleMonsterStatCheck = async (monster: any, statName: string) => {
+    const data = monster.data || monster;
+    const statKeyMap: any = { 
+      'Strength': 'strength', 'Dexterity': 'dexterity', 'Constitution': 'constitution', 
+      'Intelligence': 'intelligence', 'Wisdom': 'wisdom', 'Charisma': 'charisma',
+      'FOR': 'strength', 'DEX': 'dexterity', 'CON': 'constitution', 
+      'INT': 'intelligence', 'SAG': 'wisdom', 'CHA': 'charisma'
+    };
+    const internalKey = statKeyMap[statName] || statName.toLowerCase();
+    const score = data[internalKey] || monster.stats?.[statName.toLowerCase().substring(0,3)] || 10;
+    const mod = Math.floor((score - 10) / 2);
+    
+    const { rawResults } = await roll3DDiceDetailed("1d20");
+    const d20 = rawResults[0]?.value;
+    const total = d20 + mod;
+    
+    const msg = `🎲 **${monster.name}** fait un jet de **${statName}** : 1d20(${d20}) ${mod >= 0 ? '+' : ''}${mod} = **${total}**`;
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: msg });
+  };
+
+  const handleToggleAdvantage = async (combatantId: string, state: 'avantage' | 'desavantage' | 'normal') => {
+    if (!campaign?.combat_state) return;
+    const updated = campaign.combat_state.combatants.map((c: any) => {
+      if (c.id !== combatantId) return c;
+      const newState = c.forced_condition === state ? 'normal' : state;
+      return { ...c, forced_condition: newState };
     });
     setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
@@ -489,7 +520,20 @@ function DMDashboardContent() {
 
       const execAttack = async (atk: any) => {
         const bonus = atk.attack_bonus || 0;
-        const d20 = await roll3DDice("1d20");
+        
+        const monsterCombatant = campaign?.combat_state?.combatants?.find((c: any) => c.id === monster.id || c.id === monster.monster_id);
+        const forcedCond = monsterCombatant?.forced_condition || 'normal';
+        
+        let d20 = 10;
+        if (forcedCond === 'normal') {
+          d20 = await roll3DDice("1d20");
+        } else {
+          const { rawResults } = await roll3DDiceDetailed("2d20");
+          const r1 = rawResults[0]?.value || 0;
+          const r2 = rawResults[1]?.value || 0;
+          d20 = forcedCond === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
+        }
+
         const totalHit = d20 + bonus;
         
         const hit = isAoE || d20 === 20 || totalHit >= targetAC;
@@ -774,7 +818,26 @@ function DMDashboardContent() {
           <button onClick={() => setLogsOpen(!logsOpen)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-lg uppercase text-xs tracking-widest">📜 Journal</button>
         </header>
 
-        {activeTab === "campaign" && <TabCampaign campaign={campaign} characters={characters} toggleCombat={toggleCombat} isActionPending={isActionPending} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId} nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster} toggleMonsterVisibility={toggleMonsterVisibility} handleMonsterAttack={handleMonsterAttack} openMonsterDetail={openMonsterDetail} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
+        {activeTab === "campaign" && (
+          <TabCampaign 
+            campaign={campaign} 
+            characters={characters} 
+            toggleCombat={toggleCombat} 
+            isActionPending={isActionPending} 
+            dmTargetId={dmTargetId} 
+            setDmTargetId={setDmTargetId} 
+            nextTurn={nextTurn} 
+            updateMonsterHp={updateMonsterHp} 
+            setCombatantHp={setCombatantHp} 
+            removeMonster={removeMonster} 
+            toggleMonsterVisibility={toggleMonsterVisibility} 
+            handleMonsterAttack={handleMonsterAttack} 
+            openMonsterDetail={openMonsterDetail} 
+            aoeRequest={aoeRequest} 
+            setAoeRequest={setAoeRequest}
+            handleToggleAdvantage={handleToggleAdvantage}
+          />
+        )}
         {activeTab === "monsters" && <TabBestiary searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, "monsters")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === "stash" && <TabStash campaign={campaign} campaign_id={id} setCampaign={setCampaign} characters={characters} />}
         {(activeTab === "compendium" || activeTab === "grimoire") && <TabGrimoireCompendium activeTab={activeTab} searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, activeTab === "grimoire" ? "spells" : "items")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} spellClassFilter={spellClassFilter} setSpellClassFilter={setSpellClassFilter} showItemCreator={showItemCreator} setShowItemCreator={setShowItemCreator} handleCreateCustomItem={handleCreateCustomItem} newItem={newItem} setNewItem={setNewItem} />}
@@ -826,6 +889,7 @@ function DMDashboardContent() {
               handleMonsterAttack={handleMonsterAttack} 
               handleAddConditionToCombatant={handleAddConditionToCombatant} 
               handleRemoveConditionFromCombatant={handleRemoveConditionFromCombatant} 
+              handleMonsterStatCheck={handleMonsterStatCheck}
             />    
     </main>
   );

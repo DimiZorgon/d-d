@@ -18,7 +18,7 @@ import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
 import LevelUpModal from "../components/play/LevelUpModal";
-import { checkAdvantage, filterActiveConditions, rollAutomaticSaves } from "../../lib/conditionEngine";
+import { checkAdvantage, filterActiveConditions, rollAutomaticSaves, combineRollConditions } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
 import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
 
@@ -63,9 +63,9 @@ function PlayContent() {
   const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
   const [aoeRequest, setAoeRequest] = useState<any>(null);
 
-  const requestAoETargets = (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number) => {
+  const requestAoETargets = (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number, color?: string) => {
     return new Promise<any[]>((resolve) => {
-      setAoeRequest({ type, sizeCases, resolve, source: sourceToken, maxRange: maxRangeCases });
+      setAoeRequest({ type, sizeCases, resolve, source: sourceToken, maxRange: maxRangeCases, color });
     });
   };
 
@@ -135,6 +135,8 @@ function PlayContent() {
 
   const activeCombatant = campaign?.combat_state?.combatants?.[campaign?.combat_state?.turn_index];
   const isMyTurn = campaign?.in_combat && activeCombatant?.id === id;
+  const myCombatantGlobal = campaign?.combat_state?.combatants?.find((c: any) => c.id === id);
+  const globalForcedCond = myCombatantGlobal?.forced_condition || 'normal';
 
   const handleConfirmLevelUp = async (hpIncrease: number) => {
     if (!pendingLevelUp || !id) return;
@@ -289,9 +291,14 @@ function PlayContent() {
     const currentRound = campaign?.combat_state?.round || 1;
     const activeConds = filterActiveConditions(useCharacterStore.getState().conditions || [], currentRound);
 
+    const myCombatant = campaign?.combat_state?.combatants?.find((c: any) => c.id === id);
+    const forcedCond = myCombatant?.forced_condition || 'normal';
     const engineCondition = checkAdvantage(activeConds, attackType);
+    
     let finalRollCondition = rollCondition;
-    if (rollCondition === 'normal' && engineCondition !== 'normal') finalRollCondition = engineCondition;
+    if (rollCondition === 'normal') {
+      finalRollCondition = combineRollConditions(engineCondition, forcedCond);
+    }
 
     const mod = calculateModifier(statToUse);
     const prof = calculateProficiencyBonus(level);
@@ -494,8 +501,8 @@ function PlayContent() {
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} />}
-          {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} forcedCond={globalForcedCond} />}
+          {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} forcedCond={globalForcedCond} activeConditions={useCharacterStore(s => s.conditions) || []} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (
             <SearchTab activeTab={activeTab} characterClass={characterClass} handleSearch={handleSearch} searchTerm={searchTerm} setSearchTerm={setSearchTerm} isSearching={isSearching} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} searchResults={searchResults} setSelectedDetail={setSelectedDetail} handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} />

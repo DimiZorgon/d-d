@@ -91,6 +91,8 @@ export function isDeath(text: string): boolean {
 export function extractDamage(text: string): number | null {
   const degatsMatch = text.match(/(\d+)\s*(?:dégâts|dmg)/i);
   if (degatsMatch) return parseInt(degatsMatch[1]);
+  const arrowMatch = text.match(/->\s*(\d+)\s*\)/);
+  if (arrowMatch) return parseInt(arrowMatch[1]);
   const toucheSimplifiedMatch = text.match(/Touché\s*\(\s*(?:💥)?\s*(\d+)/i);
   if (toucheSimplifiedMatch) return parseInt(toucheSimplifiedMatch[1]);
   const critMatch = text.match(/CRITIQUE\s*\(\s*(?:💥)?\s*(\d+)/i);

@@ -455,6 +455,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
 
                     let tileBg = "border-white/5";
                     let tileZ = "z-0"; // Gestion stricte du plan de profondeur
+                    let tileStyle = {};
 
                     // Si la case contient un token (joueur ou monstre), elle doit passer au-dessus !
                     if (combatantInfo && !isFogged) tileZ = "z-40";
@@ -463,7 +464,9 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                       tileBg += " cursor-not-allowed border-transparent"; 
                       tileZ = "z-50"; 
                     } else if (aoeRequest && isWithinAoE) {
-                      tileBg += " bg-red-500/50 border-red-500 animate-pulse cursor-crosshair";
+                      const aoeColor = aoeRequest.color || 'rgba(239, 68, 68, 0.5)';
+                      tileBg += ` border-white animate-pulse cursor-crosshair`;
+                      tileStyle = { backgroundColor: aoeColor };
                       tileZ = "z-40";
                     } else if (aoeRequest && isWithinRangeLimit) {
                       tileBg += " bg-yellow-500/10 border-yellow-500/30 cursor-crosshair"; 
@@ -492,6 +495,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                         onMouseEnter={() => { if (aoeRequest) setHoverPos({x, y}); }}
                         onMouseLeave={() => { if (aoeRequest) setHoverPos(null); }}
                         className={`border transition-colors relative ${tileBg} ${tileZ}`}
+                        style={tileStyle}
                       >
                         {tilePings.map(ping => (
                           <div key={ping.id} className="absolute inset-0 z-[100] flex items-center justify-center pointer-events-none">

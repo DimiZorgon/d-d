@@ -15,7 +15,8 @@ export default function DMTimeline({
   removeMonster,
   toggleMonsterVisibility,
   openMonsterDetail,
-  characters // Données en temps réel des joueurs !
+  characters, // Données en temps réel des joueurs !
+  handleToggleAdvantage
 }: any) {
   if (!campaign?.combat_state?.combatants || campaign.combat_state.combatants.length === 0) return null;
   if (!campaign.in_combat) return null;
@@ -67,6 +68,22 @@ export default function DMTimeline({
                 <span className="bg-stone-950 text-stone-500 text-[10px] px-2 py-0.5 rounded border border-stone-800 font-mono shadow-inner">
                   {c.initiative}
                 </span>
+                <div className="flex gap-1 ml-2">
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); handleToggleAdvantage(c.id, 'avantage'); }}
+                    className={`w-6 h-6 flex items-center justify-center rounded text-[8px] font-black border transition-all ${c.forced_condition === 'avantage' ? 'bg-green-600 border-green-400 text-white shadow-[0_0_10px_rgba(34,197,94,0.5)]' : 'bg-stone-900 border-stone-800 text-green-500 hover:border-green-700'}`}
+                    title="Forcer Avantage"
+                  >
+                    AVT
+                  </button>
+                  <button 
+                    onClick={(e) => { e.stopPropagation(); handleToggleAdvantage(c.id, 'desavantage'); }}
+                    className={`w-6 h-6 flex items-center justify-center rounded text-[8px] font-black border transition-all ${c.forced_condition === 'desavantage' ? 'bg-red-600 border-red-400 text-white shadow-[0_0_10px_rgba(220,38,38,0.5)]' : 'bg-stone-900 border-stone-800 text-red-500 hover:border-red-700'}`}
+                    title="Forcer Désavantage"
+                  >
+                    DES
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-1.5 min-h-[22px]">

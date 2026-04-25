@@ -7,14 +7,8 @@ import React, { useState } from "react";
 import { calculateModifier, getHitDieType } from "../../../lib/dndMath";
 import { useDiceRoller } from "../DiceProvider";
 
-/**
- * Modale permettant au joueur de valider son gain de points de vie maximums lors d'un passage au niveau supérieur.
- *
- * @param props.char - Le state du personnage.
- * @param props.onConfirm - Callback appelé avec la valeur gagnée s'il accepte la montée de niveau.
- * @param props.onCancel - Callback pour fermer la modale et annuler.
- * @returns La modale affichée en surimpression.
- */
+const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+
 export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
   const [rolled, setRolled] = useState(false);
   const [hpGain, setHpGain] = useState(0);
@@ -22,14 +16,21 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
   const hitDie = getHitDieType(char.class);
   const conMod = calculateModifier(char.stats.con);
   
+  // ⚠️ CORRECTION : On calcule exactement combien de niveaux le joueur a sauté !
+  let targetLevel = char.level;
+  while (targetLevel < 20 && char.xp >= XP_THRESHOLDS[targetLevel]) {
+    targetLevel++;
+  }
+  
+  const levelsGained = Math.max(1, targetLevel - char.level);
   const averageBase = (hitDie / 2) + 1;
-  const averageGain = Math.max(1, averageBase + conMod);
+  const averageGain = Math.max(1, averageBase + conMod) * levelsGained;
   const { roll3DDice } = useDiceRoller();
 
-  /** Effectue le jet de dés pour augmenter les PV aléatoirement */
+  /** Effectue le jet de dés multiplié par le nombre de niveaux passés */
   const handleRoll = async () => {
-    const roll = await roll3DDice(`1d${hitDie}`);
-    const total = Math.max(1, roll + conMod);
+    const roll = await roll3DDice(`${levelsGained}d${hitDie}`);
+    const total = Math.max(levelsGained, roll + (conMod * levelsGained));
     setHpGain(total);
     setRolled(true);
   };
@@ -45,16 +46,15 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
       <div className="bg-stone-900 border-2 border-red-900 rounded-2xl max-w-md w-full p-8 shadow-[0_0_50px_rgba(153,27,27,0.3)] text-center animate-in zoom-in-95 relative">
         
         {!rolled && (
-          <button 
-            onClick={onCancel} 
-            className="absolute top-4 right-4 text-stone-500 hover:text-amber-100 font-black text-xl"
-          >
+          <button onClick={onCancel} className="absolute top-4 right-4 text-stone-500 hover:text-amber-100 font-black text-xl">
             ×
           </button>
         )}
 
-        <h2 className="text-4xl font-black font-serif text-amber-100 mb-2">NIVEAU {char.nextLevel} !</h2>
-        <p className="text-amber-400 font-bold mb-6 uppercase tracking-widest">Montée de niveau détectée</p>
+        <h2 className="text-4xl font-black font-serif text-amber-100 mb-2">NIVEAU {targetLevel} !</h2>
+        <p className="text-amber-400 font-bold mb-6 uppercase tracking-widest">
+          {levelsGained > 1 ? `Saut de ${levelsGained} niveaux détecté` : "Montée de niveau détectée"}
+        </p>
         
         <div className="bg-stone-950/80 rounded-xl p-6 mb-8 border border-stone-800 shadow-inner">
           <p className="text-stone-300 text-sm mb-4">
@@ -68,7 +68,7 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
                 className="w-full bg-red-900 border-2 border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl text-lg shadow-lg transition-transform active:scale-95 flex flex-col items-center justify-center"
               >
                 <span>🎲 TENTER LA CHANCE</span>
-                <span className="text-xs font-normal opacity-80">(Lancer 1d{hitDie} + {conMod} CON)</span>
+                <span className="text-xs font-normal opacity-80">(Lancer {levelsGained}d{hitDie} + {conMod * levelsGained} CON)</span>
               </button>
               
               <div className="text-stone-500 font-bold text-xs">OU</div>
