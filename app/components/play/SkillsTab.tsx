@@ -33,14 +33,14 @@ export default function SkillsTab({
   rollCondition,
   setRollCondition,
   addDiceLog,
-  forcedCond,
-  activeConditions
+  forcedCond
 }: any) {
   
   // On récupère le niveau et les maîtrises du joueur !
-  const { level, details } = useCharacterStore();
+  const { level, details, conditions } = useCharacterStore();
   const { roll3DDiceDetailed } = useDiceRoller();
   const proficiencies = details?.proficiencies || [];
+  const activeConditions = conditions || [];
   const profBonus = calculateProficiencyBonus(level || 1);
 
   return (
