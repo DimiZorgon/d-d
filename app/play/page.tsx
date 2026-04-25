@@ -18,7 +18,7 @@ import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
 import SidebarLogs from "../components/play/SidebarLogs";
 import LevelUpModal from "../components/play/LevelUpModal";
-import { checkAdvantage, filterActiveConditions, rollAutomaticSaves, combineRollConditions } from "../../lib/conditionEngine";
+import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves, combineRollConditions } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
 import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
 
@@ -338,12 +338,13 @@ function PlayContent() {
         if (baseRoll === 20) diceCount *= 2;
 
         let rawDamageRoll = await roll3DDice(`${diceCount}d${face}`);
-        
-        // ⚠️ CORRECTION DU CRASH : Retrait du getDamageBonus qui n'existait plus
         let damage = Math.max(0, rawDamageRoll + mod);
 
+        const engineBonusDamage = getDamageBonus(activeConds, damageType);
+        if (engineBonusDamage > 0) damage += engineBonusDamage;
+
         const rollFormula = `1d20 ${attackBonus >= 0 ? "+" : "-"} ${Math.abs(attackBonus)}`;
-        const dmgFormula = `${diceCount}d${face} ${mod >= 0 ? "+" : "-"} ${Math.abs(mod)}`;
+        const dmgFormula = `${diceCount}d${face} ${mod >= 0 ? "+" : "-"} ${Math.abs(mod + (engineBonusDamage || 0))}`;
         
         targetLog += `Jet d'attaque 🎲 ${rollFormula} -> ${totalHit} (vs CA ${targetAC}). `;
         targetLog += baseRoll === 20 

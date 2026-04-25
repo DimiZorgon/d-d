@@ -105,6 +105,7 @@ export default function CharacterSheetTab(props: any) {
         isMyTurn={isMyTurn}
         currentRound={currentRound}
         roll3DDice={roll3DDice}
+        setHasAttacked={setHasAttacked}
         addDiceLog={characterStore.addDiceLog}
       />
 

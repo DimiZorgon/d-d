@@ -524,14 +524,24 @@ function DMDashboardContent() {
         const monsterCombatant = campaign?.combat_state?.combatants?.find((c: any) => c.id === monster.id || c.id === monster.monster_id);
         const forcedCond = monsterCombatant?.forced_condition || 'normal';
         
+        const targetConds = target.active_conditions || target.details?.conditions || [];
+        const targetFlags = getConditionFlags(targetConds);
+        
+        let engineCond: 'normal' | 'avantage' | 'desavantage' = 'normal';
+        if (targetFlags.attackersHaveAdvantage && targetFlags.attackersHaveDisadvantage) engineCond = 'normal';
+        else if (targetFlags.attackersHaveAdvantage) engineCond = 'avantage';
+        else if (targetFlags.attackersHaveDisadvantage) engineCond = 'desavantage';
+        
+        const finalCond = combineRollConditions(forcedCond as any, engineCond);
+        
         let d20 = 10;
-        if (forcedCond === 'normal') {
+        if (finalCond === 'normal') {
           d20 = await roll3DDice("1d20");
         } else {
           const { rawResults } = await roll3DDiceDetailed("2d20");
           const r1 = rawResults[0]?.value || 0;
           const r2 = rawResults[1]?.value || 0;
-          d20 = forcedCond === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
+          d20 = finalCond === 'avantage' ? Math.max(r1, r2) : Math.min(r1, r2);
         }
 
         const totalHit = d20 + bonus;
@@ -544,8 +554,10 @@ function DMDashboardContent() {
           for (const d of (atk.damage || [])) {
             if(d.damage_dice) {
               const res = await rollDice(d.damage_dice, d20 === 20 && !isAoE);
-              dmg += res.value;
-              damageBreakdowns.push(res.breakdown);
+              const dmgType = d.damage_type?.name || d.damage_type?.index || d.type || "slashing";
+              const finalDmg = applyResistances(res.value, dmgType, target);
+              dmg += finalDmg;
+              damageBreakdowns.push(`${res.breakdown}${finalDmg < res.value ? ' (🛡️ Résistant)' : finalDmg > res.value ? ' (🔥 Vulnérable)' : ''}`);
             }
           }
           totalDmg += dmg;

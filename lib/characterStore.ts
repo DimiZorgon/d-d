@@ -42,7 +42,7 @@ interface CharacterState {
 
   getSpellStats: () => { dc: number; attack: number; attr: string };
   loadCharacter: (data: Partial<CharacterState>) => void;
-  useResource: (id: string) => Promise<void>;
+  useResource: (id: string, amount?: number) => Promise<void>;
   rollDeathSave: (preRolledD20?: number) => Promise<number>;
   setName: (name: string) => void; 
   setLevel: (level: number) => Promise<void>; 
@@ -124,11 +124,11 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     return newState;
   }),
 
-  useResource: async (id) => {
+  useResource: async (id, amount = 1) => {
     const state = get();
     const res = state.resources.find(r => r.id === id);
-    if (!res || res.current <= 0) return;
-    const newResources = state.resources.map(r => r.id === id ? { ...r, current: r.current - 1 } : r);
+    if (!res || res.current < amount) return;
+    const newResources = state.resources.map(r => r.id === id ? { ...r, current: r.current - amount } : r);
     set({ resources: newResources });
     if (state.id) await supabase.from('characters').update({ resources: newResources }).eq('id', state.id);
   },

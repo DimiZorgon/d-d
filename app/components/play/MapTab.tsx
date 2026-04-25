@@ -509,6 +509,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                             className={`absolute rounded-full border-2 shadow-black/50 shadow-lg text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-stone-900 border-red-700 hover:scale-110 z-20' : 'bg-red-900 border-amber-400/40'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''}`} 
                             title={combatantInfo.name}
                             onClick={(e) => {
+                              if (aoeRequest) return;
                               if (combatantInfo.is_monster) {
                                 e.stopPropagation(); 
                                 setInspectedEntity(combatantInfo);

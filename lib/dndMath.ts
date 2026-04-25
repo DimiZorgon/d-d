@@ -153,3 +153,18 @@ export function getScaledDamage(spell: any, charLevel: number, slotLevel: number
   }
   return data.damage.damage_dice || null;
 }
+
+export function getScaledHealing(spell: any, charLevel: number, slotLevel: number): string | null {
+  const data = spell.data || spell;
+  
+  if (data.heal_at_slot_level) {
+    return data.heal_at_slot_level[slotLevel] || data.heal_at_slot_level[data.level] || null;
+  }
+  if (data.heal_at_character_level) {
+    const levels = Object.keys(data.heal_at_character_level).map(Number).sort((a, b) => b - a);
+    for (const lvl of levels) {
+      if (charLevel >= lvl) return data.heal_at_character_level[lvl];
+    }
+  }
+  return null;
+}

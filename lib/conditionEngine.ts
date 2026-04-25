@@ -16,7 +16,10 @@ export interface ConditionEffect {
   immunity?: string[];
   critVulnerability?: boolean;
   attackersHaveAdvantage?: boolean;
+  attackersHaveDisadvantage?: boolean;
   ongoingDamage?: string;
+  acBonus?: number;
+  rollBonusDice?: string; // e.g. "1d4"
 }
 
 export interface ConditionDefinition {
@@ -56,6 +59,9 @@ export interface ConditionFlags {
   immunities: string[];
   critVulnerability: boolean;
   attackersHaveAdvantage: boolean;
+  attackersHaveDisadvantage: boolean;
+  acBonus: number;
+  rollBonusDice: string[];
 }
 
 export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
@@ -155,22 +161,27 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "blessed": {
     id: "blessed", name: "Béni", icon: "✨", duration: 10,
     description: "La créature peut ajouter 1d4 à ses jets d'attaque et de sauvegarde.",
-    effects: {}
+    effects: { rollBonusDice: "1d4" }
   },
   "baned": {
     id: "baned", name: "Maudit (Fléau)", icon: "🌘", duration: 10,
     description: "La créature doit soustraire 1d4 à ses jets d'attaque et de sauvegarde.",
-    effects: {}
+    effects: { rollBonusDice: "-1d4" }
   },
   "hasted": {
     id: "hasted", name: "Hâte", icon: "⚡", duration: 10,
     description: "La vitesse est doublée. +2 à la CA. Avantage aux sauvegardes de DEX. Gagne une action supplémentaire (limitée).",
-    effects: { speedMultiplier: 2, advantage: ["save.dex"] }
+    effects: { speedMultiplier: 2, advantage: ["save.dex"], acBonus: 2 }
   },
   "slowed": {
     id: "slowed", name: "Lent", icon: "🐌", duration: 10,
     description: "Vitesse divisée par deux. -2 à la CA et aux sauvegardes de DEX. Pas de réaction, une seule attaque par tour.",
-    effects: { speedMultiplier: 0.5, preventsReaction: true, disadvantage: ["save.dex"] }
+    effects: { speedMultiplier: 0.5, preventsReaction: true, disadvantage: ["save.dex"], acBonus: -2 }
+  },
+  "shielded": {
+    id: "shielded", name: "Bouclier de la Foi / Shield", icon: "🛡️", duration: 1,
+    description: "+5 à la CA jusqu'au début du prochain tour (ou +2 si Bouclier de la Foi).",
+    effects: { acBonus: 5 }
   },
   "faerie_fire": {
     id: "faerie_fire", name: "Lueur Féérique", icon: "🌟", duration: 10,
@@ -235,7 +246,7 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "dodging": {
     id: "dodging", name: "En Esquive", icon: "💨", duration: 1,
     description: "Les attaques contre la créature ont un désavantage, et elle a l'avantage à ses sauvegardes de Dextérité.",
-    effects: { advantage: ["save.dex"] }
+    effects: { advantage: ["save.dex"], attackersHaveDisadvantage: true }
   },
   "dashing": {
     id: "dashing", name: "Fonçant", icon: "🏃", duration: 1,
@@ -286,11 +297,38 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
     id: "bleeding", name: "Saignement", icon: "🩸", duration: null,
     description: "La créature saigne abondamment et perd 1d6 PV par tour.",
     effects: { ongoingDamage: "1d6" }
+  },
+  "second_wind": {
+    id: "second_wind", name: "Second Souffle", icon: "💖", duration: 1,
+    description: "Le guerrier a utilisé son second souffle pour récupérer des PV.",
+    effects: {}
+  },
+  "action_surge": {
+    id: "action_surge", name: "Sursaut d'Action", icon: "🔥", duration: 1,
+    description: "Le guerrier a utilisé son sursaut d'action pour obtenir une action supplémentaire.",
+    effects: {}
+  },
+  "divine_sense": {
+    id: "divine_sense", name: "Sens Divin", icon: "👁️", duration: 1,
+    description: "Le paladin détecte la présence de célestes, de fées, de fiélons ou de morts-vivants.",
+    effects: {}
   }
 };
 
 export const RESOURCE_TO_CONDITION: Record<string, string> = {
-  "dodge": "dodging", "dash": "dashing", "disengage": "disengaged", "hide": "hidden", "rage": "raging", "reckless-attack": "reckless", "patient-defense": "dodging", "step-of-the-wind": "dashing", "wild-shape": "wild_shaped", "turn-undead": "turned", "channel-divinity-turn-undead": "turned", "bladesong": "bladesinging", "hexblades-curse": "hexed", "hunters-mark": "hunters_mark"
+  "second_wind": "second_wind",
+  "action_surge": "action_surge",
+  "ki_dodge": "dodging",
+  "ki_dash": "dashing",
+  "rage": "raging",
+  "wild_shape": "wild_shaped",
+  "divine_sense": "divine_sense",
+  "reckless_attack": "reckless",
+  "cunning_action_dash": "dashing",
+  "cunning_action_disengage": "disengaged",
+  "bless_resource": "blessed",
+  "shield_resource": "shielded",
+  "dodge": "dodging", "dash": "dashing", "disengage": "disengaged", "hide": "hidden", "reckless-attack": "reckless", "patient-defense": "dodging", "step-of-the-wind": "dashing", "turn-undead": "turned", "channel-divinity-turn-undead": "turned", "bladesong": "bladesinging", "hexblades-curse": "hexed", "hunters-mark": "hunters_mark"
 };
 
 export const SPELL_TO_CONDITION: Record<string, string> = {
@@ -440,12 +478,13 @@ export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags
   const flags: ConditionFlags = {
     canAct: true, canMove: true, canReact: true, autoFailStr: false, autoFailDex: false,
     speedMultiplier: 1, resistances: [], immunities: [], critVulnerability: false, attackersHaveAdvantage: false,
+    attackersHaveDisadvantage: false, acBonus: 0, rollBonusDice: []
   };
 
   conditions.forEach(cond => {
     const def = CONDITIONS_DB[cond.id];
     if (!def) return;
-    const e = def.effects;
+    const e = def.effects || {};
     if (e.preventsAction) flags.canAct = false;
     if (e.preventsMovement) flags.canMove = false;
     if (e.preventsReaction) flags.canReact = false;
@@ -453,8 +492,11 @@ export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags
     if (e.autoFailSave?.includes('dex')) flags.autoFailDex = true;
     if (e.critVulnerability) flags.critVulnerability = true;
     if (e.attackersHaveAdvantage) flags.attackersHaveAdvantage = true;
+    if (e.attackersHaveDisadvantage) flags.attackersHaveDisadvantage = true;
     if (e.resistance) flags.resistances.push(...e.resistance);
     if (e.immunity) flags.immunities.push(...e.immunity);
+    if (e.acBonus !== undefined) flags.acBonus += e.acBonus;
+    if (e.rollBonusDice) flags.rollBonusDice.push(e.rollBonusDice);
     if (e.speedMultiplier !== undefined) flags.speedMultiplier = Math.min(flags.speedMultiplier, e.speedMultiplier);
 
     if (cond.id === 'exhaustion') {
@@ -532,6 +574,13 @@ export function applyResistances(damage: number, damageType: string | undefined,
   const immunities = parseTraits(target.data?.damage_immunities || target.damage_immunities || target.details?.immunities);
   const resistances = parseTraits(target.data?.damage_resistances || target.damage_resistances || target.details?.resistances);
   const vulnerabilities = parseTraits(target.data?.damage_vulnerabilities || target.damage_vulnerabilities || target.details?.vulnerabilities);
+
+  const activeConds = target.active_conditions || target.details?.conditions || [];
+  if (activeConds.length > 0) {
+    const flags = getConditionFlags(activeConds);
+    immunities.push(...flags.immunities);
+    resistances.push(...flags.resistances);
+  }
 
   if (immunities.some(i => i.includes(type))) return 0;
   let finalDamage = damage;
