@@ -101,11 +101,17 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
 
     const calculatedResources = calculateCharacterResources(newClass, newLevel, newStats);
     const savedResources = data.resources || state.resources || [];
-    const mergedResources = calculatedResources.map(calcRes => {
-      const saved = savedResources.find((r: any) => r.id === calcRes.id);
+    const normalizeId = (id: string) => id.replace(/-/g, '_').toLowerCase();
+
+    const mergedFromCalc = calculatedResources.map(calcRes => {
+    const saved = savedResources.find((r: any) => normalizeId(r.id) === calcRes.id);
       return saved ? { ...calcRes, current: saved.current } : calcRes;
     });
-
+    // Inclure les ressources sauvegardées non couvertes par la classe actuelle (ex: perso multi-classe)
+    const extraSaved = savedResources
+      .filter((r: any) => !calculatedResources.some(c => c.id === normalizeId(r.id)))
+      .map((r: any) => ({ ...r, id: normalizeId(r.id) })); // Normaliser les tirets → underscores
+    const mergedResources = [...mergedFromCalc, ...extraSaved];
     const newState = { 
       ...state, ...data,
       avatarUrl: data.avatar_url || data.avatarUrl || state.avatarUrl,

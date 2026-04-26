@@ -42,6 +42,7 @@ interface SpellActionParams {
   activeConditions: any[];
   extractRangeInCases: (text: string) => number;
   getScaledDamage: (spell: any, level: number, slot: number) => string | null;
+  onSelfHeal?: (amount: number) => void;
 }
 
 /**
@@ -49,23 +50,11 @@ interface SpellActionParams {
  * les jets de dés et la mise à jour de la base de données.
  */
 export const executeAutomatedSpell = async ({
-  spell,
-  caster,
-  campaign,
-  campaign_id,
-  spellSlots,
-  spellStats,
-  roll3DDice,
-  roll3DDiceDetailed,
-  requestAoETargets,
-  rollCondition,
-  setRollCondition,
-  setHasAttacked,
-  addDiceLog,
-  castSpell,
-  activeConditions,
-  extractRangeInCases,
-  getScaledDamage
+  spell, caster, campaign, campaign_id, spellSlots, spellStats,
+  roll3DDice, roll3DDiceDetailed, requestAoETargets, rollCondition,
+  setRollCondition, setHasAttacked, addDiceLog, castSpell,
+  activeConditions, extractRangeInCases, getScaledDamage,
+  onSelfHeal
 }: SpellActionParams) => {
   const spellData = spell.data || spell;
   const spellKey = spellData.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
@@ -92,6 +81,15 @@ export const executeAutomatedSpell = async ({
     "scorching-ray": (lvl, slot) => ({ count: 3 + Math.max(0, slot - 2), damagePerShot: "2d6" })
   };
   const multiShotConfig = MULTI_SHOT_SPELLS[spellKey];
+
+  // === DÉTECTION SOIN  ===
+const isHealingSpell = !spellData.damage && (
+  !!spellData.heal_at_slot_level ||
+  !!spellData.heal_at_character_level ||
+  spellText.includes("regains") ||
+  spellText.includes("soigne") ||
+  spellText.includes("récupère")
+);
 
   // 2. Ciblage
   if (multiShotConfig) {
@@ -125,7 +123,9 @@ export const executeAutomatedSpell = async ({
   }
 
   // On évite de s'auto-cibler par erreur si c'est un sort offensif
-  targetsToHit = targetsToHit.filter(t => t.id !== caster.id);
+  if (!isHealingSpell) {
+    targetsToHit = targetsToHit.filter(t => t.id !== caster.id);
+  }
   if (targetsToHit.length === 0) return;
 
   // 3. Application du sort
@@ -258,49 +258,57 @@ export const executeAutomatedSpell = async ({
           }
         }
       } else if (spellData.heal_at_slot_level || spellData.heal_at_character_level) {
+        // Soin structuré SRD (ex: Cure Wounds, Healing Word...)
         const healStr = getScaledHealing(spell, caster.level, chosenSlot);
         if (healStr) {
           const dmgMatch = healStr.match(/(\d+)d(\d+)/);
           let healAmount = 0;
           if (dmgMatch) {
-            let diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
+            const diceCount = parseInt(dmgMatch[1]);
             const face = parseInt(dmgMatch[2]);
-            healAmount = await roll3DDice(`${diceCount}d${face}`);
+            const rolled = await roll3DDice(`${diceCount}d${face}`);
+            const bonusMatch = healStr.match(/\+\s*(\d+|MOD)/i);
+            const spellMod = spellStats.attack - calculateProficiencyBonus(caster.level);
+            const flatBonus = bonusMatch
+              ? (bonusMatch[1].toUpperCase() === "MOD" ? spellMod : parseInt(bonusMatch[1]))
+              : 0;
+            healAmount = rolled + flatBonus;
+            targetLog += `💚 ${spell.name} : 🎲 ${diceCount}d${face} (${rolled}) + ${flatBonus} = **${healAmount} PV** soignés. `;
           }
-          const bonusMatch = healStr.match(/\+\s*(\d+|MOD)/i);
-          let flatBonus = bonusMatch ? (bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(caster.level) : parseInt(bonusMatch[1])) : 0;
-          healAmount += flatBonus;
-          
-          targetLog += `💚 **${healAmount}** PV soignés. `;
+
           const currentHp = typeof t.hp === 'object' ? t.hp.current : (t.hp || 0);
           const maxHp = typeof t.hp === 'object' ? t.hp.max : (t.max_hp || 999);
           const newHpVal = Math.min(maxHp, currentHp + healAmount);
+          t.hp = typeof t.hp === 'object' ? { ...t.hp, current: newHpVal } : newHpVal;
 
-          if (typeof t.hp === 'object') {
-            t.hp = { ...t.hp, current: newHpVal };
-          } else {
-            t.hp = newHpVal;
-          }
+          // Mise à jour du store local si le caster se soigne lui-même
+          if (t.id === caster.id && onSelfHeal) onSelfHeal(healAmount);
         }
+
       } else if (isHealing) {
-        // Fallback si c'est un soin détecté mais pas de structure heal_at_slot_level
+        // Fallback : soin détecté par mots-clés (desc sans heal_at_slot_level)
         const dmgMatch = spellText.match(/(\d+)d(\d+)/);
-        let healAmount = 5; // Base
+        const spellMod = spellStats.attack - calculateProficiencyBonus(caster.level);
+        let rolled = 0;
+        let healAmount = spellMod;
+
         if (dmgMatch) {
-          healAmount = await roll3DDice(`${dmgMatch[1]}d${dmgMatch[2]}`);
+          rolled = await roll3DDice(`${dmgMatch[1]}d${dmgMatch[2]}`);
+          healAmount = rolled + spellMod;
         }
-        targetLog += `💚 **${healAmount}** PV soignés. `;
+        targetLog += `💚 ${spell.name} : 🎲 ${dmgMatch ? `${dmgMatch[1]}d${dmgMatch[2]} (${rolled})` : '—'} + ${spellMod} = **${healAmount} PV** soignés. `;
+
         const currentHp = typeof t.hp === 'object' ? t.hp.current : (t.hp || 0);
         const maxHp = typeof t.hp === 'object' ? t.hp.max : (t.max_hp || 999);
         const newHpVal = Math.min(maxHp, currentHp + healAmount);
+        t.hp = typeof t.hp === 'object' ? { ...t.hp, current: newHpVal } : newHpVal;
 
-        if (typeof t.hp === 'object') {
-          t.hp = { ...t.hp, current: newHpVal };
-        } else {
-          t.hp = newHpVal;
-        }
+        if (t.id === caster.id && onSelfHeal) onSelfHeal(healAmount);
+
       } else {
-        targetLog += `✨ Effet appliqué. `;
+        // Sort sans dégâts ni soin (conditions pures, buffs, utilitaires)
+        const condLabel = SPELL_TO_CONDITION[spell.data?.index || ''];
+        targetLog += `✨ ${spell.name} : effet appliqué${condLabel ? ` (${CONDITIONS_DB[condLabel]?.name || condLabel})` : ''}. `;
       }
 
       // Application des conditions du sort (Mappage intelligent)
@@ -326,7 +334,11 @@ export const executeAutomatedSpell = async ({
             durationRounds: def.duration,
             saveDc: spellStats.dc // Ajout du DD
           };
-          t.active_conditions = [...(t.active_conditions || []), newCond];
+          const existingConds = t.active_conditions || t.conditions || [];
+          if (!existingConds.some((c: any) => c.id === newCond.id)) {
+            t.active_conditions = [...existingConds, newCond];
+            t.conditions = t.active_conditions; // Synchroniser les deux champs
+          }
           targetLog += `[État: ${def.name}] `;
         }
       } else {
@@ -347,7 +359,11 @@ export const executeAutomatedSpell = async ({
                durationRounds: def.duration || 10,
                saveDc: spellStats.dc // Ajout du DD
              };
-             t.active_conditions = [...(t.active_conditions || []), newCond];
+             const existingConds = t.active_conditions || t.conditions || [];
+            if (!existingConds.some((c: any) => c.id === newCond.id)) {
+              t.active_conditions = [...existingConds, newCond];
+              t.conditions = t.active_conditions; // Synchroniser les deux champs
+            }
              targetLog += `[État: ${def.name}] `;
           }
         }
@@ -375,6 +391,17 @@ export const executeAutomatedSpell = async ({
     updatedCombatants[tIndex] = t;
     logMsg += targetLog;
   }
+
+  // === PERSISTANCE HP DES JOUEURS DANS LA TABLE CHARACTERS ===
+for (const combatant of updatedCombatants) {
+  if (!combatant.is_monster && combatant.hp) {
+    // Le combatant joueur a un id qui correspond à characters.id
+    await supabase
+      .from('characters')
+      .update({ hp: combatant.hp })
+      .eq('id', combatant.id);
+  }
+}
 
   // 4. Gestion de la concentration du lanceur
   if (spellData.concentration) {

@@ -39,7 +39,6 @@ export const DiceProvider = ({ children }: { children: ReactNode }) => {
   return (
     <DiceContext.Provider value={{ roll3DDice, roll3DDiceDetailed }}>
       {children}
-      {/* ⚠️ CORRECTION : On utilise rollerRef au lieu de ref */}
       <DiceRollerSSR rollerRef={diceRef} />
     </DiceContext.Provider>
   );

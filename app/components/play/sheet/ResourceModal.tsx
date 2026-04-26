@@ -7,11 +7,13 @@ interface ResourceModalProps {
   onConfirm: (actionData: any) => void;
   campaign_id?: string;
   myId?: string;
+  campaign?: any; // ← nouveau
 }
 
-export default function ResourceModal({ resource, onClose, onConfirm, campaign_id, myId }: ResourceModalProps) {
+export default function ResourceModal({ resource, onClose, onConfirm, campaign_id, myId, campaign }: ResourceModalProps) {
   const [pointsToSpend, setPointsToSpend] = useState(1);
   const [targetId, setTargetId] = useState<string>(myId || "");
+  const [targetCombatantId, setTargetCombatantId] = useState<string>("");
   const [actionChoice, setActionChoice] = useState<string>("");
   const [players, setPlayers] = useState<any[]>([]);
 
@@ -159,6 +161,58 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
               )}
             </div>
           )}
+          {resource.id === "superiority_dice" && (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm font-bold mb-1">Quelle manœuvre de Maître des batailles ?</p>
+              <p className="text-xs text-stone-500 mb-2">
+                Dé utilisé : <strong className="text-amber-400">
+                  {resource.max >= 6 ? "d12" : resource.max >= 4 ? "d10" : "d8"}
+                </strong> — le résultat s'ajoute aux dégâts de l'attaque.
+              </p>
+
+              {[
+                { id: "trip_attack",       icon: "🦵", label: "Attaque dévastatrice",   desc: "+dé aux dégâts. JS FOR ou la cible tombe à terre (Prone).", needsTarget: true },
+                { id: "disarming_attack",  icon: "⚔️", label: "Désarmement",             desc: "+dé aux dégâts. JS FOR ou DEX ou la cible lâche son arme.", needsTarget: true },
+                { id: "pushing_attack",    icon: "💥", label: "Pousser à l'avantage",    desc: "+dé aux dégâts. JS FOR ou avantage sur vos attaques jusqu'à votre prochain tour.", needsTarget: true },
+                { id: "menacing_attack",   icon: "😱", label: "Attaque menaçante",       desc: "+dé aux dégâts. JS SAG ou la cible est Effrayée jusqu'à votre prochain tour.", needsTarget: true },
+                { id: "commanders_strike", icon: "📣", label: "Frappe du commandant",    desc: "Un allié utilise sa réaction pour attaquer et ajoute le dé à ses dégâts.", needsTarget: false },
+                { id: "rally",             icon: "💪", label: "Ralliement",              desc: "Un allié gagne des PV temporaires (dé + mod. CHA).", needsTarget: false },
+                { id: "other",             icon: "🎲", label: "Autre manœuvre",          desc: "Utilisez le dé pour toute autre manœuvre.", needsTarget: false },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setActionChoice(m.id)}
+                  className={`p-3 text-left rounded-lg border transition-all ${actionChoice === m.id ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
+                >
+                  <div className="font-bold text-sm">{m.icon} {m.label}</div>
+                  <div className="text-xs text-stone-400 mt-0.5">{m.desc}</div>
+                </button>
+              ))}
+
+              {/* Sélection de cible parmi les monstres en combat */}
+              {actionChoice && ["trip_attack","disarming_attack","pushing_attack","menacing_attack"].includes(actionChoice) && (
+                <div className="mt-2">
+                  <p className="text-xs font-bold text-stone-400 mb-2">Cible de la manœuvre :</p>
+                  <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto">
+                    {(campaign?.combat_state?.combatants || [])
+                      .filter((c: any) => c.is_monster && (typeof c.hp === 'object' ? c.hp.current > 0 : c.hp > 0))
+                      .map((c: any) => (
+                        <button
+                          key={c.id}
+                          onClick={() => setTargetCombatantId(c.id)}
+                          className={`p-2 text-left rounded border transition-all ${targetCombatantId === c.id ? "bg-red-900/40 border-red-500 text-red-100" : "bg-stone-800 border-stone-700 hover:border-red-700"}`}
+                        >
+                          <div className="font-bold text-xs">{c.name}</div>
+                          <div className="text-[10px] text-stone-400">
+                            PV: {typeof c.hp === 'object' ? c.hp.current : c.hp} | CA: {c.ac}
+                          </div>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <footer className="bg-stone-950 p-4 border-t border-stone-800 flex justify-end gap-3">
@@ -172,13 +226,20 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
             onClick={() => {
               if (resource.id === "ki" && !actionChoice) return;
               if (resource.id === "sorcery_points" && !actionChoice) return;
+              if (resource.id === "superiority_dice" && !actionChoice) return;
               onConfirm({
-                points: resource.id === "ki" ? 1 : (resource.id === "lay_on_hands" || resource.id === "sorcery_points") ? pointsToSpend : 1,
+                points: resource.id === "ki" || resource.id === "superiority_dice" ? 1
+                      : (resource.id === "lay_on_hands" || resource.id === "sorcery_points") ? pointsToSpend
+                      : 1,
                 actionChoice,
-                targetId
+                targetId,
+                targetCombatantId 
               });
             }}
-            disabled={(resource.id === "ki" || resource.id === "sorcery_points") && !actionChoice}
+            disabled={
+              ((resource.id === "ki" || resource.id === "sorcery_points" || resource.id === "superiority_dice") && !actionChoice) ||
+              (resource.id === "superiority_dice" && ["trip_attack","disarming_attack","pushing_attack","menacing_attack"].includes(actionChoice) && !targetCombatantId)
+            }
             className="bg-amber-700 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-stone-50 px-6 py-2 rounded font-black shadow-lg transition-all"
           >
             CONFIRMER

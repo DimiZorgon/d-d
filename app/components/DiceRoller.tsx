@@ -62,7 +62,7 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
           assetPath: "/assets/",
           theme: "default",
           themeColor: "#991b1b",
-          scale: 10,
+          scale: 8,
           throwForce: 4,
           spinForce: 6,
           startingHeight: 15,

@@ -102,7 +102,8 @@ export default function SheetSpellbook({
                       spell, caster: characterStore, campaign, campaign_id: characterStore.campaign_id,
                       spellSlots, spellStats, roll3DDice, roll3DDiceDetailed, requestAoETargets,
                       rollCondition, setRollCondition, setHasAttacked, addDiceLog, castSpell,
-                      activeConditions: characterStore.conditions || [], extractRangeInCases, getScaledDamage
+                      activeConditions: characterStore.conditions || [], extractRangeInCases, getScaledDamage,
+                      onSelfHeal: (amount: number) => characterStore.heal(amount)
                     })}
                     disabled={!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct || spellOutOfRange}
                     className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct) ? 'bg-stone-950 text-stone-600' : spellOutOfRange ? 'bg-red-950/50 text-red-500' : 'bg-red-900 border-red-950 text-amber-50 animate-pulse'}`}
