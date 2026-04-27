@@ -25,6 +25,18 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Missing key' }, { status: 400 });
   }
 
+  // SÉCURITÉ : Prévention Path Traversal et restriction aux dossiers publics
+  if (key.includes('..')) {
+    return NextResponse.json({ error: 'Invalid key format' }, { status: 400 });
+  }
+
+  const allowedPrefixes = ['maps/', 'tokens/', 'avatars/'];
+  const isAllowed = allowedPrefixes.some(prefix => key.startsWith(prefix));
+
+  if (!isAllowed) {
+    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+  }
+
   try {
     const command = new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key });
     const response = await s3.send(command);

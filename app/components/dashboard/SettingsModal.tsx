@@ -53,9 +53,25 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
       }
 
       const file = event.target.files[0];
-      const fileExt = file.name.split('.').pop();
+      
+      // SÉCURITÉ : Vérification stricte du type MIME
+      const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+      if (!validTypes.includes(file.type)) {
+         throw new Error("Format non autorisé. Seuls les JPG, PNG et WEBP sont acceptés.");
+      }
+
+      // SÉCURITÉ : Limitation de taille (ex: 2 Mo maximum)
+      if (file.size > 2 * 1024 * 1024) {
+         throw new Error("L'image est trop lourde (maximum 2 Mo).");
+      }
+
+      // SÉCURITÉ : Forcer l'extension en fonction du type MIME réel, ignorer le nom du fichier
+      let ext = 'webp';
+      if (file.type === 'image/jpeg' || file.type === 'image/jpg') ext = 'jpg';
+      else if (file.type === 'image/png') ext = 'png';
+      
       // On crée un nom de fichier unique avec l'ID du joueur et la date
-      const fileName = `${userId}-${Date.now()}.${fileExt}`;
+      const fileName = `${userId}-${Date.now()}.${ext}`;
       const filePath = `${fileName}`;
 
       // 1. Upload du fichier dans le bucket "avatars"
