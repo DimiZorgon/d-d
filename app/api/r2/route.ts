@@ -1,7 +1,7 @@
 /**
  * @file route.ts (API R2 Proxy)
  * Sert les fichiers R2 directement via les credentials S3 serveur,
- * contournant le problème SSL du Public Development URL.
+ * avec vérification de sécurité stricte pour éviter l'exposition des données.
  */
 import { NextResponse } from 'next/server';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
@@ -22,18 +22,32 @@ export async function GET(request: Request) {
   const key = searchParams.get('key');
 
   if (!key) {
-    return NextResponse.json({ error: 'Missing key' }, { status: 400 });
+    return NextResponse.json({ error: 'Missing key parameter' }, { status: 400 });
   }
 
+
+  if (key.includes('..') || key.startsWith('/')) {
+    return NextResponse.json({ error: 'Invalid key format' }, { status: 400 });
+  }
+
+  const allowedPrefixes = ['maps/', 'tokens/', 'avatars/'];
+  const isAllowed = allowedPrefixes.some(prefix => key.startsWith(prefix));
+
+  if (!isAllowed) {
+    return NextResponse.json({ error: 'Access denied. Forbidden directory.' }, { status: 403 });
+  }
+
+  // Récupération sécurisée du fichier
   try {
     const command = new GetObjectCommand({ Bucket: BUCKET_NAME, Key: key });
     const response = await s3.send(command);
 
     const contentType = response.ContentType || 'application/octet-stream';
     const body = response.Body;
+    
     if (!body) return NextResponse.json({ error: 'Empty file' }, { status: 404 });
 
-    // Convertir le stream en buffer
+    // Conversion du stream (Géré par Next.js / AWS SDK)
     const chunks: Uint8Array[] = [];
     const reader = (body as any).transformToWebStream
       ? (body as any).transformToWebStream().getReader()
@@ -57,11 +71,11 @@ export async function GET(request: Request) {
     return new NextResponse(buffer, {
       headers: {
         'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=86400', // Cache 24h côté client
-      }
+        'Cache-Control': 'public, max-age=31536000, immutable',
+      },
     });
-  } catch (err: any) {
-    console.error('R2 proxy error:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (error: any) {
+    console.error("Erreur R2 proxying:", error);
+    return NextResponse.json({ error: 'File not found or inaccessible' }, { status: 404 });
   }
 }

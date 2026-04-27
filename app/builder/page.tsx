@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { useCharacterStore } from "../../lib/characterStore";
-import { calculateModifier, roll4d6DropLowest, getHitDieType } from "../../lib/dndMath";
+import { roll4d6DropLowest } from "../../lib/dndMath";
 
 /**
  * Les classes et races valides et leur équivalence JSON vers SRD 5e.
@@ -64,8 +64,7 @@ export default function Builder() {
   const [charClass, setCharClass] = useState(CLASSES[0]);
   const [background, setBackground] = useState(BACKGROUNDS[0]);
   const [alignment, setAlignment] = useState(ALIGNMENTS[4]);
-  
-  //  : AVATAR
+
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
@@ -102,7 +101,7 @@ export default function Builder() {
   };
 
   const allAssigned = rolledScores.length === 6 && Object.values(assignments).every(v => v !== null);
-  
+
   const bgSkills = BACKGROUND_SKILLS[background] || [];
   const classChoiceData = CLASS_SKILL_CHOICES[charClass];
   const availableClassOptions = classChoiceData.options.filter(s => !bgSkills.includes(s));
@@ -110,13 +109,13 @@ export default function Builder() {
   const toggleSkill = (skill: string) => {
     setSelectedSkills(prev => {
       if (prev.includes(skill)) return prev.filter(s => s !== skill);
-      if (prev.length >= classChoiceData.choose) return prev; 
+      if (prev.length >= classChoiceData.choose) return prev;
       return [...prev, skill];
     });
   };
 
   const handleGoToStep3 = () => {
-    setSelectedSkills([]); 
+    setSelectedSkills([]);
     setStep(3);
   };
 
@@ -129,10 +128,27 @@ export default function Builder() {
     if (!user) return router.push("/login");
 
     let avatar_url = "";
+
+    // 🛡️ SÉCURITÉ DE L'AVATAR CÔTÉ CLIENT
     if (avatarFile) {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes(avatarFile.type)) {
+        setErrorMsg("🔒 Sécurité : Seules les images JPG, PNG et WEBP sont autorisées.");
+        setIsSaving(false);
+        return;
+      }
+      if (avatarFile.size > 2 * 1024 * 1024) {
+        setErrorMsg("Le fichier est trop lourd. (Limite : 2 Mo)");
+        setIsSaving(false);
+        return;
+      }
+
       const fileExt = avatarFile.name.split('.').pop();
       const fileName = `${Date.now()}-${Math.random()}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(fileName, avatarFile);
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(fileName, avatarFile, {
+        contentType: avatarFile.type // Force le type MIME pour la sécurité backend
+      });
+
       if (!uploadError) {
         const { data: publicUrlData } = supabase.storage.from('avatars').getPublicUrl(fileName);
         avatar_url = publicUrlData.publicUrl;
@@ -141,7 +157,7 @@ export default function Builder() {
 
     const englishClass = CLASS_MAP[charClass] || charClass;
     const englishRace = RACE_MAP[race] || race;
-    
+
     const { data: classRow } = await supabase.from('srd_compendium').select('data').eq('type', 'Classes').ilike('name', englishClass).single();
     const { data: raceRow } = await supabase.from('srd_compendium').select('data').eq('type', 'Races').ilike('name', englishRace).single();
 
@@ -164,18 +180,15 @@ export default function Builder() {
       });
     }
 
-    const hitDie = getHitDieType(charClass);
-    const startingHp = hitDie + calculateModifier(finalStats.con);
-
     let inventory = [];
     if (classData?.starting_equipment) {
       inventory = classData.starting_equipment.map((se: any, idx: number) => ({
         id: `start-${idx}`,
         name: se.equipment?.name || "Objet de classe",
-        weight: 0, 
-        isEquipped: false, 
+        weight: 0,
+        isEquipped: false,
         description: [`Quantité: ${se.quantity}`],
-        data: se.equipment 
+        data: se.equipment
       }));
     }
     if (inventory.length === 0) inventory.push({ id: "start-pack", name: "Pack d'aventurier", weight: 10, isEquipped: false, description: ["Équipement de base."] });
@@ -183,36 +196,59 @@ export default function Builder() {
     const proficiencies: string[] = [];
     if (classData?.proficiencies) proficiencies.push(...classData.proficiencies.map((p: any) => p.name));
     if (raceData?.starting_proficiencies) proficiencies.push(...raceData.starting_proficiencies.map((p: any) => p.name));
-    
+
     const allChosenSkills = [...bgSkills, ...selectedSkills];
     allChosenSkills.forEach(skill => {
-        const apiName = REVERSE_SKILL_MAP[skill];
-        if (apiName && !proficiencies.includes(apiName)) proficiencies.push(apiName);
+      const apiName = REVERSE_SKILL_MAP[skill];
+      if (apiName && !proficiencies.includes(apiName)) proficiencies.push(apiName);
     });
 
     const savingThrows = classData?.saving_throws ? classData.saving_throws.map((st: any) => st.name) : [];
     const speed = raceData?.speed || 30;
     const languages = raceData?.languages ? raceData.languages.map((l: any) => l.name) : ["Common"];
 
-    const newChar = {
-      user_id: user.id,
-      name, race, class: charClass,
-      avatar_url, // ON SAUVEGARDE L'AVATAR ICI
-      level: 1, xp: 0,
-      hp: { current: startingHp, max: startingHp },
-      hit_dice: { current: 1, max: 1, type: hitDie },
+    // Récupération de la campagne en cours si on vient d'un lien d'invitation
+    const pendingCampaignId = typeof window !== 'undefined' ? localStorage.getItem('pendingCampaignJoin') : null;
+
+    // 🛡️ L'OBJET PAYLOAD POUR LE SERVEUR
+    const payload = {
+      name: name.trim(),
+      race: race,
+      class: charClass,
+      avatar_url: avatar_url,
       stats: finalStats,
       currency: { pc: 0, pa: 0, pe: 0, po: 10, pp: 0 },
-      details: { background, alignment, speed, languages, proficiencies, savingThrows },
-      inventory,
-      spells: [], spell_slots: {}, resources: [],
-      death_saves: { successes: 0, failures: 0 }
+      campaign_id: pendingCampaignId || null,
+      details: {
+        background,
+        alignment,
+        speed,
+        languages,
+        proficiencies,
+        savingThrows
+      },
+      inventory: inventory
     };
 
-    const { data, error } = await supabase.from('characters').insert([newChar]).select().single();
+    // 🛡️ APPEL RPC : Le serveur SQL va refaire les calculs de PV et filtrer la triche
+    const { data: newCharId, error: rpcError } = await supabase.rpc('create_secure_character', {
+      char_data: payload
+    });
 
-    if (error) { setErrorMsg(error.message); setIsSaving(false); } 
-    else { setCharStore(data); router.push(`/play?id=${data.id}`); }
+    if (rpcError) {
+      console.error("Erreur RPC :", rpcError);
+      setErrorMsg("Échec de l'incantation : " + rpcError.message);
+      setIsSaving(false);
+      return;
+    }
+
+    // Redirection
+    if (pendingCampaignId) {
+      if (typeof window !== 'undefined') localStorage.removeItem('pendingCampaignJoin');
+      router.push(`/play`);
+    } else {
+      router.push(`/dashboard`);
+    }
   };
 
   return (
@@ -226,12 +262,11 @@ export default function Builder() {
         </header>
 
         <div className="bg-stone-900/90 backdrop-blur-md rounded-[2.5rem] border border-stone-800 shadow-[0_20px_80px_rgba(0,0,0,0.6)] overflow-hidden">
-          
+
           {/* ÉTAPE 1 */}
           <div className={`p-8 md:p-12 transition-all duration-500 ${step === 1 ? 'block opacity-100' : 'hidden opacity-0'}`}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              
-              {/*  : MODULE D'AVATAR */}
+
               <div className="col-span-1 md:col-span-2 flex items-center gap-8 bg-stone-950/50 p-6 rounded-2xl border border-stone-800 shadow-inner">
                 <div className="w-24 h-24 rounded-full overflow-hidden bg-stone-900 border-2 border-stone-800 flex items-center justify-center shrink-0 shadow-lg">
                   {avatarPreview ? <img src={avatarPreview} className="w-full h-full object-cover grayscale-[0.2]" alt="Preview" /> : <span className="text-4xl opacity-50">👤</span>}
@@ -245,7 +280,7 @@ export default function Builder() {
               <div className="space-y-6">
                 <div>
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-2 font-serif ml-1">Nom du Personnage</label>
-                  <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Gimli, Legolas..." className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all placeholder:text-stone-800"/>
+                  <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Gimli, Legolas..." className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all placeholder:text-stone-800" />
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-2 font-serif ml-1">Race</label>
@@ -330,7 +365,7 @@ export default function Builder() {
               <button onClick={() => setStep(2)} className="text-stone-500 hover:text-stone-300 font-black uppercase tracking-widest text-[10px] font-serif transition-colors">← Retour</button>
               <h2 className="text-3xl font-black text-amber-100 font-serif">Compétences de Légende</h2>
             </div>
-            
+
             <div className="bg-stone-950/60 border border-stone-800 rounded-3xl p-6 md:p-10 mb-8 shadow-inner backdrop-blur-sm">
               <div className="mb-10 border-b border-stone-900 pb-8">
                 <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-5 font-serif">Maîtrises d'Origine ({background})</h3>
