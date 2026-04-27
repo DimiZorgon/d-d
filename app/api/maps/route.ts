@@ -16,7 +16,7 @@ const s3 = new S3Client({
 });
 
 const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'dnd-assets';
-const PUBLIC_URL = process.env.NEXT_PUBLIC_R2_URL!;
+
 
 export async function GET(request: Request) {
   try {
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
             const gridX = match ? parseInt(match[1], 10) : 20; 
             const gridY = match ? parseInt(match[2], 10) : 20;
             
-            const fileUrl = `${PUBLIC_URL}/${item.Key}`;
+            const fileUrl = `/api/r2?key=${item.Key}`;
             let cleanName = fileName.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
 
             items.push({ 

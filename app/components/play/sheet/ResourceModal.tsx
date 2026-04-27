@@ -2,20 +2,19 @@ import React, { useState, useEffect } from "react";
 import { supabase } from "../../../../lib/supabaseClient";
 
 interface ResourceModalProps {
-  resource: any;
-  onClose: () => void;
-  onConfirm: (actionData: any) => void;
-  campaign_id?: string;
-  myId?: string;
-  campaign?: any; // ← nouveau
+  resource: any; onClose: () => void; onConfirm: (actionData: any) => void;
+  campaign_id?: string; myId?: string; campaign?: any; level?: number;
 }
-
-export default function ResourceModal({ resource, onClose, onConfirm, campaign_id, myId, campaign }: ResourceModalProps) {
+export default function ResourceModal({ resource, onClose, onConfirm, campaign_id, myId, campaign, level = 2 }: ResourceModalProps) {
   const [pointsToSpend, setPointsToSpend] = useState(1);
   const [targetId, setTargetId] = useState<string>(myId || "");
   const [targetCombatantId, setTargetCombatantId] = useState<string>("");
   const [actionChoice, setActionChoice] = useState<string>("");
   const [players, setPlayers] = useState<any[]>([]);
+  const [beasts, setBeasts] = useState<any[]>([]);
+  const [selectedBeast, setSelectedBeast] = useState<any>(null);
+  const [beastSearch, setBeastSearch] = useState("");
+  const [loadingBeasts, setLoadingBeasts] = useState(false);
 
   useEffect(() => {
     // Si c'est Lay on Hands ou Bardic Inspiration, on charge les joueurs potentiels
@@ -32,6 +31,33 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
       fetchPlayers();
     }
   }, [resource.id]);
+
+  useEffect(() => {
+    if (resource.id !== "wild_shape") return;
+    setLoadingBeasts(true);
+    const fetchBeasts = async () => {
+      const { data } = await supabase
+        .from('srd_compendium')
+        .select('id, name, data')
+        .eq('type', 'Monsters');
+      if (data) {
+        // Filtre CR selon niveau (PHB p.66)
+        const maxCr = level >= 8 ? 1 : level >= 4 ? 0.5 : 0.25;
+        const filtered = data.filter((b: any) => {
+          const cr = b.data?.challenge_rating ?? 99;
+          const hasWalk = b.data?.speed?.walk;
+          return cr <= maxCr && hasWalk; // Exclut créatures sans déplacement terrestre
+        }).sort((a: any, b: any) => {
+          const crA = a.data?.challenge_rating ?? 0;
+          const crB = b.data?.challenge_rating ?? 0;
+          return crA - crB || a.name.localeCompare(b.name);
+        });
+        setBeasts(filtered);
+      }
+      setLoadingBeasts(false);
+    };
+    fetchBeasts();
+  }, [resource.id, level]);
 
   if (!resource) return null;
 
@@ -161,6 +187,59 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
               )}
             </div>
           )}
+          {resource.id === "wild_shape" && (
+          <div className="flex flex-col gap-3">
+            {/* Si déjà en forme sauvage → proposer de revenir */}
+            {resource.isActive ? (
+              <button
+                onClick={() => setActionChoice("revert")}
+                className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "revert" ? "bg-green-900/40 border-green-500" : "bg-stone-800 border-stone-700 hover:border-green-700"}`}
+              >
+                <div className="font-bold">🧝 Reprendre forme normale</div>
+                <div className="text-xs text-stone-400 mt-1">Retrouvez votre forme de druide.</div>
+              </button>
+            ) : (
+              <>
+                <p className="text-sm font-bold">Choisissez une forme animale :</p>
+                <input
+                  value={beastSearch}
+                  onChange={e => setBeastSearch(e.target.value)}
+                  placeholder="Rechercher..."
+                  className="bg-stone-950 border border-stone-700 rounded px-3 py-2 text-sm text-stone-200 outline-none focus:border-amber-700"
+                />
+                {loadingBeasts ? (
+                  <p className="text-xs text-stone-500 text-center py-4">Chargement des formes...</p>
+                ) : (
+                  <div className="flex flex-col gap-1 max-h-56 overflow-y-auto">
+                    {beasts
+                      .filter((b: any) => b.name.toLowerCase().includes(beastSearch.toLowerCase()))
+                      .map((b: any) => {
+                        const cr = b.data?.challenge_rating ?? '?';
+                        const hp = b.data?.hit_points ?? '?';
+                        const ac = b.data?.armor_class ?? b.data?.armor_class?.[0]?.value ?? '?';
+                        const spd = b.data?.speed?.walk ?? '?';
+                        return (
+                          <button
+                            key={b.id}
+                            onClick={() => setSelectedBeast(b)}
+                            className={`p-2.5 text-left rounded-lg border transition-all ${selectedBeast?.id === b.id ? "bg-green-900/40 border-green-500 text-green-100" : "bg-stone-800 border-stone-700 hover:border-green-700"}`}
+                          >
+                            <div className="flex justify-between items-center">
+                              <span className="font-bold text-sm">{b.name}</span>
+                              <span className="text-[10px] text-amber-500 font-bold">CR {cr}</span>
+                            </div>
+                            <div className="text-[10px] text-stone-400 mt-0.5">
+                              PV {hp} · CA {typeof ac === 'object' ? ac?.value ?? '?' : ac} · Vitesse {spd} ft
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
           {resource.id === "superiority_dice" && (
             <div className="flex flex-col gap-3">
               <p className="text-sm font-bold mb-1">Quelle manœuvre de Maître des batailles ?</p>
@@ -233,12 +312,14 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
                       : 1,
                 actionChoice,
                 targetId,
-                targetCombatantId 
+                targetCombatantId,
+                selectedBeast, 
               });
             }}
             disabled={
               ((resource.id === "ki" || resource.id === "sorcery_points" || resource.id === "superiority_dice") && !actionChoice) ||
-              (resource.id === "superiority_dice" && ["trip_attack","disarming_attack","pushing_attack","menacing_attack"].includes(actionChoice) && !targetCombatantId)
+              (resource.id === "superiority_dice" && ["trip_attack","disarming_attack","pushing_attack","menacing_attack"].includes(actionChoice) && !targetCombatantId) ||
+              (resource.id === "wild_shape" && !actionChoice && !selectedBeast)
             }
             className="bg-amber-700 hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed text-stone-50 px-6 py-2 rounded font-black shadow-lg transition-all"
           >

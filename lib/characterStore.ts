@@ -66,6 +66,8 @@ interface CharacterState {
   consumeSpellSlot: (spellLevel: number) => Promise<boolean>;
   updateProfile: (updates: { name?: string; background?: string; avatarUrl?: string }) => Promise<void>;
   setState: (updates: Partial<CharacterState>) => void;
+  wildShape: (beast: any, beastTokenUrl: string | null) => Promise<void>;
+  revertWildShape: () => Promise<void>;
   [key: string]: any; 
 }
 
@@ -213,6 +215,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   heal: (amount) => set((state) => ({ hp: { ...state.hp, current: Math.min(state.hp.max, state.hp.current + amount) }, deathSaves: { successes: 0, failures: 0 } })),
   setStat: (stat, value) => set((state) => ({ stats: { ...state.stats, [stat]: value } })),
   
+  
   addDiceLog: async (log) => {
     const state = get();
     if (state.campaign_id) await supabase.from('campaign_logs').insert({ campaign_id: state.campaign_id, message: `[${state.name}] ${log}` });
@@ -359,5 +362,99 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     }
     return false;
   },
+  wildShape: async (beast, beastTokenUrl) => {
+  const state = get();
+  const backup = {
+    hp: state.hp,
+    stats: state.stats,
+    speed: state.details?.speed ?? 30,
+    avatarUrl: state.avatarUrl,
+  };
+
+  const beastStats = {
+    str: beast.data?.strength ?? 10,
+    dex: beast.data?.dexterity ?? 10,
+    con: beast.data?.constitution ?? 10,
+    int: state.stats.int,
+    wis: state.stats.wis,
+    cha: state.stats.cha,
+  };
+  const beastMaxHp = beast.data?.hit_points ?? 10;
+  const beastHp    = { current: beastMaxHp, max: beastMaxHp };
+  const beastSpeed = beast.data?.speed?.walk ?? 30;
+  const tokenUrl   = beastTokenUrl || state.avatarUrl;
+
+  const newDetails = {
+    ...state.details,
+    wildshape_backup: backup,
+    beast_name: beast.name,
+    beast_token_url: beastTokenUrl,
+    speed: beastSpeed,
+    conditions: [
+      ...(state.details?.conditions || []).filter((c: any) => c.id !== 'wild_shaped'),
+      { id: 'wild_shaped', name: `Forme Sauvage (${beast.name})`, startRound: null, durationRounds: null }
+    ]
+  };
+
+  set({ hp: beastHp, stats: beastStats, details: newDetails, avatarUrl: tokenUrl });
+
+  if (state.id) {
+    await supabase.from('characters').update({
+      hp: beastHp, stats: beastStats, details: newDetails, avatar_url: tokenUrl,
+    }).eq('id', state.id);
+  }
+
+  // Met à jour le token sur la map (combat_state + map_state)
+  if (state.campaign_id) {
+    const { data: camp } = await supabase.from('campaigns')
+      .select('combat_state').eq('id', state.campaign_id).single();
+    if (camp?.combat_state?.combatants) {
+      const updatedCombatants = camp.combat_state.combatants.map((c: any) =>
+        c.id !== state.id ? c
+          : { ...c, avatar_url: tokenUrl, display_name: `${state.name} 🐻` }
+      );
+      await supabase.from('campaigns').update({
+        combat_state: { ...camp.combat_state, combatants: updatedCombatants }
+      }).eq('id', state.campaign_id);
+    }
+  }
+},
+
+revertWildShape: async () => {
+  const state = get();
+  const backup = state.details?.wildshape_backup;
+  if (!backup) return;
+
+  const newDetails = {
+    ...state.details,
+    wildshape_backup: null,
+    beast_name: null,
+    beast_token_url: null,
+    speed: backup.speed,
+    conditions: (state.details?.conditions || []).filter((c: any) => c.id !== 'wild_shaped')
+  };
+
+  set({ hp: backup.hp, stats: backup.stats, details: newDetails, avatarUrl: backup.avatarUrl });
+
+  if (state.id) {
+    await supabase.from('characters').update({
+      hp: backup.hp, stats: backup.stats, details: newDetails, avatar_url: backup.avatarUrl,
+    }).eq('id', state.id);
+  }
+
+  if (state.campaign_id) {
+    const { data: camp } = await supabase.from('campaigns')
+      .select('combat_state').eq('id', state.campaign_id).single();
+    if (camp?.combat_state?.combatants) {
+      const updatedCombatants = camp.combat_state.combatants.map((c: any) =>
+        c.id !== state.id ? c
+          : { ...c, avatar_url: backup.avatarUrl, display_name: undefined }
+      );
+      await supabase.from('campaigns').update({
+        combat_state: { ...camp.combat_state, combatants: updatedCombatants }
+      }).eq('id', state.campaign_id);
+    }
+  }
+},
   setState: (updates) => set(updates),
 }));

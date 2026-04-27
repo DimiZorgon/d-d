@@ -9,6 +9,7 @@ import { supabase } from "../../../../lib/supabaseClient";
 import ResourceModal from "./ResourceModal";
 import { calculateModifier, calculateProficiencyBonus } from "../../../../lib/dndMath";
 import { RESOURCE_TO_CONDITION, CONDITIONS_DB, filterActiveConditions } from "../../../../lib/conditionEngine";
+import { getTokenImage } from "../../../../lib/tokenUtils";
 
 // ─── Métadonnées des ressources ────────────────────────────────────────────────
 // Règles PHB : action type + si utilisable hors de son tour (réaction)
@@ -170,7 +171,17 @@ export default function SheetResources({
       } else if (actionChoice === "metamagic") {
         logAddon = `\n🌀 **Métamagie** appliquée !`;
       }
-      } else if (res.id === "superiority_dice") {
+    } else if (res.id === "wild_shape") {
+      if (actionData.actionChoice === "revert") {
+        await characterStore.revertWildShape();
+        logAddon = `\n🧝 **Fin de Forme Sauvage** : Retour à la forme de druide.`;
+      } else if (actionData.selectedBeast) {
+        const beast = actionData.selectedBeast;
+        const beastTokenUrl = getTokenImage(beast.name, beast.id, true);
+        await characterStore.wildShape(beast, beastTokenUrl);
+        logAddon = `\n🐻 **Forme Sauvage** : Transformation en **${beast.name}** ! (PV ${beast.data?.hit_points ?? '?'}, CA ${beast.data?.armor_class ?? '?'}, Vitesse ${beast.data?.speed?.walk ?? '?'} ft)`;
+      }
+    } else if (res.id === "superiority_dice") {
         const dieType = level >= 18 ? 12 : level >= 10 ? 10 : 8;
         const rolled = await roll3DDice(`1d${dieType}`);
         const strMod = calculateModifier(safeStats.str);
@@ -245,6 +256,8 @@ export default function SheetResources({
 
         logAddon = effectLog;
       }
+      
+
 
     addDiceLog(`⚡ **${res.name}** (${points} pts). ${logAddon}`);
     setActiveModalResource(null);
@@ -358,7 +371,11 @@ export default function SheetResources({
                     <button
                       title={disabledReason || `Utiliser ${res.name}`}
                       onClick={() => {
-                        if (isComplex) { setActiveModalResource(res); return; }
+                        if (isComplex) { 
+                          const isAlreadyWildShaped = normalizedId === "wild_shape" && !!characterStore.details?.beast_name;
+                          setActiveModalResource({ ...res, isActive: isAlreadyWildShaped });
+                          return;
+                        }
                         handleSimpleResource(res);
                       }}
                       disabled={!usable}
@@ -440,7 +457,8 @@ export default function SheetResources({
           resource={activeModalResource}
           campaign_id={campaign_id}
           myId={id}
-          campaign={campaign}   // ← nouveau
+          campaign={campaign}
+          level={level} 
           onClose={() => setActiveModalResource(null)}
           onConfirm={handleComplexResourceConfirm}
         />

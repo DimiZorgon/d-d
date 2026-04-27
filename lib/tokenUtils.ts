@@ -31,8 +31,7 @@ export const getTokenImage = (name: string, id: string = "default", isMonster: b
     const variantIndex = hashString(seed) % matches.length;
     const fileName = matches[variantIndex];
     
-    const publicUrl = process.env.NEXT_PUBLIC_R2_URL;
-    return `${publicUrl}/tokens/${fileName}`;
+    return `/api/r2?key=tokens/${fileName}`;
   }
 
   return null;
