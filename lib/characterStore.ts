@@ -438,6 +438,7 @@ revertWildShape: async () => {
     ...state.details,
     wildshape_backup: null,
     beast_name: null,
+    beast_data: null,
     beast_token_url: null,
     speed: backup.speed,
     conditions: (state.details?.conditions || []).filter((c: any) => c.id !== 'wild_shaped')
