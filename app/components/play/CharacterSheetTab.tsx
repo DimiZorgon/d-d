@@ -81,7 +81,10 @@ export default function CharacterSheetTab(props: any) {
         <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 text-center shadow-inner">
           <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">CA</span>
           <p className="text-3xl font-black text-amber-100 mt-1">
-            {calculateArmorClass(stats?.dex || 10, inventory.filter((i: any) => i.isEquipped))}
+            {characterStore.details?.beast_data
+              ? (characterStore.details.beast_data.armor_class?.[0]?.value ?? characterStore.details.beast_data.armor_class ?? '?')
+              : calculateArmorClass(stats?.dex || 10, inventory.filter((i: any) => i.isEquipped))
+            }
           </p>
         </div>
         <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 text-center shadow-inner">
@@ -148,6 +151,7 @@ export default function CharacterSheetTab(props: any) {
           roll3DDice={roll3DDice}
           roll3DDiceDetailed={roll3DDiceDetailed}
           setSelectedDetail={setSelectedDetail}
+          targetId={targetId}
         />
       </div>
 

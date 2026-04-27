@@ -114,10 +114,18 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       .filter((r: any) => !calculatedResources.some(c => c.id === normalizeId(r.id)))
       .map((r: any) => ({ ...r, id: normalizeId(r.id) })); // Normaliser les tirets → underscores
     const mergedResources = [...mergedFromCalc, ...extraSaved];
+    const newDetails = {
+      speed: 30, languages: [], proficiencies: [], savingThrows: [],
+      ...state.details,           
+      ...(data.details || {}),   
+    };
+
     const newState = { 
       ...state, ...data,
       avatarUrl: data.avatar_url || data.avatarUrl || state.avatarUrl,
-      deathSaves: ds, conditions: cond, hp: newHp, hitDice: newHitDice, resources: mergedResources
+      deathSaves: ds, conditions: cond, hp: newHp, hitDice: newHitDice,
+      resources: mergedResources,
+      details: newDetails,    
     };
     
     const maxSlots = calculateMaxSpellSlots(newState.class || "Wizard", newState.level || 1);
@@ -388,6 +396,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     ...state.details,
     wildshape_backup: backup,
     beast_name: beast.name,
+    beast_data: beast.data,
     beast_token_url: beastTokenUrl,
     speed: beastSpeed,
     conditions: [

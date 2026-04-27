@@ -179,7 +179,13 @@ export default function SheetResources({
         const beast = actionData.selectedBeast;
         const beastTokenUrl = getTokenImage(beast.name, beast.id, true);
         await characterStore.wildShape(beast, beastTokenUrl);
-        logAddon = `\n🐻 **Forme Sauvage** : Transformation en **${beast.name}** ! (PV ${beast.data?.hit_points ?? '?'}, CA ${beast.data?.armor_class ?? '?'}, Vitesse ${beast.data?.speed?.walk ?? '?'} ft)`;
+        const beastAC = Array.isArray(beast.data?.armor_class)
+          ? beast.data.armor_class[0]?.value ?? '?'
+          : beast.data?.armor_class ?? '?';
+        const beastSpeed = beast.data?.speed?.walk
+          ? String(beast.data.speed.walk).replace(/\s*ft\.?\s*/i, '') + ' ft'
+          : '?';
+        logAddon = `\n🐻 **Forme Sauvage** : Transformation en **${beast.name}** ! (PV ${beast.data?.hit_points ?? '?'}, CA ${beastAC}, Vitesse ${beastSpeed})`;
       }
     } else if (res.id === "superiority_dice") {
         const dieType = level >= 18 ? 12 : level >= 10 ? 10 : 8;
