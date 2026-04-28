@@ -220,7 +220,10 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
   const players = (characters || []).map((c: any) => ({
     id: c.id, name: c.name, hp: getHpValue(c.hp), is_monster: false, avatar_url: c.avatar_url, speed: c.details?.speed || "30", active_conditions: c.details?.conditions || c.conditions || []
   }));
-  const allEntities = [...monsters, ...players];
+  const npcs = (campaign?.npcs || []).filter((n: any) => n.show_on_map).map((n: any) => ({
+    id: n.id, name: n.firstname ? `${n.firstname} ${n.name}` : n.name, hp: 1, is_monster: false, is_npc: true, avatar_url: n.image_url, speed: "30", active_conditions: []
+  }));
+  const allEntities = [...monsters, ...players, ...npcs];
 
   const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
   const currentImageUrl = currentMapState.imageUrl;
@@ -454,8 +457,8 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                 onClick={() => setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id)} 
                 className={`p-2.5 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-3 border shadow-sm ${selectedTokenId === ent.id ? 'bg-stone-800 border-amber-900/40 text-amber-50 shadow-[0_0_15px_rgba(217,119,6,0.15)] ring-1 ring-amber-900/20' : 'bg-stone-900/60 border-stone-800 text-stone-500 hover:bg-stone-800'}`}
               >
-                <div className={`w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-950 border-2 ${ent.is_monster ? 'border-red-900/50' : 'border-amber-900/50'}`}>
-                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover grayscale-[0.2]" alt={ent.name} /> : <span className="text-xl">{ent.is_monster ? '👹' : '👤'}</span>}
+                <div className={`w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-950 border-2 ${ent.is_monster ? 'border-red-900/50' : ent.is_npc ? 'border-emerald-900/50' : 'border-amber-900/50'}`}>
+                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover grayscale-[0.2]" alt={ent.name} /> : <span className="text-xl">{ent.is_monster ? '👹' : ent.is_npc ? '🎭' : '👤'}</span>}
                 </div>
                 <span className="truncate flex-1 font-serif tracking-tight uppercase">
                   {isHiddenMonster && <span title="Caché">🙈 </span>}
@@ -572,7 +575,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
                                 if (combatantInfo.avatar_url) return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-stone-950" alt="" />;
                                 const faToken = getTokenImage(combatantInfo.name, combatantInfo.id, combatantInfo.is_monster);
                                 if (faToken) return <img src={faToken} className="w-full h-full object-cover bg-stone-950" alt="" />;
-                                return <div className="w-full h-full flex items-center justify-center font-black bg-stone-950 text-amber-50">{combatantInfo.is_monster ? '👹' : '👤'}</div>;
+                                return <div className="w-full h-full flex items-center justify-center font-black bg-stone-950 text-amber-50">{combatantInfo.is_monster ? '👹' : combatantInfo.is_npc ? '🎭' : '👤'}</div>;
                               })()
                             )}
                           </div>

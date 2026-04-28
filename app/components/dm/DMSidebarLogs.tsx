@@ -356,8 +356,10 @@ export default function DMSidebarLogs({
   dmMessage,
   setDmMessage,
   handleSendLog,
+  npcs = [],
 }: any) {
   const [tab, setTab] = useState<"system" | "chat">("system");
+  const [speaker, setSpeaker] = useState("MD");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const chatLogs = (logs || []).filter(
@@ -438,23 +440,35 @@ export default function DMSidebarLogs({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          handleSendLog();
+          handleSendLog(speaker);
         }}
-        className="flex gap-2 shrink-0"
+        className="flex flex-col gap-2 shrink-0"
       >
-        <input
-          type="text"
-          value={dmMessage}
-          onChange={(e) => setDmMessage(e.target.value)}
-          placeholder="Message au groupe..."
-          className="flex-1 bg-stone-950 border border-stone-800 rounded p-2 text-sm focus:outline-none focus:border-red-900/50 text-stone-300 placeholder-stone-700 shadow-inner"
-        />
-        <button
-          type="submit"
-          className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-4 py-2 rounded transition-all shadow-md uppercase text-[10px] tracking-widest"
-        >
-          Envoyer
-        </button>
+        {npcs.length > 0 && (
+          <select value={speaker} onChange={e => setSpeaker(e.target.value)} className="bg-stone-950 border border-stone-800 rounded p-1 text-xs text-stone-400 focus:outline-none">
+            <option value="MD">Maître de Jeu</option>
+            {npcs.map((npc: any) => (
+              <option key={npc.id} value={npc.firstname ? `${npc.firstname} ${npc.name}` : npc.name}>
+                {npc.firstname ? `${npc.firstname} ${npc.name}` : npc.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={dmMessage}
+            onChange={(e) => setDmMessage(e.target.value)}
+            placeholder="Message au groupe..."
+            className="flex-1 bg-stone-950 border border-stone-800 rounded p-2 text-sm focus:outline-none focus:border-red-900/50 text-stone-300 placeholder-stone-700 shadow-inner"
+          />
+          <button
+            type="submit"
+            className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-4 py-2 rounded transition-all shadow-md uppercase text-[10px] tracking-widest"
+          >
+            Envoyer
+          </button>
+        </div>
       </form>
     </aside>
   );
