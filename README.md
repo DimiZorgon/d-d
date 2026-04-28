@@ -19,6 +19,10 @@ D&D 5e VTT Companion est une Table Virtuelle (Virtual Tabletop) complète et mod
 - **Déplacement & Portée :** Déplacement des jetons en temps réel. Le système calcule la portée de déplacement maximale en fonction de la vitesse (ex: 30 ft) et gère l'action *Se Précipiter (Dash)*.
 - **Ciblage de Zone (AoE Templates) :** Lorsqu'un joueur ou un monstre lance un sort de zone (Boule de Feu, Cône de Froid, Souffle de Dragon), un gabarit rouge translucide suit la souris pour cibler mathématiquement toutes les entités dans la zone d'impact.
 - **Ping Système :** Maintenez `Shift + Clic` pour créer une impulsion visuelle (Ping) sur la carte, visible instantanément par tous les joueurs.
+- **Outil de Mesure Dynamique (Règle) :** Maintenez `Alt + Clic` pour mesurer instantanément les distances sur la carte. Affiche une ligne pointillée et une étiquette de distance fluide (méthode de Chebyshev : 1 case = 1.5m).
+- **Système d'Auras Visuelles :** Le MD peut activer des auras colorées et animées (pulse) sur n'importe quel jeton pour représenter des effets de zone permanents (ex: Aura de dévotion, Peur, Lumière).
+- **Journal de Quêtes :** Un suivi partagé des objectifs de campagne, mis à jour en temps réel et notifiant les changements dans le chat.
+
 
 ### 🎭 Gestion Avancée des PNJ (Personnages Non Joueurs)
 - **Création Complète :** Le MD peut créer des PNJ avec background, notes secrètes (MD) et assignation de tokens depuis Cloudflare R2.
@@ -36,6 +40,8 @@ D&D 5e VTT Companion est une Table Virtuelle (Virtual Tabletop) complète et mod
 - **Gestionnaire de Combat :** Timeline d'initiative, auto-révélation des monstres cachés lorsque les joueurs s'approchent, et application des dégâts en un clic.
 - **Stockage Cloudflare R2 :** Intégration de l'API Cloudflare R2 pour un stockage massif et une récupération ultra-rapide des Battlemaps et des Tokens de monstres/PNJ via un Explorateur de fichiers complet et arborescent.
 - **Coffre Partagé (Stash) :** Le MD peut déposer du butin que les joueurs peuvent récupérer dans leur inventaire.
+- **Interface Adaptive "Auto-Hide" :** Les panneaux latéraux (Menu & Journal) s'ouvrent automatiquement au survol des bords de l'écran et se referment intelligemment avec un délai de grâce, maximisant l'espace dédié à la carte sur PC tout en restant accessibles sur mobile via des boutons dédiés.
+
 
 ---
 
