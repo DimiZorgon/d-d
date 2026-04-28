@@ -141,6 +141,10 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverPos, setHoverPos] = useState<{x: number, y: number} | null>(null);
 
+  const [isRulerMode, setIsRulerMode] = useState(false);
+  const [rulerStart, setRulerStart] = useState<{x: number, y: number} | null>(null);
+  const [rulerHover, setRulerHover] = useState<{x: number, y: number} | null>(null);
+
   useEffect(() => {
     if (!campaign?.id) return;
     const fetchChars = async () => {
@@ -410,6 +414,18 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
         <h2 className="text-sm font-black text-amber-500 uppercase tracking-[0.2em] flex items-center gap-2 font-serif">
           🗺️ Plateau Tactique
         </h2>
+        
+        <button 
+          onClick={() => {
+            setIsRulerMode(!isRulerMode);
+            setRulerStart(null);
+            setRulerHover(null);
+          }} 
+          className={`font-black py-1.5 px-4 rounded-lg shadow-md transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${isRulerMode ? 'bg-amber-950/40 text-amber-500 border-amber-900/50 shadow-[0_0_10px_rgba(245,158,11,0.3)]' : 'bg-stone-900 text-stone-400 border-stone-800'}`}
+          title="Outil de Mesure"
+        >
+          📏 {isRulerMode ? 'Mesure...' : 'Mesurer'}
+        </button>
       </div>
 
       <div className="flex-1 overflow-auto bg-stone-950 p-4 relative custom-scrollbar flex">
@@ -489,6 +505,17 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                       <div 
                         key={i} 
                         onMouseDown={(e) => {
+                          if (isRulerMode || e.altKey) {
+                            if (!rulerStart) {
+                              setRulerStart({x, y});
+                              setRulerHover({x, y});
+                            } else {
+                              setRulerStart(null);
+                              setRulerHover(null);
+                            }
+                            return;
+                          }
+
                           if (aoeRequest) { 
                             const hitTokens = currentTokens.filter((t: any) => isTileInAoE(x, y, t.x, t.y, aoeRequest));
                             aoeRequest.resolve(hitTokens); 
@@ -498,7 +525,10 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                           if (e.shiftKey) { handlePing(x, y); return; }
                           if (!isFogged) handleMapClick(x, y);
                         }} 
-                        onMouseEnter={() => { if (aoeRequest) setHoverPos({x, y}); }}
+                        onMouseEnter={(e) => { 
+                          if ((isRulerMode || e.altKey) && rulerStart) setRulerHover({x, y});
+                          if (aoeRequest) setHoverPos({x, y}); 
+                        }}
                         onMouseLeave={() => { if (aoeRequest) setHoverPos(null); }}
                         className={`border transition-colors relative ${tileBg} ${tileZ}`}
                         style={tileStyle}
@@ -509,6 +539,20 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                             <div className={`w-4 h-4 rounded-full shadow-[0_0_10px_rgba(0,0,0,0.8)] border-2 border-white ${ping.color}`}></div>
                           </div>
                         ))}
+
+                        {tokenHere?.aura && (
+                          <div 
+                            className="absolute z-0 rounded-full animate-pulse pointer-events-none"
+                            style={{
+                              width: `calc(100% + ${tokenHere.aura.radius * 2 * 100}%)`,
+                              height: `calc(100% + ${tokenHere.aura.radius * 2 * 100}%)`,
+                              top: `-${tokenHere.aura.radius * 100}%`,
+                              left: `-${tokenHere.aura.radius * 100}%`,
+                              backgroundColor: tokenHere.aura.color,
+                              border: `2px dashed ${tokenHere.aura.border}`,
+                            }}
+                          ></div>
+                        )}
 
                         {combatantInfo && !isFogged && !isHiddenMonster && (
                           <div 
@@ -541,7 +585,45 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                     );
                   })}
                 </div>
+
                 <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[45]" />
+
+                {(isRulerMode || rulerStart) && rulerStart && rulerHover && (
+                  <>
+                    <svg className="absolute inset-0 w-full h-full pointer-events-none z-[150] overflow-visible">
+                      <line 
+                        x1={`${(rulerStart.x + 0.5) * (100 / gridX)}%`} 
+                        y1={`${(rulerStart.y + 0.5) * (100 / gridY)}%`} 
+                        x2={`${(rulerHover.x + 0.5) * (100 / gridX)}%`} 
+                        y2={`${(rulerHover.y + 0.5) * (100 / gridY)}%`} 
+                        stroke="rgba(245, 158, 11, 0.9)" 
+                        strokeWidth="6" 
+                        strokeDasharray="12 6"
+                        strokeLinecap="round"
+                      />
+                      <circle cx={`${(rulerStart.x + 0.5) * (100 / gridX)}%`} cy={`${(rulerStart.y + 0.5) * (100 / gridY)}%`} r="8" fill="rgba(245, 158, 11, 0.9)" />
+                      <circle cx={`${(rulerHover.x + 0.5) * (100 / gridX)}%`} cy={`${(rulerHover.y + 0.5) * (100 / gridY)}%`} r="8" fill="rgba(245, 158, 11, 0.9)" />
+                    </svg>
+
+                    {(() => {
+                      const distCases = Math.max(Math.abs(rulerStart.x - rulerHover.x), Math.abs(rulerStart.y - rulerHover.y));
+                      if (distCases === 0) return null;
+                      return (
+                        <div 
+                          className="absolute z-[160] pointer-events-none flex items-center justify-center bg-stone-900/95 border-2 border-amber-500 text-amber-100 px-3 py-1.5 rounded-lg text-sm font-mono font-black shadow-2xl"
+                          style={{
+                            left: `calc(${(rulerHover.x + 0.5) * (100 / gridX)}% + 20px)`,
+                            top: `calc(${(rulerHover.y + 0.5) * (100 / gridY)}% - 20px)`,
+                            transform: 'translate(0, -50%)'
+                          }}
+                        >
+                          {distCases * 1.5}m
+                        </div>
+                      );
+                    })()}
+                  </>
+                )}
+
               </div>
             </div>
           ) : (

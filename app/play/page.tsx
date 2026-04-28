@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, useRef } from "react";
 import { useCharacterStore } from "../../lib/characterStore";
 import { calculateModifier, RollCondition, rollD20Condition, calculateProficiencyBonus, extractRangeInCases, isAoEAttack } from "../../lib/dndMath";
 import { supabase } from "../../lib/supabaseClient";
@@ -59,6 +59,17 @@ function PlayContent() {
   const [spellLevelFilter, setSpellLevelFilter] = useState("all");
   const [isActionPending, setIsActionPending] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+
+  const logsCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleLogsMouseLeave = () => {
+    logsCloseTimeoutRef.current = setTimeout(() => setLogsOpen(false), 400);
+  };
+  const handleLogsMouseEnter = () => {
+    if (logsCloseTimeoutRef.current) clearTimeout(logsCloseTimeoutRef.current);
+    setLogsOpen(true);
+  };
+
   const [hasAttacked, setHasAttacked] = useState(false);
   const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
   const [aoeRequest, setAoeRequest] = useState<any>(null);
@@ -472,8 +483,19 @@ function PlayContent() {
       <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-stone-900 border-b border-amber-900/30 gap-2">
         <a href="/dashboard" className="bg-stone-800 border border-stone-700 hover:bg-stone-700 text-stone-400 px-3 py-1.5 rounded text-sm font-bold shadow transition-colors">🏠</a>
         <h1 className="text-xl font-black font-serif text-amber-100 truncate flex-1 text-center">{name}</h1>
-        <button onClick={() => setLogsOpen(!logsOpen)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-3 py-1.5 rounded text-sm font-black shadow-lg">{logsOpen ? "Cacher" : "📜 Journal"}</button>
       </div>
+
+      {!logsOpen && (
+        <>
+          <div className="fixed inset-y-0 right-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
+          <button 
+            onClick={() => setLogsOpen(true)} 
+            className="fixed top-4 right-4 z-[60] bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-2xl uppercase text-xs tracking-widest md:hidden"
+          >
+            📜 Journal & Dés
+          </button>
+        </>
+      )}
 
       {pendingLevelUp && <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} onCancel={() => setPendingLevelUp(null)} />}
       {selectedDetail && <ItemDetailModal selectedDetail={selectedDetail} setSelectedDetail={setSelectedDetail} activeTab={activeTab} campaign_id={campaign_id} handleAddSpellFromGrimoire={handleAddSpellFromGrimoire} handleAddItemFromCompendium={handleAddItemFromCompendium} />}
@@ -484,7 +506,6 @@ function PlayContent() {
             <a href="/dashboard" className="bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-400 px-4 py-2 rounded-lg font-bold shadow text-sm transition-colors">🏠 Retour à l'Auberge</a>
             <h1 className="text-xl font-black font-serif text-amber-100 truncate px-2 border-l border-stone-800 pl-4">{name}</h1>
           </div>
-          <button onClick={() => setLogsOpen(!logsOpen)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-lg text-sm">📜 Journal & Dés</button>
         </header>
 
         {campaign_id && campaign?.in_combat && campaign?.combat_state?.combatants && (
@@ -511,11 +532,14 @@ function PlayContent() {
         </div>
       </section>
 
-      <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 bg-stone-900 border-l border-stone-800 md:relative md:transform-none ${logsOpen ? 'translate-x-0 flex flex-col' : 'translate-x-full hidden'}`}>
-        <div className="flex-1 p-4 overflow-y-auto custom-scrollbar">
-          <SidebarLogs campaign_id={campaign_id} campaignLogs={campaignLogs} diceLogs={useCharacterStore(s => s.diceLogs)} playerMessage={playerMessage} setPlayerMessage={setPlayerMessage} handleSendMessage={handleSendMessage} addDiceLog={addDiceLog} />
+      <div 
+        className={`fixed inset-y-0 right-0 z-[70] h-full transition-transform w-full md:w-80 bg-stone-900 border-l border-stone-800 shadow-2xl flex flex-col ${logsOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        onMouseEnter={handleLogsMouseEnter}
+        onMouseLeave={handleLogsMouseLeave}
+      >
+        <div className="flex-1 p-4 overflow-y-auto custom-scrollbar flex flex-col h-full">
+          <SidebarLogs campaign={campaign} campaign_id={campaign_id} campaignLogs={campaignLogs} diceLogs={useCharacterStore(s => s.diceLogs)} playerMessage={playerMessage} setPlayerMessage={setPlayerMessage} handleSendMessage={handleSendMessage} addDiceLog={addDiceLog} setLogsOpen={setLogsOpen} />
         </div>
-        <button onClick={() => setLogsOpen(false)} className="md:hidden absolute top-4 left-4 text-amber-100 bg-stone-800 p-2 rounded">×</button>
       </div>
 
       {isActionPending && <div className="fixed inset-0 z-[100] bg-stone-950/40 backdrop-blur-sm flex items-center justify-center"><div className="bg-stone-900 text-amber-100 font-bold p-4 rounded-xl border border-red-900 animate-pulse">Action...</div></div>}

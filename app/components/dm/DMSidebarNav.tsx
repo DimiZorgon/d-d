@@ -19,11 +19,18 @@ export default function DMSidebarNav({
   activeTab,
   setActiveTab,
   setSearchResults,
-  characters
+  characters,
+  isNavOpen,
+  setIsNavOpen
 }: any) {
   return (
     <nav className={`h-full w-full md:w-64 bg-stone-900 border-r border-stone-800 p-4 flex flex-col gap-2 overflow-y-auto ${campaign?.in_combat ? 'pt-28' : ''} shadow-2xl`}>
-      <h2 className="text-xs font-black text-red-700 uppercase tracking-[0.2em] mb-4 font-serif border-b border-stone-800 pb-2">Maîtrise</h2>
+      <div className="flex items-center justify-between mb-4 border-b border-stone-800 pb-2">
+        <h2 className="text-xs font-black text-red-700 uppercase tracking-[0.2em] font-serif">Maîtrise</h2>
+        <button onClick={() => setIsNavOpen(false)} className="text-stone-400 hover:text-red-500 font-black text-xs uppercase tracking-widest transition-colors">
+          × Fermer
+        </button>
+      </div>
       <a href="/dashboard" className="text-center px-4 py-3 mb-4 rounded-lg font-black bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 transition-all shadow-lg active:scale-95 uppercase text-xs tracking-widest">
         🏠 Retour à l'Auberge
       </a>

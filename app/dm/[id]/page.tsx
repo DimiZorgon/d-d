@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import {
@@ -56,6 +56,25 @@ function DMDashboardContent() {
 
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+
+  const navCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const logsCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleNavMouseLeave = () => {
+    navCloseTimeoutRef.current = setTimeout(() => setIsNavOpen(false), 400);
+  };
+  const handleNavMouseEnter = () => {
+    if (navCloseTimeoutRef.current) clearTimeout(navCloseTimeoutRef.current);
+    setIsNavOpen(true);
+  };
+
+  const handleLogsMouseLeave = () => {
+    logsCloseTimeoutRef.current = setTimeout(() => setLogsOpen(false), 400);
+  };
+  const handleLogsMouseEnter = () => {
+    if (logsCloseTimeoutRef.current) clearTimeout(logsCloseTimeoutRef.current);
+    setLogsOpen(true);
+  };
 
   const [logs, setLogs] = useState<any[]>([]);
   const [dmMessage, setDmMessage] = useState("");
@@ -818,18 +837,39 @@ function DMDashboardContent() {
 
   return (
     <main className="min-h-screen bg-stone-950 text-stone-300 flex overflow-hidden font-sans selection:bg-red-900/40 relative">
-      <div className={`fixed inset-y-0 left-0 z-50 h-full w-64 bg-stone-900 shadow-2xl border-r border-stone-800 transform transition-transform duration-300 ease-in-out ${isNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
-        <DMSidebarNav campaign={campaign} activeTab={activeTab} setActiveTab={setActiveTab} setSearchResults={setSearchResults} characters={characters} />
+      <div 
+        className={`fixed inset-y-0 left-0 z-50 h-full w-64 bg-stone-900 shadow-2xl border-r border-stone-800 transform transition-transform duration-300 ease-in-out ${isNavOpen ? "translate-x-0" : "-translate-x-full"}`}
+        onMouseEnter={handleNavMouseEnter}
+        onMouseLeave={handleNavMouseLeave}
+      >
+        <DMSidebarNav campaign={campaign} activeTab={activeTab} setActiveTab={setActiveTab} setSearchResults={setSearchResults} characters={characters} isNavOpen={isNavOpen} setIsNavOpen={setIsNavOpen} />
       </div>
 
+      {!isNavOpen && (
+        <>
+          <div className="fixed inset-y-0 left-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleNavMouseEnter} />
+          <button 
+            onClick={() => setIsNavOpen(true)} 
+            className="fixed top-4 left-4 z-40 bg-stone-800 border border-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold shadow-2xl transition-all hover:bg-stone-700 md:hidden"
+          >
+            ☰ Menu
+          </button>
+        </>
+      )}
+
+      {!logsOpen && (
+        <>
+          <div className="fixed inset-y-0 right-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
+          <button 
+            onClick={() => setLogsOpen(true)} 
+            className="fixed top-4 right-4 z-40 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-2xl uppercase text-xs tracking-widest md:hidden"
+          >
+            📜 Journal
+          </button>
+        </>
+      )}
+
       <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col h-full w-full transition-all duration-300 ${isNavOpen ? "md:ml-64" : ""} ${logsOpen ? "md:mr-80" : ""}`}>
-        <header className="flex justify-between items-center mb-6 bg-stone-900/90 p-2 rounded-xl border border-stone-800 shrink-0 shadow-lg backdrop-blur-md">
-          <div className="flex gap-2">
-            <button onClick={() => setIsNavOpen(!isNavOpen)} className="bg-stone-800 border border-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold shadow-md transition-all hover:bg-stone-700">☰ {isNavOpen ? "Fermer" : "Menu"}</button>
-            <a href="/dashboard" className="md:hidden bg-stone-800 border border-stone-700 hover:bg-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold transition-all shadow-md">🏠 Auberge</a>
-          </div>
-          <button onClick={() => setLogsOpen(!logsOpen)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-lg uppercase text-xs tracking-widest">📜 Journal</button>
-        </header>
 
         {activeTab === "campaign" && (
           <TabCampaign 
@@ -859,8 +899,12 @@ function DMDashboardContent() {
         {activeTab === "map" && <MapTab campaign={campaign} id={id} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
       </section>
 
-      <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 ${logsOpen ? "translate-x-0" : "translate-x-full"}`}>
-        <DMSidebarLogs logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog} npcs={campaign?.npcs || []} />
+      <div 
+        className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 ${logsOpen ? "translate-x-0" : "translate-x-full"}`}
+        onMouseEnter={handleLogsMouseEnter}
+        onMouseLeave={handleLogsMouseLeave}
+      >
+        <DMSidebarLogs campaign={campaign} logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog} npcs={campaign?.npcs || []} setLogsOpen={setLogsOpen} />
       </div>
 
       <DMItemDetailModal 

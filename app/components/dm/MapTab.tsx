@@ -160,6 +160,10 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hoverPos, setHoverPos] = useState<{x: number, y: number} | null>(null);
 
+  const [isRulerMode, setIsRulerMode] = useState(false);
+  const [rulerStart, setRulerStart] = useState<{x: number, y: number} | null>(null);
+  const [rulerHover, setRulerHover] = useState<{x: number, y: number} | null>(null);
+
   useEffect(() => {
     if (!id) return;
     const fetchChars = async () => {
@@ -402,6 +406,16 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
     await supabase.from('campaigns').update({ map_state: { ...currentMapState, tokens: [] } }).eq('id', id);
   };
 
+  const handleToggleAura = async (tokenId: string, aura: any) => {
+    const newTokens = currentTokens.map((t: any) => {
+      if (t.id === tokenId) {
+        return { ...t, aura: t.aura ? null : aura }; // toggle
+      }
+      return t;
+    });
+    await supabase.from('campaigns').update({ map_state: { ...currentMapState, tokens: newTokens } }).eq('id', id);
+  };
+
   const activeTokenOnMap = selectedTokenId ? currentTokens.find((t: any) => t.id === selectedTokenId) : null;
   const activeTokenInfo = selectedTokenId ? allEntities.find((c: any) => c.id === selectedTokenId) : null;
   const activeMaxCases = activeTokenInfo ? getSpeedInCases(activeTokenInfo) : 0;
@@ -429,6 +443,18 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
 
         <div className="flex items-center gap-3 shrink-0">
           <button 
+            onClick={() => {
+              setIsRulerMode(!isRulerMode);
+              setRulerStart(null);
+              setRulerHover(null);
+            }} 
+            className={`font-black py-2.5 px-4 rounded-xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${isRulerMode ? 'bg-amber-950/40 text-amber-500 border-amber-900/50 shadow-[0_0_15px_rgba(245,158,11,0.3)]' : 'bg-stone-900 text-stone-400 border-stone-800'}`}
+            title="Outil de Mesure"
+          >
+            📏 {isRulerMode ? 'Mesure...' : 'Mesurer'}
+          </button>
+
+          <button 
             onClick={() => setFreeMoveMode(!freeMoveMode)} 
             className={`font-black py-2.5 px-5 rounded-xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${freeMoveMode ? 'bg-red-950/40 text-red-700 border-red-900/30' : 'bg-stone-900 text-stone-400 border-stone-800'}`}
           >
@@ -454,19 +480,36 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
             const isHiddenMonster = ent.is_monster && campaign?.combat_state?.combatants?.find((c:any) => c.id === ent.id)?.is_hidden;
 
             return (
-              <div 
-                key={ent.id} 
-                onClick={() => setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id)} 
-                className={`p-2.5 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-3 border shadow-sm ${selectedTokenId === ent.id ? 'bg-stone-800 border-amber-900/40 text-amber-50 shadow-[0_0_15px_rgba(217,119,6,0.15)] ring-1 ring-amber-900/20' : 'bg-stone-900/60 border-stone-800 text-stone-500 hover:bg-stone-800'}`}
-              >
-                <div className={`w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-950 border-2 ${ent.is_monster ? 'border-red-900/50' : ent.is_npc ? 'border-emerald-900/50' : 'border-amber-900/50'}`}>
-                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover grayscale-[0.2]" alt={ent.name} /> : <span className="text-xl">{ent.is_monster ? '👹' : ent.is_npc ? '🎭' : '👤'}</span>}
+              <div key={ent.id} className="flex flex-col gap-1">
+                <div 
+                  onClick={() => setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id)} 
+                  className={`p-2.5 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-3 border shadow-sm ${selectedTokenId === ent.id ? 'bg-stone-800 border-amber-900/40 text-amber-50 shadow-[0_0_15px_rgba(217,119,6,0.15)] ring-1 ring-amber-900/20' : 'bg-stone-900/60 border-stone-800 text-stone-500 hover:bg-stone-800'}`}
+                >
+                  <div className={`w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-950 border-2 ${ent.is_monster ? 'border-red-900/50' : ent.is_npc ? 'border-emerald-900/50' : 'border-amber-900/50'}`}>
+                    {entityImage ? <img src={entityImage} className="w-full h-full object-cover grayscale-[0.2]" alt={ent.name} /> : <span className="text-xl">{ent.is_monster ? '👹' : ent.is_npc ? '🎭' : '👤'}</span>}
+                  </div>
+                  <span className="truncate flex-1 font-serif tracking-tight uppercase">
+                    {isHiddenMonster && <span title="Caché">🙈 </span>}
+                    {ent.name}
+                  </span>
+                  {ent.is_monster && ent.hp <= 0 && <span className="text-sm opacity-60">💀</span>}
                 </div>
-                <span className="truncate flex-1 font-serif tracking-tight uppercase">
-                  {isHiddenMonster && <span title="Caché">🙈 </span>}
-                  {ent.name}
-                </span>
-                {ent.is_monster && ent.hp <= 0 && <span className="text-sm opacity-60">💀</span>}
+                {selectedTokenId === ent.id && (
+                  <div className="pl-12 flex gap-1 flex-wrap animate-in fade-in slide-in-from-top-1">
+                    <button onClick={() => handleToggleAura(ent.id, { radius: 3, color: "rgba(217,119,6,0.15)", border: "rgba(217,119,6,0.6)" })} className="text-[9px] font-black uppercase tracking-widest bg-amber-900/30 hover:bg-amber-900/50 text-amber-500 border border-amber-900/50 px-2 py-1 rounded">
+                      {currentTokens.find((t: any) => t.id === ent.id)?.aura?.color.includes("217,119,6") ? "Retirer" : "Aura Dorée"}
+                    </button>
+                    <button onClick={() => handleToggleAura(ent.id, { radius: 3, color: "rgba(22,163,74,0.15)", border: "rgba(22,163,74,0.6)" })} className="text-[9px] font-black uppercase tracking-widest bg-emerald-900/30 hover:bg-emerald-900/50 text-emerald-500 border border-emerald-900/50 px-2 py-1 rounded">
+                      Verte
+                    </button>
+                    <button onClick={() => handleToggleAura(ent.id, { radius: 3, color: "rgba(185,28,28,0.15)", border: "rgba(185,28,28,0.6)" })} className="text-[9px] font-black uppercase tracking-widest bg-red-900/30 hover:bg-red-900/50 text-red-500 border border-red-900/50 px-2 py-1 rounded">
+                      Rouge
+                    </button>
+                    <button onClick={() => handleToggleAura(ent.id, { radius: 1, color: "rgba(168,162,158,0.15)", border: "rgba(168,162,158,0.6)" })} className="text-[9px] font-black uppercase tracking-widest bg-stone-800 hover:bg-stone-700 text-stone-400 border border-stone-700 px-2 py-1 rounded">
+                      Petite
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -530,6 +573,17 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
                       <div 
                         key={i} 
                         onMouseDown={(e) => {
+                          if (isRulerMode || e.altKey) {
+                            if (!rulerStart) {
+                              setRulerStart({x, y});
+                              setRulerHover({x, y});
+                            } else {
+                              setRulerStart(null);
+                              setRulerHover(null);
+                            }
+                            return;
+                          }
+
                           if (aoeRequest) {
                             const hitTokens = currentTokens.filter((t: any) => {
                                return isTileInAoE(x, y, t.x, t.y, aoeRequest);
@@ -548,7 +602,8 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
                             handleMapClick(x, y);
                           }
                         }}
-                        onMouseEnter={() => {
+                        onMouseEnter={(e) => {
+                          if ((isRulerMode || e.altKey) && rulerStart) setRulerHover({x, y});
                           if (aoeRequest) setHoverPos({x, y});
                           if (fogMode !== "off" && isDrawing.current) {
                             handleFogDraw(x, y);
@@ -566,8 +621,22 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
                           </div>
                         ))}
 
+                        {tokenHere?.aura && (
+                          <div 
+                            className="absolute z-0 rounded-full animate-pulse pointer-events-none"
+                            style={{
+                              width: `calc(100% + ${tokenHere.aura.radius * 2 * 100}%)`,
+                              height: `calc(100% + ${tokenHere.aura.radius * 2 * 100}%)`,
+                              top: `-${tokenHere.aura.radius * 100}%`,
+                              left: `-${tokenHere.aura.radius * 100}%`,
+                              backgroundColor: tokenHere.aura.color,
+                              border: `2px dashed ${tokenHere.aura.border}`,
+                            }}
+                          ></div>
+                        )}
+
                         {combatantInfo && (
-                          <div className={`absolute rounded-full border-2 shadow-black/80 shadow-2xl text-lg transition-all duration-300 overflow-hidden ${sizeClass} ${combatantInfo.is_monster ? 'bg-stone-900 border-red-700' : 'bg-amber-700 border-amber-400'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${isHiddenMonster ? 'ring-4 ring-red-900/50 opacity-60' : ''}`} title={combatantInfo.name}>
+                          <div className={`absolute inset-0 rounded-full border-2 shadow-black/80 shadow-2xl text-lg transition-all duration-300 overflow-hidden z-10 ${sizeClass} ${combatantInfo.is_monster ? 'bg-stone-900 border-red-700' : 'bg-amber-700 border-amber-400'} ${combatantInfo.is_monster && combatantInfo.hp <= 0 ? 'opacity-50 grayscale' : ''} ${isHiddenMonster ? 'ring-4 ring-red-900/50 opacity-60' : ''}`} title={combatantInfo.name}>
                             {isHiddenMonster && <div className="absolute top-0 right-0 text-[8px] bg-stone-950 border border-red-900/50 rounded-full p-0.5 z-50">🙈</div>}
 
                             {combatantInfo.is_monster && combatantInfo.hp <= 0 ? (
@@ -588,6 +657,42 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
                 </div>
 
                 <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none z-[45]" />
+
+                {(isRulerMode || rulerStart) && rulerStart && rulerHover && (
+                  <>
+                    <svg className="absolute inset-0 w-full h-full pointer-events-none z-[150] overflow-visible">
+                      <line 
+                        x1={`${(rulerStart.x + 0.5) * (100 / gridX)}%`} 
+                        y1={`${(rulerStart.y + 0.5) * (100 / gridY)}%`} 
+                        x2={`${(rulerHover.x + 0.5) * (100 / gridX)}%`} 
+                        y2={`${(rulerHover.y + 0.5) * (100 / gridY)}%`} 
+                        stroke="rgba(245, 158, 11, 0.9)" 
+                        strokeWidth="6" 
+                        strokeDasharray="12 6"
+                        strokeLinecap="round"
+                      />
+                      <circle cx={`${(rulerStart.x + 0.5) * (100 / gridX)}%`} cy={`${(rulerStart.y + 0.5) * (100 / gridY)}%`} r="8" fill="rgba(245, 158, 11, 0.9)" />
+                      <circle cx={`${(rulerHover.x + 0.5) * (100 / gridX)}%`} cy={`${(rulerHover.y + 0.5) * (100 / gridY)}%`} r="8" fill="rgba(245, 158, 11, 0.9)" />
+                    </svg>
+
+                    {(() => {
+                      const distCases = Math.max(Math.abs(rulerStart.x - rulerHover.x), Math.abs(rulerStart.y - rulerHover.y));
+                      if (distCases === 0) return null;
+                      return (
+                        <div 
+                          className="absolute z-[160] pointer-events-none flex items-center justify-center bg-stone-900/95 border-2 border-amber-500 text-amber-100 px-3 py-1.5 rounded-lg text-sm font-mono font-black shadow-2xl"
+                          style={{
+                            left: `calc(${(rulerHover.x + 0.5) * (100 / gridX)}% + 20px)`,
+                            top: `calc(${(rulerHover.y + 0.5) * (100 / gridY)}% - 20px)`,
+                            transform: 'translate(0, -50%)'
+                          }}
+                        >
+                          {distCases * 1.5}m
+                        </div>
+                      );
+                    })()}
+                  </>
+                )}
 
               </div>
             </div>

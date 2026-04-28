@@ -18,6 +18,7 @@ import {
   stripMarkdown,
   isDeath,
 } from "../logParser";
+import QuestLog from "../play/QuestLog";
 
 // ─── Rendu inline des tokens d'une ligne ────────────────────────────────────
 
@@ -352,13 +353,15 @@ function DMLogEntry({
 // ─── Composant principal ────────────────────────────────────────────────────
 
 export default function DMSidebarLogs({
+  campaign,
   logs,
   dmMessage,
   setDmMessage,
   handleSendLog,
   npcs = [],
+  setLogsOpen,
 }: any) {
-  const [tab, setTab] = useState<"system" | "chat">("system");
+  const [tab, setTab] = useState<"system" | "chat" | "quests">("system");
   const [speaker, setSpeaker] = useState("MD");
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -386,9 +389,16 @@ export default function DMSidebarLogs({
   }, [displayedLogs.length]);
 
   return (
-    <aside className="w-full h-full md:w-80 bg-stone-900 border-l border-stone-800 p-4 flex flex-col z-50 relative shadow-2xl">
-      {/* Onglets */}
-      <div className="flex gap-2 mb-4 shrink-0">
+    <div className="flex flex-col h-full bg-stone-900 border-l border-stone-800 p-4">
+      <div className="flex items-center justify-between mb-4 border-b border-stone-800 pb-2">
+        <h2 className="text-xs font-black text-red-700 uppercase tracking-[0.2em] font-serif">Journal du MJ</h2>
+        <button onClick={() => setLogsOpen(false)} className="text-stone-400 hover:text-red-500 font-black text-xs uppercase tracking-widest transition-colors">
+          × Fermer
+        </button>
+      </div>
+
+      {/* Navigation (Onglets) */}
+      <div className="flex gap-1 mb-4 shrink-0 bg-stone-950 p-1.5 rounded-xl border border-stone-800 shadow-inner">
         <button
           onClick={() => setTab("system")}
           className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all border ${tab === "system"
@@ -407,31 +417,46 @@ export default function DMSidebarLogs({
         >
           💬 Chat ({chatLogs.length})
         </button>
+        <button
+          onClick={() => setTab("quests")}
+          className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all border ${tab === "quests"
+              ? "bg-amber-900 border-amber-950 text-amber-50 shadow-lg"
+              : "bg-stone-800 border-stone-700 text-stone-400 hover:bg-stone-700"
+            }`}
+        >
+          🗺️ Quêtes
+        </button>
       </div>
 
-      {/* Liste des logs — ordre chronologique, dernier en bas */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto flex flex-col gap-2 pr-1 custom-scrollbar mb-4"
-      >
-        {displayedLogs.map((log: any, i: number) => {
-          // Le log le plus récent est au DÉBUT du tableau (i === 0)
-          const isLatest = i === 0;
-          try {
-            return (
-              <DMLogEntry
-                key={`${log.id ?? i}-${i}`}
-                log={log}
-                isLatest={isLatest}
-              />
-            );
-          } catch (e) {
-            return null;
-          }
-        })}
-        {displayedLogs.length === 0 && (
-          <div className="text-center text-stone-600 text-xs italic mt-4 font-serif">
-            La taverne est silencieuse...
+      {/* Contenu principal */}
+      <div className="flex-1 overflow-hidden flex flex-col mb-4">
+        {tab === "quests" ? (
+          <QuestLog campaign={campaign} isDM={true} />
+        ) : (
+          <div
+            ref={scrollRef}
+            className="flex-1 overflow-y-auto flex flex-col gap-2 pr-1 custom-scrollbar"
+          >
+            {displayedLogs.map((log: any, i: number) => {
+              // Le log le plus récent est au DÉBUT du tableau (i === 0)
+              const isLatest = i === 0;
+              try {
+                return (
+                  <DMLogEntry
+                    key={`${log.id ?? i}-${i}`}
+                    log={log}
+                    isLatest={isLatest}
+                  />
+                );
+              } catch (e) {
+                return null;
+              }
+            })}
+            {displayedLogs.length === 0 && (
+              <div className="text-center text-stone-600 text-xs italic mt-4 font-serif">
+                La taverne est silencieuse...
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -470,6 +495,6 @@ export default function DMSidebarLogs({
           </button>
         </div>
       </form>
-    </aside>
+    </div>
   );
 }
