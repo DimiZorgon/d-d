@@ -20,6 +20,7 @@ import TabStash from "../../components/dm/TabStash";
 import TabGrimoireCompendium from "../../components/dm/TabGrimoireCompendium";
 import TabPlayer from "../../components/dm/TabPlayer";
 import MapTab from "../../components/dm/MapTab";
+import TabNPC from "../../components/dm/TabNPC";
 import { DiceProvider, useDiceRoller } from "../../components/DiceProvider";
 
 import { calculateArmorClass, extractRangeInCases, isAoEAttack } from "../../../lib/dndMath";
@@ -660,9 +661,9 @@ function DMDashboardContent() {
     }
   };
 
-  const handleSendLog = async () => {
+  const handleSendLog = async (speakerName: string = "MD") => {
     if (!dmMessage.trim()) return;
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🎭 MD: ${dmMessage}` });
+    await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🎭 ${speakerName}: ${dmMessage}` });
     setDmMessage("");
   };
 
@@ -852,13 +853,14 @@ function DMDashboardContent() {
         )}
         {activeTab === "monsters" && <TabBestiary searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, "monsters")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === "stash" && <TabStash campaign={campaign} campaign_id={id} setCampaign={setCampaign} characters={characters} />}
+        {activeTab === "npc" && <TabNPC campaign={campaign} setCampaign={setCampaign} id={id} />}
         {(activeTab === "compendium" || activeTab === "grimoire") && <TabGrimoireCompendium activeTab={activeTab} searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, activeTab === "grimoire" ? "spells" : "items")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} spellClassFilter={spellClassFilter} setSpellClassFilter={setSpellClassFilter} showItemCreator={showItemCreator} setShowItemCreator={setShowItemCreator} handleCreateCustomItem={handleCreateCustomItem} newItem={newItem} setNewItem={setNewItem} />}
         {activeChar && <TabPlayer activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence} removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddCurrency={handleAddCurrency} updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem} />}
         {activeTab === "map" && <MapTab campaign={campaign} id={id} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
       </section>
 
       <div className={`fixed inset-y-0 right-0 z-50 h-full transition-transform w-full md:w-80 ${logsOpen ? "translate-x-0" : "translate-x-full"}`}>
-        <DMSidebarLogs logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog} />
+        <DMSidebarLogs logs={logs} dmMessage={dmMessage} setDmMessage={setDmMessage} handleSendLog={handleSendLog} npcs={campaign?.npcs || []} />
       </div>
 
       <DMItemDetailModal 
