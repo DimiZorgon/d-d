@@ -144,7 +144,7 @@ const getHpValue = (hpData: any) => {
  * @param props.setAoeRequest - Met fin ou lance un mode de sélection de zone de sort.
  * @returns Le composant complet de la carte.
  */
-export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { campaign: any, id: string, aoeRequest?: any, setAoeRequest?: any }) {
+export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCampaignTab }: { campaign: any, id: string, aoeRequest?: any, setAoeRequest?: any, isCampaignTab?: boolean }) {
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [characters, setCharacters] = useState<any[]>([]);
@@ -220,7 +220,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
   const players = (characters || []).map((c: any) => ({
     id: c.id, name: c.name, hp: getHpValue(c.hp), is_monster: false, avatar_url: c.avatar_url, speed: c.details?.speed || "30", active_conditions: c.details?.conditions || c.conditions || []
   }));
-  const npcs = (campaign?.npcs || []).filter((n: any) => n.show_on_map).map((n: any) => ({
+  const npcs = (campaign?.npcs || []).filter((n: any) => !n.map_url || n.map_url === currentMapState?.imageUrl).map((n: any) => ({
     id: n.id, name: n.firstname ? `${n.firstname} ${n.name}` : n.name, hp: 1, is_monster: false, is_npc: true, avatar_url: n.image_url, speed: "30", active_conditions: []
   }));
   const allEntities = [...monsters, ...players, ...npcs];
@@ -415,15 +415,17 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest }: { ca
       <div className="p-4 bg-stone-800 border-b border-stone-900 flex flex-wrap justify-between items-center shadow-lg z-10 shrink-0 gap-4">
         <h2 className="text-xl font-black text-red-700 font-serif uppercase tracking-[0.3em] flex items-center gap-3 whitespace-nowrap drop-shadow-sm">🗺️ Cartographie</h2>
         
-        <div className="flex items-center gap-2 bg-stone-950 p-1.5 rounded-xl border border-stone-900 shadow-inner">
-          <span className="text-[10px] font-black text-stone-600 uppercase px-2 hidden lg:block tracking-widest font-serif">Brouillard :</span>
-          <button onClick={() => setFogMode("off")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "off" ? 'bg-stone-800 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-300'}`}>OFF</button>
-          <button onClick={() => setFogMode("paint")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "paint" ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-red-700'}`}>🖌️ Cacher</button>
-          <button onClick={() => setFogMode("erase")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "erase" ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-amber-600'}`}>🧽 Révéler</button>
-          <div className="w-px h-6 bg-stone-800 mx-2"></div>
-          <button onClick={fillAllFog} className="text-sm font-black px-3 py-2 text-stone-500 hover:text-red-700 transition-colors" title="Tout cacher">⬛</button>
-          <button onClick={clearAllFog} className="text-sm font-black px-3 py-2 text-stone-500 hover:text-amber-600 transition-colors" title="Tout révéler">🔲</button>
-        </div>
+        {!isCampaignTab && (
+          <div className="flex items-center gap-2 bg-stone-950 p-1.5 rounded-xl border border-stone-900 shadow-inner">
+            <span className="text-[10px] font-black text-stone-600 uppercase px-2 hidden lg:block tracking-widest font-serif">Brouillard :</span>
+            <button onClick={() => setFogMode("off")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "off" ? 'bg-stone-800 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-300'}`}>OFF</button>
+            <button onClick={() => setFogMode("paint")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "paint" ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-red-700'}`}>🖌️ Cacher</button>
+            <button onClick={() => setFogMode("erase")} className={`text-xs font-black px-4 py-2 rounded-lg transition-all active:scale-95 uppercase tracking-widest ${fogMode === "erase" ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-amber-600'}`}>🧽 Révéler</button>
+            <div className="w-px h-6 bg-stone-800 mx-2"></div>
+            <button onClick={fillAllFog} className="text-sm font-black px-3 py-2 text-stone-500 hover:text-red-700 transition-colors" title="Tout cacher">⬛</button>
+            <button onClick={clearAllFog} className="text-sm font-black px-3 py-2 text-stone-500 hover:text-amber-600 transition-colors" title="Tout révéler">🔲</button>
+          </div>
+        )}
 
         <div className="flex items-center gap-3 shrink-0">
           <button 

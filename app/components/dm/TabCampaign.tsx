@@ -73,7 +73,7 @@ export default function TabCampaign({
           )}
 
           <div className="h-[600px] mb-8 relative rounded-xl overflow-hidden border border-stone-800 shadow-2xl">
-            <MapTab campaign={campaign} id={campaign?.id} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />
+            <MapTab campaign={campaign} id={campaign?.id} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} isCampaignTab={true} />
           </div>
 
           <div>

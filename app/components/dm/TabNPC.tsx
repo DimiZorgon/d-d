@@ -2,14 +2,26 @@
  * @file TabNPC.tsx
  * Panneau de gestion des Personnages Non Joueurs (PNJ) pour le Maître de Jeu.
  */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import TOKEN_INDEX from "../../../lib/token_index.json";
 import { supabase } from "../../../lib/supabaseClient";
 
 export default function TabNPC({ campaign, setCampaign, id }: any) {
   const [showCreator, setShowCreator] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  
+  const [cloudMaps, setCloudMaps] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch('/api/maps?folder=')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          setCloudMaps(data.filter((i: any) => !i.isFolder));
+        }
+      })
+      .catch(console.error);
+  }, []);
+
   const [npcForm, setNpcForm] = useState({
     name: "",
     firstname: "",
@@ -17,7 +29,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
     background: "",
     origin: "",
     utility: "",
-    show_on_map: false,
+    map_url: "",
     image_url: ""
   });
 
@@ -30,8 +42,9 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
 
   const handleSaveNPC = async () => {
     if (!npcForm.name) return alert("Le nom du PNJ est obligatoire.");
-    
+
     let updatedNpcs = [...npcs];
+
     if (editingId) {
       updatedNpcs = updatedNpcs.map(n => n.id === editingId ? { ...npcForm, id: editingId } : n);
     } else {
@@ -52,7 +65,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
   const handleDeleteNPC = async (npcId: string) => {
     if (!window.confirm("Supprimer ce PNJ ?")) return;
     const updatedNpcs = npcs.filter((n: any) => n.id !== npcId);
-    
+
     const { error } = await supabase.from("campaigns").update({ npcs: updatedNpcs }).eq("id", id);
     if (!error) {
       setCampaign({ ...campaign, npcs: updatedNpcs });
@@ -67,7 +80,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
       background: "",
       origin: "",
       utility: "",
-      show_on_map: false,
+      map_url: "",
       image_url: ""
     });
   };
@@ -103,49 +116,51 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
           <h3 className="text-xl font-bold font-serif text-amber-500 mb-4 border-b border-stone-800 pb-2">
             {editingId ? "Modifier le PNJ" : "Créer un nouveau PNJ"}
           </h3>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="flex flex-col gap-4">
               <div className="flex gap-4">
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Prénom</label>
-                  <input type="text" value={npcForm.firstname} onChange={e => setNpcForm({...npcForm, firstname: e.target.value})} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Bob" />
+                  <input type="text" value={npcForm.firstname} onChange={e => setNpcForm({ ...npcForm, firstname: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Bob" />
                 </div>
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Nom *</label>
-                  <input type="text" value={npcForm.name} onChange={e => setNpcForm({...npcForm, name: e.target.value})} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: l'Aubergiste" required />
+                  <input type="text" value={npcForm.name} onChange={e => setNpcForm({ ...npcForm, name: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: l'Aubergiste" required />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Type / Rôle</label>
-                <input type="text" value={npcForm.type} onChange={e => setNpcForm({...npcForm, type: e.target.value})} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Marchand, Garde, Quêteur..." />
+                <input type="text" value={npcForm.type} onChange={e => setNpcForm({ ...npcForm, type: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Marchand, Garde, Quêteur..." />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Origine / Race</label>
-                <input type="text" value={npcForm.origin} onChange={e => setNpcForm({...npcForm, origin: e.target.value})} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Humain de Waterdeep" />
+                <input type="text" value={npcForm.origin} onChange={e => setNpcForm({ ...npcForm, origin: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Humain de Waterdeep" />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Présence sur la Carte</label>
-                <div className="flex items-center gap-3 bg-stone-950 border border-stone-800 p-3 rounded h-[46px]">
-                  <input type="checkbox" id="show_on_map" checked={npcForm.show_on_map} onChange={e => setNpcForm({...npcForm, show_on_map: e.target.checked})} className="w-5 h-5 accent-amber-600 bg-stone-900 border-stone-700" />
-                  <label htmlFor="show_on_map" className="text-amber-100 text-sm font-bold cursor-pointer">Afficher dans "Bestiaire & Héros" sur la carte</label>
-                </div>
-                <p className="text-[10px] text-stone-500 mt-1">Si coché, le MD pourra placer ce pion sur la carte.</p>
+                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Assigner à une Carte</label>
+                <select value={npcForm.map_url} onChange={e => setNpcForm({ ...npcForm, map_url: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors">
+                  <option value="">-- Toujours afficher sur la carte --</option>
+                  {cloudMaps.map((m: any) => (
+                    <option key={m.id} value={m.url}>{m.name}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-stone-500 mt-1">Si une carte est choisie, il n'apparaîtra dans "Bestiaire & Héros" que lorsque cette carte est active.</p>
               </div>
             </div>
 
             <div className="flex flex-col gap-4">
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Background (Histoire)</label>
-                <textarea value={npcForm.background} onChange={e => setNpcForm({...npcForm, background: e.target.value})} rows={3} className="w-full bg-stone-950 border border-stone-800 text-stone-300 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors resize-none" placeholder="L'histoire publique ou apparente du PNJ..."></textarea>
+                <textarea value={npcForm.background} onChange={e => setNpcForm({ ...npcForm, background: e.target.value })} rows={3} className="w-full bg-stone-950 border border-stone-800 text-stone-300 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors resize-none" placeholder="L'histoire publique ou apparente du PNJ..."></textarea>
               </div>
-              
+
               <div>
                 <label className="block text-xs font-bold text-red-800 uppercase mb-1">Secret MD (Utilité / Véritables intentions)</label>
-                <textarea value={npcForm.utility} onChange={e => setNpcForm({...npcForm, utility: e.target.value})} rows={3} className="w-full bg-stone-950 border border-red-900/50 text-red-200 p-3 rounded focus:outline-none focus:border-red-700 transition-colors resize-none shadow-inner" placeholder="Notes privées, statistiques cachées, motivation secrète..."></textarea>
+                <textarea value={npcForm.utility} onChange={e => setNpcForm({ ...npcForm, utility: e.target.value })} rows={3} className="w-full bg-stone-950 border border-red-900/50 text-red-200 p-3 rounded focus:outline-none focus:border-red-700 transition-colors resize-none shadow-inner" placeholder="Notes privées, statistiques cachées, motivation secrète..."></textarea>
               </div>
 
               <div>
@@ -178,9 +193,9 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                 {currentTokens.map((filename: string) => {
                   const url = `/api/r2?key=tokens/${filename}`;
                   return (
-                    <button 
-                      key={filename} 
-                      onClick={() => { setNpcForm({...npcForm, image_url: url}); setShowTokenGallery(false); }}
+                    <button
+                      key={filename}
+                      onClick={() => { setNpcForm({ ...npcForm, image_url: url }); setShowTokenGallery(false); }}
                       className={`relative aspect-square rounded-full border-2 transition-all hover:scale-110 overflow-hidden bg-stone-900 ${npcForm.image_url === url ? 'border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]' : 'border-stone-800 hover:border-stone-500'}`}
                       title={filename}
                     >
@@ -206,9 +221,10 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
             </div>
           ) : (
             npcs.map((npc: any) => {
+              const mapObj = cloudMaps.find((m: any) => m.url === npc.map_url);
               return (
                 <div key={npc.id} className="bg-stone-900 border border-stone-800 rounded-xl p-5 shadow-xl flex flex-col gap-4 hover:border-amber-900/50 transition-colors group relative">
-                  
+
                   <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
                     <button onClick={() => openEditor(npc)} className="bg-stone-800 text-amber-500 p-2 rounded shadow hover:bg-stone-700" title="Modifier">✏️</button>
                     <button onClick={() => handleDeleteNPC(npc.id)} className="bg-stone-800 text-red-500 p-2 rounded shadow hover:bg-stone-700" title="Supprimer">🗑️</button>
@@ -228,9 +244,13 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                     </div>
                   </div>
 
-                  {npc.show_on_map && (
+                  {npc.map_url ? (
+                    <div className="text-[10px] uppercase font-bold text-stone-500 tracking-widest bg-stone-950 border border-stone-800 rounded px-2 py-1 self-start shadow-inner">
+                      🗺️ Map: {mapObj?.name || 'Inconnue'}
+                    </div>
+                  ) : (
                     <div className="text-[10px] uppercase font-bold text-emerald-500 tracking-widest bg-emerald-950/20 border border-emerald-900/30 rounded px-2 py-1 self-start shadow-inner">
-                      🗺️ Présent sur la carte
+                      🗺️ Global (Toujours affiché)
                     </div>
                   )}
 
@@ -241,7 +261,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                         <p className="text-sm text-stone-300 italic">"{npc.background}"</p>
                       </div>
                     )}
-                    
+
                     {npc.utility && (
                       <div className="bg-red-950/20 p-3 rounded border border-red-900/30">
                         <span className="text-[10px] text-red-800 uppercase font-bold mb-1 block">Secret MD</span>
