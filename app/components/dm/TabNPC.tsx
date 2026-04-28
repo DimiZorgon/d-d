@@ -2,34 +2,26 @@
  * @file TabNPC.tsx
  * Panneau de gestion des Personnages Non Joueurs (PNJ) pour le Maître de Jeu.
  */
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import TOKEN_INDEX from "../../../lib/token_index.json";
 import { supabase } from "../../../lib/supabaseClient";
+import MapExplorer from "./MapExplorer";
 
 export default function TabNPC({ campaign, setCampaign, id }: any) {
   const [showCreator, setShowCreator] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [cloudMaps, setCloudMaps] = useState<any[]>([]);
-
-  useEffect(() => {
-    fetch('/api/maps?folder=')
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          setCloudMaps(data.filter((i: any) => !i.isFolder));
-        }
-      })
-      .catch(console.error);
-  }, []);
+  const [isMapExplorerOpen, setIsMapExplorerOpen] = useState(false);
 
   const [npcForm, setNpcForm] = useState({
     name: "",
     firstname: "",
-    type: "Garde",
+    type: "",
     background: "",
     origin: "",
     utility: "",
+    public_message: "",
     map_url: "",
+    map_name: "",
     image_url: ""
   });
 
@@ -76,11 +68,13 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
     setNpcForm({
       name: "",
       firstname: "",
-      type: "Garde",
+      type: "",
       background: "",
       origin: "",
       utility: "",
+      public_message: "",
       map_url: "",
+      map_name: "",
       image_url: ""
     });
   };
@@ -142,29 +136,35 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Assigner à une Carte</label>
-                <select value={npcForm.map_url} onChange={e => setNpcForm({ ...npcForm, map_url: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors">
-                  <option value="">-- Toujours afficher sur la carte --</option>
-                  {cloudMaps.map((m: any) => (
-                    <option key={m.id} value={m.url}>{m.name}</option>
-                  ))}
-                </select>
-                <p className="text-[10px] text-stone-500 mt-1">Si une carte est choisie, il n'apparaîtra dans "Bestiaire & Héros" que lorsque cette carte est active.</p>
+                <div className="flex gap-2">
+                  <div className="flex-1 bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded truncate">
+                    {npcForm.map_name ? npcForm.map_name : npcForm.map_url ? "Carte sélectionnée" : "-- Global (Toujours afficher) --"}
+                  </div>
+                  <button onClick={() => setIsMapExplorerOpen(true)} className="bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold px-4 rounded border border-stone-700">Parcourir</button>
+                  {npcForm.map_url && <button onClick={() => setNpcForm({ ...npcForm, map_url: "", map_name: "" })} className="bg-red-900 hover:bg-red-800 text-amber-50 font-bold px-3 rounded border border-red-950">❌</button>}
+                </div>
+                <p className="text-[10px] text-stone-500 mt-1">Si assigné, il n'apparaîtra dans "Bestiaire & Héros" que lorsque cette carte est active.</p>
               </div>
             </div>
 
             <div className="flex flex-col gap-4">
               <div>
-                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Background (Histoire)</label>
+                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Background</label>
                 <textarea value={npcForm.background} onChange={e => setNpcForm({ ...npcForm, background: e.target.value })} rows={3} className="w-full bg-stone-950 border border-stone-800 text-stone-300 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors resize-none" placeholder="L'histoire publique ou apparente du PNJ..."></textarea>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-red-800 uppercase mb-1">Secret MD (Utilité / Véritables intentions)</label>
+                <label className="block text-xs font-bold text-red-800 uppercase mb-1">Info supplémentaires (md)</label>
                 <textarea value={npcForm.utility} onChange={e => setNpcForm({ ...npcForm, utility: e.target.value })} rows={3} className="w-full bg-stone-950 border border-red-900/50 text-red-200 p-3 rounded focus:outline-none focus:border-red-700 transition-colors resize-none shadow-inner" placeholder="Notes privées, statistiques cachées, motivation secrète..."></textarea>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Apparence (Token)</label>
+                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Message d'interaction</label>
+                <textarea value={npcForm.public_message} onChange={e => setNpcForm({ ...npcForm, public_message: e.target.value })} rows={2} className="w-full bg-stone-950 border border-emerald-900/50 text-emerald-100 p-3 rounded focus:outline-none focus:border-emerald-700 transition-colors resize-none shadow-inner" placeholder="Bonjour, étranger ! (Message envoyé dans le chat quand un joueur clique sur ce PNJ)"></textarea>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Apparence</label>
                 <div className="flex items-center gap-4">
                   {npcForm.image_url ? (
                     <img src={npcForm.image_url} alt="Avatar" className="w-16 h-16 rounded-full border-2 border-stone-700 object-cover bg-stone-950" />
@@ -221,13 +221,12 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
             </div>
           ) : (
             npcs.map((npc: any) => {
-              const mapObj = cloudMaps.find((m: any) => m.url === npc.map_url);
               return (
                 <div key={npc.id} className="bg-stone-900 border border-stone-800 rounded-xl p-5 shadow-xl flex flex-col gap-4 hover:border-amber-900/50 transition-colors group relative">
 
-                  <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-2">
-                    <button onClick={() => openEditor(npc)} className="bg-stone-800 text-amber-500 p-2 rounded shadow hover:bg-stone-700" title="Modifier">✏️</button>
-                    <button onClick={() => handleDeleteNPC(npc.id)} className="bg-stone-800 text-red-500 p-2 rounded shadow hover:bg-stone-700" title="Supprimer">🗑️</button>
+                  <div className="absolute top-2 right-2 flex gap-2">
+                    <button onClick={() => openEditor(npc)} className="bg-stone-800 text-amber-500 p-2 rounded shadow hover:bg-stone-700 transition-colors" title="Modifier">✏️</button>
+                    <button onClick={() => handleDeleteNPC(npc.id)} className="bg-stone-800 text-red-500 font-black p-2 rounded shadow hover:bg-stone-700 transition-colors" title="Supprimer">❌</button>
                   </div>
 
                   <div className="flex items-center gap-4">
@@ -246,7 +245,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
 
                   {npc.map_url ? (
                     <div className="text-[10px] uppercase font-bold text-stone-500 tracking-widest bg-stone-950 border border-stone-800 rounded px-2 py-1 self-start shadow-inner">
-                      🗺️ Map: {mapObj?.name || 'Inconnue'}
+                      🗺️ Map: {npc.map_name || 'Assignée'}
                     </div>
                   ) : (
                     <div className="text-[10px] uppercase font-bold text-emerald-500 tracking-widest bg-emerald-950/20 border border-emerald-900/30 rounded px-2 py-1 self-start shadow-inner">
@@ -274,6 +273,20 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
               );
             })
           )}
+        </div>
+      )}
+
+      {isMapExplorerOpen && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-stone-950/90 backdrop-blur-md animate-in fade-in transition-all">
+          <div className="w-full max-w-6xl max-h-[90vh]">
+            <MapExplorer
+              onSelectMap={(map: any) => {
+                setNpcForm({ ...npcForm, map_url: map.url, map_name: map.name });
+                setIsMapExplorerOpen(false);
+              }}
+              onCancel={() => setIsMapExplorerOpen(false)}
+            />
+          </div>
         </div>
       )}
     </div>

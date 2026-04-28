@@ -191,6 +191,13 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     }
   };
 
+  const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
+  const currentImageUrl = currentMapState.imageUrl;
+  const currentTokens = currentMapState.tokens || [];
+  const fog = currentMapState.fog || [];
+  const gridX = currentMapState.gridX || 20;
+  const gridY = currentMapState.gridY || 20;
+
   const monsters = (campaign?.combat_state?.combatants || []).filter((c: any) => c.is_monster);
   const players = characters.map((c: any) => ({
     id: c.id, 
@@ -201,14 +208,13 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     speed: c.details?.speed || "30",
     active_conditions: c.details?.conditions || c.conditions || []
   }));
-  const allEntities = [...monsters, ...players];
+  const npcs = (campaign?.npcs || []).filter((n: any) => !n.map_url || n.map_url === currentImageUrl).map((n: any) => ({
+    id: n.id, name: n.firstname ? `${n.firstname} ${n.name}` : n.name, hp: 1, is_monster: false, is_npc: true, avatar_url: n.image_url, speed: "30", active_conditions: [], public_message: n.public_message
+  }));
+  const allEntities = [...monsters, ...players, ...npcs];
 
   const handleMapClick = async (x: number, y: number) => {
-    const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
-    
     if (currentMapState.fog?.includes(`${x}-${y}`)) return;
-
-    const currentTokens = currentMapState.tokens || [];
     
     if (!selectedTokenId) {
       const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
@@ -347,12 +353,12 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     setInspectedEntity({ ...inspectedEntity, is_looted: true });
   };
 
-  const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
-  const currentImageUrl = currentMapState.imageUrl;
-  const currentTokens = currentMapState.tokens || [];
-  const fog = currentMapState.fog || [];
-  const gridX = currentMapState.gridX || 20;
-  const gridY = currentMapState.gridY || 20;
+  const handleNpcClick = async (npc: any) => {
+    if (!npc.public_message) return;
+    const char = characters.find(c => c.id === playerId);
+    const msg = `🎭 **${npc.name}** à ${char?.name || 'un joueur'} : "${npc.public_message}"`;
+    await supabase.from('campaign_logs').insert({ campaign_id: campaign.id, message: msg });
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -513,6 +519,9 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                               if (combatantInfo.is_monster) {
                                 e.stopPropagation(); 
                                 setInspectedEntity(combatantInfo);
+                              } else if (combatantInfo.is_npc) {
+                                e.stopPropagation();
+                                handleNpcClick(combatantInfo);
                               }
                             }}
                           >
@@ -523,7 +532,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                                 if (combatantInfo.avatar_url) return <img src={combatantInfo.avatar_url} className="w-full h-full object-cover bg-stone-950" alt="" />;
                                 const faToken = getTokenImage(combatantInfo.name, combatantInfo.id, combatantInfo.is_monster);
                                 if (faToken) return <img src={faToken} className="w-full h-full object-cover bg-stone-950" alt="" />;
-                                return <div className="w-full h-full flex items-center justify-center font-bold bg-stone-950 text-white">{combatantInfo.is_monster ? '👹' : '👤'}</div>;
+                                return <div className="w-full h-full flex items-center justify-center font-bold bg-stone-950 text-white">{combatantInfo.is_monster ? '👹' : combatantInfo.is_npc ? '🎭' : '👤'}</div>;
                               })()
                             )}
                           </div>

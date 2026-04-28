@@ -216,6 +216,12 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
     }
   };
 
+  const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
+  const currentImageUrl = currentMapState.imageUrl;
+  const currentTokens = currentMapState.tokens || [];
+  const gridX = currentMapState.gridX || 20;
+  const gridY = currentMapState.gridY || 20;
+
   const monsters = (campaign?.combat_state?.combatants || []).filter((c: any) => c.is_monster);
   const players = (characters || []).map((c: any) => ({
     id: c.id, name: c.name, hp: getHpValue(c.hp), is_monster: false, avatar_url: c.avatar_url, speed: c.details?.speed || "30", active_conditions: c.details?.conditions || c.conditions || []
@@ -224,12 +230,6 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
     id: n.id, name: n.firstname ? `${n.firstname} ${n.name}` : n.name, hp: 1, is_monster: false, is_npc: true, avatar_url: n.image_url, speed: "30", active_conditions: []
   }));
   const allEntities = [...monsters, ...players, ...npcs];
-
-  const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
-  const currentImageUrl = currentMapState.imageUrl;
-  const currentTokens = currentMapState.tokens || [];
-  const gridX = currentMapState.gridX || 20;
-  const gridY = currentMapState.gridY || 20;
 
   useEffect(() => {
     const canvas = canvasRef.current;
