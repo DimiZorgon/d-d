@@ -9,6 +9,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
 import { generateLoot } from "../../../lib/lootEngine";
 import { getConditionFlags } from "../../../lib/conditionEngine";
+import { calculateEffectiveSpeed } from "../../../lib/dndMath";
 
 /**
  * Retourne la classe CSS de taille Tailwind appropriée selon la taille canonique D&D.
@@ -93,25 +94,17 @@ const isTileInAoE = (startX: number, startY: number, x: number, y: number, req: 
 
 const getSpeedInCases = (combatant: any) => {
   if (!combatant) return 6; 
-  let speedStr = "30";
-  if (typeof combatant.speed === 'string' || typeof combatant.speed === 'number') speedStr = String(combatant.speed);
-  else if (combatant.speed?.walk) speedStr = String(combatant.speed.walk);
-  else if (combatant.data?.speed?.walk) speedStr = String(combatant.data.speed.walk);
-  else if (typeof combatant.data?.speed === 'string') speedStr = String(combatant.data.speed);
+  // Extraction de la vitesse de base (30 par défaut)
+  let speedFt = 30;
+  if (typeof combatant.speed === 'number') speedFt = combatant.speed;
+  else if (typeof combatant.speed === 'string') speedFt = parseInt(combatant.speed, 10) || 30;
+  else if (combatant.speed?.walk) speedFt = parseInt(combatant.speed.walk, 10) || 30;
+  else if (combatant.data?.speed?.walk) speedFt = parseInt(combatant.data.speed.walk, 10) || 30;
 
-  const match = speedStr.match(/(\d+)/);
-  let baseCases = 6;
-  if (match) baseCases = Math.max(1, Math.floor(parseInt(match[1], 10) / 5));
-  
-  // Prise en compte des conditions (Entravé, Ralenti, etc.)
   const flags = getConditionFlags(combatant.active_conditions || []);
-  let finalCases = Math.floor(baseCases * flags.speedMultiplier);
+  const effectiveSpeedFt = calculateEffectiveSpeed(speedFt, flags.speedMultiplier);
   
-  // Prise en compte du Dash (Ajoute la vitesse une seconde fois)
-  const hasDashed = (combatant.active_conditions || []).some((c:any) => c.id === "dash" || c.name?.includes("Dash"));
-  if (hasDashed) finalCases += Math.floor(baseCases * flags.speedMultiplier);
-  
-  return finalCases;
+  return Math.floor(effectiveSpeedFt / 5);
 };
 
 const getHpValue = (hpData: any) => {
@@ -128,9 +121,28 @@ const getHpValue = (hpData: any) => {
  * @param props.playerId - Identifiant du joueur pour déterminer la ligne de vue (LoS).
  * @param props.aoeRequest - Entité déclenchant la demande d'action de zone.
  * @param props.setAoeRequest - Met fin ou lance un mode de sélection de zone de sort.
+ * @param props.movementUsed - Mouvement déjà consommé ce tour (en pieds).
+ * @param props.setMovementUsed - Fonction pour mettre à jour le mouvement consommé.
+ * @param props.isMyTurn - Indique si c'est le tour du joueur actuel.
  * @returns Le composant visuel de la carte 2D.
  */
-export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }: { campaign: any, playerId: string, aoeRequest?: any, setAoeRequest?: any }) {
+export default function MapTab({ 
+  campaign, 
+  playerId, 
+  aoeRequest, 
+  setAoeRequest,
+  movementUsed = 0,
+  setMovementUsed,
+  isMyTurn
+}: { 
+  campaign: any, 
+  playerId: string, 
+  aoeRequest?: any, 
+  setAoeRequest?: any,
+  movementUsed?: number,
+  setMovementUsed?: (val: any) => void,
+  isMyTurn?: boolean
+}) {
   const [characters, setCharacters] = useState<any[]>([]);
   const [inspectedEntity, setInspectedEntity] = useState<any | null>(null);
   const [zoomLevel, setZoomLevel] = useState(100);
@@ -237,7 +249,14 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     const existingTokenIndex = currentTokens.findIndex((t: any) => t.id === selectedTokenId);
     let newTokens = [...currentTokens];
     const playerInfo = allEntities.find((c: any) => c.id === selectedTokenId);
-    const maxCases = getSpeedInCases(playerInfo);
+    const totalCases = getSpeedInCases(playerInfo);
+    
+    // Si on est en combat et que c'est notre tour, on limite le mouvement par la réserve restante
+    let allowedDist = totalCases;
+    const isCombatTurn = campaign?.in_combat && isMyTurn && selectedTokenId === playerId;
+    if (isCombatTurn) {
+      allowedDist = Math.max(0, totalCases - Math.floor(movementUsed / 5));
+    }
 
     if (existingTokenIndex >= 0) {
       const existing = newTokens[existingTokenIndex];
@@ -247,11 +266,16 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
       } else {
         const dist = Math.abs(x - existing.x) + Math.abs(y - existing.y);
 
-        if (dist > maxCases) {
-          // alert(`🚫 Déplacement impossible !\nVotre vitesse vous limite à ${maxCases} cases maximum par déplacement (vous avez tenté ${dist} cases).`);
+        if (dist > allowedDist) {
+          // alert(`🚫 Déplacement impossible !\nMouvement restant : ${allowedDist} cases (demandé : ${dist}).`);
           return; 
         }
         newTokens[existingTokenIndex] = { id: selectedTokenId, x, y };
+        
+        // Mise à jour de la réserve de mouvement du joueur
+        if (isCombatTurn && setMovementUsed) {
+          setMovementUsed((prev: number) => prev + dist * 5);
+        }
       }
     } else {
       newTokens.push({ id: selectedTokenId, x, y });
@@ -265,7 +289,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
     updatedFog = updatedFog.filter((fKey: string) => {
       const [fx, fy] = fKey.split('-').map(Number);
       const distToFog = Math.abs(fx - x) + Math.abs(fy - y);
-      return distToFog > maxCases; 
+      return distToFog > totalCases; 
     });
     newlyClearedFog = oldFog.filter(k => !updatedFog.includes(k));
 
@@ -406,7 +430,13 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
 
   const activeTokenOnMap = selectedTokenId ? currentTokens.find((t: any) => t.id === selectedTokenId) : null;
   const activeTokenInfo = selectedTokenId ? allEntities.find((c: any) => c.id === selectedTokenId) : null;
-  const activeMaxCases = activeTokenInfo ? getSpeedInCases(activeTokenInfo) : 0;
+  const totalMaxCases = activeTokenInfo ? getSpeedInCases(activeTokenInfo) : 0;
+  
+  // Calcul du mouvement restant affichable (en cases)
+  let remainingMaxCases = totalMaxCases;
+  if (campaign?.in_combat && isMyTurn && selectedTokenId === playerId) {
+    remainingMaxCases = Math.max(0, totalMaxCases - Math.floor(movementUsed / 5));
+  }
 
   return (
     <div className="bg-stone-900/40 border border-stone-800 rounded-2xl flex flex-col h-full overflow-hidden animate-in fade-in relative backdrop-blur-md shadow-2xl">
@@ -457,7 +487,7 @@ export default function MapTab({ campaign, playerId, aoeRequest, setAoeRequest }
                     let isSelf = false;
                     if (activeTokenOnMap && !isFogged) {
                       const dist = Math.abs(x - activeTokenOnMap.x) + Math.abs(y - activeTokenOnMap.y);
-                      if (dist > 0 && dist <= activeMaxCases) isReachable = true;
+                      if (dist > 0 && dist <= remainingMaxCases) isReachable = true;
                       if (dist === 0) isSelf = true;
                     }
 

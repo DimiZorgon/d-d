@@ -71,6 +71,7 @@ function PlayContent() {
   };
 
   const [hasAttacked, setHasAttacked] = useState(false);
+  const [movementUsed, setMovementUsed] = useState(0);
   const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
   const [aoeRequest, setAoeRequest] = useState<any>(null);
 
@@ -84,7 +85,11 @@ function PlayContent() {
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
 
   useEffect(() => { if (window.innerWidth > 768) setLogsOpen(true); }, []);
-  useEffect(() => { setHasAttacked(false); }, [campaign?.combat_state?.turn_index]);
+
+  useEffect(() => {
+    setHasAttacked(false);
+    setMovementUsed(0);
+  }, [campaign?.combat_state?.turn_index]);
 
   useEffect(() => {
     const initFetch = async () => {
@@ -209,7 +214,6 @@ function PlayContent() {
 
     let nextIndex = (currentIndex + 1) % updatedCombatants.length;
     let safetyCounter = 0;
-    // On enjambe les monstres morts
     while (updatedCombatants[nextIndex]?.is_monster && updatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
       nextIndex = (nextIndex + 1) % updatedCombatants.length;
       safetyCounter++;
@@ -523,7 +527,7 @@ function PlayContent() {
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} forcedCond={globalForcedCond} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} forcedCond={globalForcedCond} movementUsed={movementUsed} setMovementUsed={setMovementUsed} />}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} forcedCond={globalForcedCond} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (

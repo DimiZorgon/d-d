@@ -5,7 +5,7 @@
  */
 import React from "react";
 import { useCharacterStore } from "../../../lib/characterStore";
-import { calculateArmorClass, calculateModifier, calculateDistance, getScaledDamage, extractRangeInCases } from "../../../lib/dndMath";
+import { calculateArmorClass, calculateModifier, calculateDistance, getScaledDamage, extractRangeInCases, calculateEffectiveSpeed, ftToMeters } from "../../../lib/dndMath";
 import { useDiceRoller } from "../DiceProvider";
 import { supabase } from "../../../lib/supabaseClient";
 import { filterActiveConditions, getConditionFlags } from "../../../lib/conditionEngine";
@@ -21,12 +21,12 @@ import SheetDeath from "./sheet/SheetDeath";
 import MapTab from "./MapTab";
 
 export default function CharacterSheetTab(props: any) {
-  const {
-    campaign_id, campaign, id, setSelectedDetail, targetId, isMyTurn,
-    hasAttacked, setHasAttacked, rollCondition, setRollCondition,
-    handleWeaponAttack, triggerLevelUpModal, requestAoETargets,
-    aoeRequest, setAoeRequest, handleEndTurn, forcedCond
-  } = props;
+  const { campaign_id, campaign, id, setSelectedDetail, targetId, isMyTurn,
+  hasAttacked, setHasAttacked, rollCondition, setRollCondition,
+  handleWeaponAttack, triggerLevelUpModal, requestAoETargets,
+  aoeRequest, setAoeRequest, handleEndTurn, forcedCond,
+  movementUsed = 0, setMovementUsed,
+} = props;
 
   const characterStore = useCharacterStore();
   const { hp, stats, inventory, conditions, name } = characterStore;
@@ -35,6 +35,10 @@ export default function CharacterSheetTab(props: any) {
   const currentRound = campaign?.combat_state?.round || 1;
   const activeConditions = filterActiveConditions(conditions || [], currentRound);
   const condFlags = getConditionFlags(activeConditions);
+  const baseSpeedFt: number = characterStore.details?.speed || 30;
+  const effectiveSpeedFt = calculateEffectiveSpeed(baseSpeedFt, condFlags.speedMultiplier);
+  const remainingMovementFt = Math.max(0, effectiveSpeedFt - movementUsed);
+  const isProne = activeConditions.some((c: any) => c.id === 'prone');
 
   // Calcul de la distance avec la cible
   const myToken = campaign?.map_state?.tokens?.find((t:any) => t.id === id);
@@ -43,11 +47,23 @@ export default function CharacterSheetTab(props: any) {
 
   const handleDash = async () => {
     setHasAttacked(true);
-    const newCond = { id: "dash", name: "Dash (Vitesse x2)", startRound: currentRound, durationRounds: 1 };
+    const newCond = { id: "dashing", name: "Fonçant", startRound: currentRound, durationRounds: 1 }; // ✅ id corrigé
     const updatedConds = [...activeConditions, newCond];
     characterStore.setState({ conditions: updatedConds });
     await supabase.from('characters').update({ details: { ...characterStore.details, conditions: updatedConds } }).eq('id', id);
-    await supabase.from('campaign_logs').insert({ campaign_id, message: `💨 ${name} utilise l'action Se Précipiter (Dash) !` });
+    await supabase.from('campaign_logs').insert({ campaign_id, message: `💨 ${name} se précipite (Dash) ! Mouvement doublé ce tour.` });
+  };
+  const handleStandUp = async () => {
+    const standCost = Math.floor(baseSpeedFt / 2);
+    if (movementUsed + standCost > effectiveSpeedFt) {
+      alert(`Se relever coûte ${standCost} ft. Mouvement insuffisant !`);
+      return;
+    }
+    const updatedConds = (characterStore.conditions || []).filter((c: any) => c.id !== 'prone');
+    characterStore.setState({ conditions: updatedConds });
+    setMovementUsed((prev: number) => prev + standCost);
+    await supabase.from('characters').update({ details: { ...characterStore.details, conditions: updatedConds } }).eq('id', id);
+    await supabase.from('campaign_logs').insert({ campaign_id, message: `🧍 ${name} se relève (coût : ${standCost} ft).` });
   };
 
   if (hp?.current <= 0) {
@@ -76,6 +92,15 @@ export default function CharacterSheetTab(props: any) {
           <span className="text-xl">💨</span> SE PRÉCIPITER (DASH)
         </button>
       )}
+      {campaign?.in_combat && isMyTurn && isProne && handleStandUp && (
+        <button
+          onClick={handleStandUp}
+          className="w-full bg-stone-800 border-2 border-stone-700 hover:bg-stone-700 text-amber-50 font-black py-3 rounded-lg shadow-lg mb-6 transition-all active:scale-95 flex items-center justify-center gap-2"
+        >
+          <span className="text-xl">🧍</span>
+          SE RELEVER <span className="text-stone-400 text-xs font-normal ml-1">(coûte {ftToMeters(Math.floor(baseSpeedFt / 2))} de mouvement)</span>
+        </button>
+      )}
 
       <div className="grid grid-cols-3 gap-4 mb-8">
         <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 text-center shadow-inner">
@@ -95,9 +120,19 @@ export default function CharacterSheetTab(props: any) {
         </div>
         <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 text-center shadow-inner">
           <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">Vitesse</span>
-          <p className="text-3xl font-black text-amber-100 mt-1">
-            {characterStore.details?.speed || 30} <span className="text-sm text-stone-500">ft</span>
+          <p className={`text-3xl font-black mt-1 ${condFlags.speedMultiplier === 0 ? 'text-red-500' : condFlags.speedMultiplier > 1 ? 'text-green-400' : 'text-amber-100'}`}>
+            {ftToMeters(effectiveSpeedFt)}
           </p>
+          {campaign?.in_combat && isMyTurn && (
+            <p className="text-[9px] font-mono mt-1 text-stone-500">
+              Restant : <span className={remainingMovementFt === 0 ? 'text-red-500 font-black' : 'text-stone-300'}>{ftToMeters(remainingMovementFt)}</span>
+            </p>
+          )}
+          {condFlags.speedMultiplier !== 1 && (
+            <p className="text-[8px] mt-0.5 text-stone-600 italic">
+              {condFlags.speedMultiplier === 0 ? '🚫 Bloqué' : condFlags.speedMultiplier > 1 ? `✕${condFlags.speedMultiplier}` : `÷${1 / condFlags.speedMultiplier}`}
+            </p>
+          )}
         </div>
       </div>
 
@@ -157,7 +192,15 @@ export default function CharacterSheetTab(props: any) {
 
       {campaign?.id && (
         <div className="h-[500px] md:h-[600px] mb-8 relative rounded-xl overflow-hidden border border-stone-800 shadow-xl">
-          <MapTab campaign={campaign} playerId={id || ""} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />
+          <MapTab 
+            campaign={campaign} 
+            playerId={id || ""} 
+            aoeRequest={aoeRequest} 
+            setAoeRequest={setAoeRequest} 
+            movementUsed={movementUsed} 
+            setMovementUsed={setMovementUsed}
+            isMyTurn={isMyTurn}
+          />
         </div>
       )}
 

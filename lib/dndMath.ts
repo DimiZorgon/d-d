@@ -168,3 +168,25 @@ export function getScaledHealing(spell: any, charLevel: number, slotLevel: numbe
   }
   return null;
 }
+
+/**
+ * Calcule la vitesse effective en pieds en appliquant le multiplicateur de conditions.
+ * @param baseSpeedFt - Vitesse de base en pieds (ex: 30).
+ * @param speedMultiplier - Multiplicateur issu de conditionEngine (1, 0.5, 2, 0...).
+ * @returns Vitesse effective en pieds.
+ */
+export function calculateEffectiveSpeed(baseSpeedFt: number, speedMultiplier: number): number {
+  return Math.floor(baseSpeedFt * speedMultiplier);
+}
+
+/**
+ * Convertit des pieds en mètres (arrondi au demi-mètre le plus proche).
+ * @param ft - Distance en pieds.
+ * @returns Distance en mètres (1 case = 5ft = 1.5m).
+ */
+export function ftToMeters(ft: number): string {
+  const m = ft * 0.3;
+  // Arrondi au 0.5 le plus proche pour coller aux valeurs D&D
+  const rounded = Math.round(m * 2) / 2;
+  return rounded % 1 === 0 ? `${rounded}m` : `${rounded}m`;
+}

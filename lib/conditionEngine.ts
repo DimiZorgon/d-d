@@ -251,7 +251,7 @@ export const CONDITIONS_DB: Record<string, ConditionDefinition> = {
   "dashing": {
     id: "dashing", name: "Fonçant", icon: "🏃", duration: 1,
     description: "La créature a utilisé l'action Foncer pour doubler son mouvement.",
-    effects: {}
+    effects: { speedMultiplier: 2 }
   },
   "disengaged": {
     id: "disengaged", name: "Désengagé", icon: "🦘", duration: 1,
@@ -497,11 +497,11 @@ export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags
     if (e.immunity) flags.immunities.push(...e.immunity);
     if (e.acBonus !== undefined) flags.acBonus += e.acBonus;
     if (e.rollBonusDice) flags.rollBonusDice.push(e.rollBonusDice);
-    if (e.speedMultiplier !== undefined) flags.speedMultiplier = Math.min(flags.speedMultiplier, e.speedMultiplier);
+    if (e.speedMultiplier !== undefined) flags.speedMultiplier *= e.speedMultiplier;
 
     if (cond.id === 'exhaustion') {
       const lvl = cond.level || 1;
-      if (lvl >= 2) flags.speedMultiplier = Math.min(flags.speedMultiplier, 0.5);
+      if (lvl >= 2) flags.speedMultiplier *= 0.5;
       if (lvl >= 5) flags.speedMultiplier = 0;
     }
   });

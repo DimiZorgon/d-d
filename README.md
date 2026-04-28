@@ -16,7 +16,7 @@ D&D 5e VTT Companion est une Table Virtuelle (Virtual Tabletop) complète et mod
 
 ### 🗺️ Plateau Tactique Interactif (Canvas & WebSockets)
 - **Brouillard de Guerre Fluide (Canvas Masking) :** Le MD peut masquer ou révéler la carte avec un outil pinceau. Le brouillard utilise des fusions graphiques (destination-out) pour un rendu professionnel et organique, sans blocs rigides. L'auto-révélation dissipe le brouillard au passage des joueurs.
-- **Déplacement & Portée :** Déplacement des jetons en temps réel. Le système calcule la portée de déplacement maximale en fonction de la vitesse (ex: 30 ft) et gère l'action *Se Précipiter (Dash)*.
+- **Déplacement & Portée :** Déplacement des jetons en temps réel. Le système applique désormais une gestion stricte de la réserve de mouvement par tour (Vitesse de base + Dash), gère le fractionnement du mouvement, et calcule automatiquement le coût pour se relever (½ vitesse).
 - **Ciblage de Zone (AoE Templates) :** Lorsqu'un joueur ou un monstre lance un sort de zone (Boule de Feu, Cône de Froid, Souffle de Dragon), un gabarit rouge translucide suit la souris pour cibler mathématiquement toutes les entités dans la zone d'impact.
 - **Ping Système :** Maintenez `Shift + Clic` pour créer une impulsion visuelle (Ping) sur la carte, visible instantanément par tous les joueurs.
 - **Outil de Mesure Dynamique (Règle) :** Maintenez `Alt + Clic` pour mesurer instantanément les distances sur la carte. Affiche une ligne pointillée et une étiquette de distance fluide (méthode de Chebyshev : 1 case = 1.5m).
