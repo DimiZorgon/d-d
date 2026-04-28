@@ -141,17 +141,23 @@ export default function SheetResources({
     } else if (res.id === "lay_on_hands") {
       if (targetId) {
         if (targetId === id) {
+          const curHp = typeof hp === 'object' ? (hp.current || 0) : (hp || 0);
+          const maxHp = typeof hp === 'object' ? (hp.max || curHp) : (curHp || 10);
+          const newHp = Math.min(maxHp, curHp + points);
           characterStore.heal(points);
-          const newHp = Math.min(hp.max, (hp.current || 0) + points);
-          await supabase.from('characters').update({ hp: { ...hp, current: newHp } }).eq('id', id);
-          logAddon = `\n💖 **Imposition des mains** : Soigne **${points} PV** sur lui-même !`;
+          await supabase.from('characters').update({ hp: { max: maxHp, current: newHp } }).eq('id', id);
+          logAddon = `\n💖 **Imposition des mains** : +**${points} PV** (${curHp} → **${newHp}/${maxHp}**).`;
         } else {
-          const { data } = await supabase.from('characters').select('hp').eq('id', targetId).single();
+          const { data } = await supabase.from('characters').select('hp, name').eq('id', targetId).single();
           if (data) {
-            const newHp = Math.min(data.hp.max, data.hp.current + points);
-            await supabase.from('characters').update({ hp: { ...data.hp, current: newHp } }).eq('id', targetId);
+            const curHp = typeof data.hp === 'object' ? (data.hp.current || 0) : (data.hp || 0);
+            const maxHp = typeof data.hp === 'object' ? (data.hp.max || curHp) : (data.hp || curHp);
+            const newHp = Math.min(maxHp, curHp + points);
+            await supabase.from('characters').update({ hp: { max: maxHp, current: newHp } }).eq('id', targetId);
+            logAddon = `\n💖 **Imposition des mains** : +**${points} PV** sur une cible (${curHp} → **${newHp}/${maxHp}**).`;
+          } else {
+            logAddon = `\n💖 **Imposition des mains** : Dépense **${points} points** pour soigner une cible !`;
           }
-          logAddon = `\n💖 **Imposition des mains** : Dépense **${points} points** pour soigner une cible !`;
         }
       }
     } else if (res.id === "bardic_inspiration") {
@@ -279,12 +285,14 @@ export default function SheetResources({
     if (normalizedId === "second_wind") {
       const rollVal = await roll3DDice("1d10");
       const healAmount = rollVal + level;
+      const curHp = typeof hp === 'object' ? (hp.current || 0) : (hp || 0);
+      const maxHp = typeof hp === 'object' ? (hp.max || curHp) : (curHp || 10);
+      const newHp = Math.min(maxHp, curHp + healAmount);
       characterStore.heal(healAmount);
       if (id) {
-        const newHp = Math.min(hp.max, (hp.current || 0) + healAmount);
-        await supabase.from('characters').update({ hp: { ...hp, current: newHp } }).eq('id', id);
+        await supabase.from('characters').update({ hp: { max: maxHp, current: newHp } }).eq('id', id);
       }
-      customActionLog = `\n💖 **Second Souffle** : 1d10 (${rollVal}) + ${level} = **${healAmount} PV** récupérés !`;
+      customActionLog = `\n💖 **Second Souffle** : 1d10 (${rollVal}) + ${level} = **${healAmount} PV** récupérés (${curHp} → **${newHp}/${maxHp}**) !`;
     } else if (normalizedId === "action_surge") {
       if (setHasAttacked) setHasAttacked(false);
       customActionLog = `\n🔥 **Sursaut d'action** : Action supplémentaire gagnée ce tour !`;

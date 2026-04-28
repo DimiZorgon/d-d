@@ -382,7 +382,11 @@ function PlayContent() {
 
         if (!tgt.is_monster) {
           await supabase.from('characters').select('hp').eq('id', tgt.id).single().then(async ({ data }) => {
-            if (data) await supabase.from('characters').update({ hp: { ...data.hp, current: Math.max(0, data.hp.current - damage) } }).eq('id', tgt.id);
+            if (data) {
+              const curHp = typeof data.hp === 'object' ? (data.hp.current || 0) : (data.hp || 0);
+              const maxHp = typeof data.hp === 'object' ? (data.hp.max || curHp) : (data.hp || curHp);
+              await supabase.from('characters').update({ hp: { max: maxHp, current: Math.max(0, curHp - damage) } }).eq('id', tgt.id);
+            }
           });
         }
       } else {
@@ -400,8 +404,9 @@ function PlayContent() {
       await supabase.from('characters').update({ xp: newXp }).eq('id', id);
     }
 
-    const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
-    if (aliveMonsters.length === 0 && campaign?.in_combat) {
+    // Fin de combat : seulement si TOUS les monstres VISIBLES (non cachés) sont à 0 PV
+    const aliveVisibleMonsters = updatedCombatants.filter((c: any) => c.is_monster && !c.is_hidden && c.hp > 0);
+    if (aliveVisibleMonsters.length === 0 && campaign?.in_combat) {
       logMsg += `\n🏆 Victoire ! FIN DU COMBAT.`;
       await supabase.from('campaigns').update({
         combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants },
@@ -429,7 +434,12 @@ function PlayContent() {
 
     let nextIndex = (campaign.combat_state.turn_index + 1) % finalUpdatedCombatants.length;
     let safetyCounter = 0;
-    while (finalUpdatedCombatants[nextIndex]?.is_monster && finalUpdatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < finalUpdatedCombatants.length) {
+    // On skippe les monstres morts ET les monstres cachés (exactement comme le DM)
+    while (
+      finalUpdatedCombatants[nextIndex]?.is_monster &&
+      (finalUpdatedCombatants[nextIndex]?.hp <= 0 || finalUpdatedCombatants[nextIndex]?.is_hidden) &&
+      safetyCounter < finalUpdatedCombatants.length
+    ) {
       nextIndex = (nextIndex + 1) % finalUpdatedCombatants.length;
       safetyCounter++;
     }

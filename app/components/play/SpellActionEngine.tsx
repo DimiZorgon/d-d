@@ -259,11 +259,9 @@ const isHealingSpell = !spellData.damage && (
           damageToApply = applyResistances(rawDmg, damageType, t);
           targetLog += `💥 **${damageToApply}** dégâts ${damageType || ''}. `;
           
-          if (typeof t.hp === 'object') {
-            t.hp = { ...t.hp, current: Math.max(0, t.hp.current - damageToApply) };
-          } else {
-            t.hp = Math.max(0, t.hp - damageToApply);
-          }
+          const curHp = typeof t.hp === 'object' ? (t.hp.current || 0) : (t.hp || 0);
+          const maxHp = typeof t.hp === 'object' ? (t.hp.max || curHp) : (t.max_hp || curHp);
+          t.hp = { max: maxHp, current: Math.max(0, curHp - damageToApply) };
         }
       } else if (spellData.heal_at_slot_level || spellData.heal_at_character_level) {
         // Soin structuré SRD (ex: Cure Wounds, Healing Word...)
@@ -284,10 +282,10 @@ const isHealingSpell = !spellData.damage && (
             targetLog += `💚 ${spell.name} : 🎲 ${diceCount}d${face} (${rolled}) + ${flatBonus} = **${healAmount} PV** soignés. `;
           }
 
-          const currentHp = typeof t.hp === 'object' ? t.hp.current : (t.hp || 0);
-          const maxHp = typeof t.hp === 'object' ? t.hp.max : (t.max_hp || 999);
+          const currentHp = typeof t.hp === 'object' ? (t.hp.current || 0) : (t.hp || 0);
+          const maxHp = typeof t.hp === 'object' ? (t.hp.max || currentHp) : (t.max_hp || currentHp || 999);
           const newHpVal = Math.min(maxHp, currentHp + healAmount);
-          t.hp = typeof t.hp === 'object' ? { ...t.hp, current: newHpVal } : newHpVal;
+          t.hp = { max: maxHp, current: newHpVal };
 
           // Mise à jour du store local si le caster se soigne lui-même
           if (t.id === caster.id && onSelfHeal) onSelfHeal(healAmount);
@@ -306,10 +304,10 @@ const isHealingSpell = !spellData.damage && (
         }
         targetLog += `💚 ${spell.name} : 🎲 ${dmgMatch ? `${dmgMatch[1]}d${dmgMatch[2]} (${rolled})` : '—'} + ${spellMod} = **${healAmount} PV** soignés. `;
 
-        const currentHp = typeof t.hp === 'object' ? t.hp.current : (t.hp || 0);
-        const maxHp = typeof t.hp === 'object' ? t.hp.max : (t.max_hp || 999);
+        const currentHp = typeof t.hp === 'object' ? (t.hp.current || 0) : (t.hp || 0);
+        const maxHp = typeof t.hp === 'object' ? (t.hp.max || currentHp) : (t.max_hp || currentHp || 999);
         const newHpVal = Math.min(maxHp, currentHp + healAmount);
-        t.hp = typeof t.hp === 'object' ? { ...t.hp, current: newHpVal } : newHpVal;
+        t.hp = { max: maxHp, current: newHpVal };
 
         if (t.id === caster.id && onSelfHeal) onSelfHeal(healAmount);
 
@@ -401,15 +399,30 @@ const isHealingSpell = !spellData.damage && (
   }
 
   // === PERSISTANCE HP DES JOUEURS DANS LA TABLE CHARACTERS ===
-for (const combatant of updatedCombatants) {
-  if (!combatant.is_monster && combatant.hp) {
-    // Le combatant joueur a un id qui correspond à characters.id
-    await supabase
-      .from('characters')
-      .update({ hp: combatant.hp })
-      .eq('id', combatant.id);
+  for (const combatant of updatedCombatants) {
+    if (!combatant.is_monster) {
+      // On relit les HP depuis la table pour garantir la structure { max, current }
+      const { data: dbChar } = await supabase.from('characters').select('hp').eq('id', combatant.id).single();
+      const stored = dbChar?.hp;
+      const prevCurrent = typeof stored === 'object' && stored !== null ? (stored.current ?? 0) : (stored ?? 0);
+      const storedMax = typeof stored === 'object' && stored !== null ? (stored.max ?? prevCurrent) : prevCurrent;
+
+      const newCurrent = typeof combatant.hp === 'object' ? (combatant.hp.current ?? prevCurrent) : (combatant.hp ?? prevCurrent);
+      const newMax = typeof combatant.hp === 'object' ? (combatant.hp.max ?? storedMax) : storedMax;
+      const hpToWrite = { max: newMax, current: Math.max(0, Math.min(newMax, newCurrent)) };
+
+      await supabase.from('characters').update({ hp: hpToWrite }).eq('id', combatant.id);
+
+      // Log si les PV ont changé
+      if (hpToWrite.current !== prevCurrent) {
+        const delta = hpToWrite.current - prevCurrent;
+        const icon = delta > 0 ? '💚' : '💥';
+        const label = delta > 0 ? `+${delta} PV soignés` : `${delta} PV perdus`;
+        const healMsg = `${icon} **${combatant.name}** : ${prevCurrent} → **${hpToWrite.current}/${hpToWrite.max}** PV (${label})`;
+        await supabase.from('campaign_logs').insert({ campaign_id, message: healMsg });
+      }
+    }
   }
-}
 
   // 4. Gestion de la concentration du lanceur
   if (spellData.concentration) {
@@ -427,21 +440,27 @@ for (const combatant of updatedCombatants) {
   }
 
   // 5. Mise à jour finale
-  const aliveMonsters = updatedCombatants.filter((c: any) => c.is_monster && c.hp > 0);
+  // Fin de combat : seulement si TOUS les monstres VISIBLES (non cachés) sont à 0 PV
+  const aliveVisibleMonsters = updatedCombatants.filter((c: any) => c.is_monster && !c.is_hidden && c.hp > 0);
   let nextTurnIndex = campaign.combat_state.turn_index;
   let endTurnLog = "";
 
-  if (aliveMonsters.length === 0) {
+  if (aliveVisibleMonsters.length === 0) {
     endTurnLog = `🏆 **Victoire ! FIN DU COMBAT.**`;
     await supabase.from('campaigns').update({
       combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants },
       in_combat: false
     }).eq('id', campaign_id);
   } else {
-    // Passage au tour suivant auto
+    // Passage au tour suivant auto — on skippe les monstres morts ET cachés
     nextTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
     let safety = 0;
-    while (updatedCombatants[nextTurnIndex]?.is_monster && updatedCombatants[nextTurnIndex]?.hp <= 0 && safety < updatedCombatants.length) {
+    while (
+      updatedCombatants[nextTurnIndex] &&
+      updatedCombatants[nextTurnIndex].is_monster &&
+      (updatedCombatants[nextTurnIndex].hp <= 0 || updatedCombatants[nextTurnIndex].is_hidden) &&
+      safety < updatedCombatants.length
+    ) {
       nextTurnIndex = (nextTurnIndex + 1) % updatedCombatants.length;
       safety++;
     }

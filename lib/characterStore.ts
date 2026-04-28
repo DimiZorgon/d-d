@@ -95,7 +95,10 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   loadCharacter: (data: any) => set((state) => {
     const ds = data.death_saves !== undefined ? data.death_saves : data.deathSaves !== undefined ? data.deathSaves : state.deathSaves;
     const cond = data.details?.conditions !== undefined ? data.details.conditions : data.conditions !== undefined ? data.conditions : state.conditions;
-    const newHp = data.hp !== undefined ? data.hp : state.hp;
+    let newHp = data.hp !== undefined ? data.hp : state.hp;
+    if (typeof newHp === 'number') {
+      newHp = { max: newHp, current: newHp };
+    }
     const newHitDice = data.hit_dice !== undefined ? data.hit_dice : data.hitDice !== undefined ? data.hitDice : state.hitDice;
     const newLevel = data.level !== undefined ? data.level : state.level;
     const newClass = data.class !== undefined ? data.class : state.class;
@@ -243,6 +246,9 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const newResources = state.resources.map(r => r.recharge === 'short' ? { ...r, current: r.max } : r);
     set({ hp: newHp, hitDice: newHitDice, spellSlots: newSlots, deathSaves: { successes: 0, failures: 0 }, resources: newResources });
     if (state.id) await supabase.from('characters').update({ hp: newHp, hit_dice: newHitDice, spell_slots: newSlots, death_saves: { successes: 0, failures: 0 }, resources: newResources }).eq('id', state.id);
+    if (state.campaign_id && healedAmount > 0) {
+      await supabase.from('campaign_logs').insert({ campaign_id: state.campaign_id, message: `🛌 **${state.name}** prend un repos court : +**${healedAmount} PV** soignés (${state.hp.current} → ${newHp.current}/${newHp.max}).` });
+    }
   },
   
   longRest: async () => {
@@ -254,6 +260,9 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const newResources = state.resources.map(r => ({ ...r, current: r.max }));
     set({ hp: newHp, hitDice: newHitDice, spellSlots: restoredSlots, deathSaves: { successes: 0, failures: 0 }, resources: newResources });
     if (state.id) await supabase.from('characters').update({ hp: newHp, hit_dice: newHitDice, spell_slots: restoredSlots, death_saves: { successes: 0, failures: 0 }, resources: newResources }).eq('id', state.id);
+    if (state.campaign_id) {
+      await supabase.from('campaign_logs').insert({ campaign_id: state.campaign_id, message: `🌙 **${state.name}** prend un repos long : PV restaurés à **${newHp.current}/${newHp.max}**.` });
+    }
   },
 
   castSpell: async (spell, slotLevel) => {

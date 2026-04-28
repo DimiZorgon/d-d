@@ -224,7 +224,9 @@ function DMDashboardContent() {
     if (combatant && !combatant.is_monster) {
          const char = characters.find(c => c.id === combatantId);
          if (char) {
-             const charHp = typeof char.hp === 'object' ? { ...char.hp, current: Math.max(0, newHp) } : Math.max(0, newHp);
+             const curHp = typeof char.hp === 'object' ? (char.hp.current || 0) : (char.hp || 0);
+             const maxHp = typeof char.hp === 'object' ? (char.hp.max || curHp) : (char.hp || curHp);
+             const charHp = { max: maxHp, current: Math.max(0, newHp) };
              await supabase.from("characters").update({ hp: charHp }).eq("id", combatantId);
          }
     }
@@ -301,8 +303,12 @@ function DMDashboardContent() {
     let nextIdx = (currentIdx + 1) % combatants.length;
     let safetyCounter = 0;
     
-    // On enjambe les monstres morts
-    while (combatants[nextIdx]?.is_monster && combatants[nextIdx]?.hp <= 0 && safetyCounter < combatants.length) {
+    // On enjambe les monstres morts ET les monstres cachés (ils jouent en coulisses, pas en public)
+    while (
+      combatants[nextIdx]?.is_monster &&
+      (combatants[nextIdx]?.hp <= 0 || combatants[nextIdx]?.is_hidden) &&
+      safetyCounter < combatants.length
+    ) {
       nextIdx = (nextIdx + 1) % combatants.length;
       safetyCounter++;
     }
@@ -341,7 +347,11 @@ function DMDashboardContent() {
       });
       if (!nextCombatant.is_monster) {
         const { data: charData } = await supabase.from("characters").select("hp").eq("id", nextCombatant.id).single();
-        if (charData) await supabase.from("characters").update({ hp: { ...charData.hp, current: Math.max(0, charData.hp.current - totalDmg) } }).eq("id", nextCombatant.id);
+        if (charData) {
+          const curHp = typeof charData.hp === 'object' ? (charData.hp.current || 0) : (charData.hp || 0);
+          const maxHp = typeof charData.hp === 'object' ? (charData.hp.max || curHp) : (charData.hp || curHp);
+          await supabase.from("characters").update({ hp: { max: maxHp, current: Math.max(0, curHp - totalDmg) } }).eq("id", nextCombatant.id);
+        }
       }
     }
 
@@ -607,10 +617,18 @@ function DMDashboardContent() {
       const { finalDamage, currentLog, updatedTgt } = await executeAutoSave(action.desc || "", target, totalDmg, isAoE, d20_save, undefined, monster.id);
       totalDmg = finalDamage;
       logMsg += currentLog;
-      
-      const curHp = typeof updatedTgt.hp === 'object' ? updatedTgt.hp.current : (updatedTgt.hp || 0);
+
+      // Lecture des HP depuis la table characters : format { max, current }
+      const { data: charHpData } = await supabase.from("characters").select("hp").eq("id", updatedTgt.id).single();
+      const storedHp = charHpData?.hp;
+      const curHp = typeof storedHp === 'object' && storedHp !== null ? (storedHp.current ?? 0) : (storedHp ?? 0);
+      const maxHp = typeof storedHp === 'object' && storedHp !== null ? (storedHp.max ?? curHp) : curHp;
       const newHp = Math.max(0, curHp - totalDmg);
-      const hpToSave = typeof updatedTgt.hp === 'object' ? { ...updatedTgt.hp, current: newHp } : newHp;
+      const hpToSave = { max: maxHp, current: newHp };
+
+      if (totalDmg > 0) {
+        logMsg += `\n❤️ **${updatedTgt.name}** : ${curHp} → **${newHp}** PV (${curHp}/${maxHp} - ${totalDmg} dégâts)`;
+      }
 
       const { error } = await supabase
         .from("characters")

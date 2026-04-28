@@ -70,7 +70,7 @@ async function executeBeastAttack({
       const newHp = Math.max(0, currentHp - totalDmg);
       return {
         ...c,
-        hp: typeof c.hp === 'object' ? { ...c.hp, current: newHp } : newHp,
+        hp: { max: maxHp, current: newHp },
       };
     });
 
