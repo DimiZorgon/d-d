@@ -11,6 +11,8 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
   const [showCreator, setShowCreator] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isMapExplorerOpen, setIsMapExplorerOpen] = useState(false);
+  const [speakingAs, setSpeakingAs] = useState<string | null>(null);
+  const [npcMessage, setNpcMessage] = useState("");
 
   const [npcForm, setNpcForm] = useState({
     name: "",
@@ -62,6 +64,15 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
     if (!error) {
       setCampaign({ ...campaign, npcs: updatedNpcs });
     }
+  };
+
+  const handleSpeakAsNPC = async (npc: any) => {
+    if (!npcMessage.trim()) return;
+    const fullName = npc.firstname ? `${npc.firstname} ${npc.name}` : npc.name;
+    const msg = `🎭 **${fullName}** dit : "${npcMessage.trim()}"`;
+    await supabase.from('campaign_logs').insert({ campaign_id: id, message: msg });
+    setSpeakingAs(null);
+    setNpcMessage("");
   };
 
   const resetForm = () => {
@@ -263,9 +274,39 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
 
                     {npc.utility && (
                       <div className="bg-red-950/20 p-3 rounded border border-red-900/30">
-                        <span className="text-[10px] text-red-800 uppercase font-bold mb-1 block">Secret MD</span>
+                        <span className="text-[10px] text-red-800 uppercase font-bold mb-1 block">Info supplémentaires (md)</span>
                         <p className="text-sm text-red-200/80">{npc.utility}</p>
                       </div>
+                    )}
+                  </div>
+
+                  <div className="mt-2 pt-4 border-t border-stone-800/50">
+                    {speakingAs === npc.id ? (
+                      <div className="flex flex-col gap-2">
+                        <textarea 
+                          value={npcMessage}
+                          onChange={e => setNpcMessage(e.target.value)}
+                          placeholder={`Parler en tant que ${npc.firstname || npc.name}...`}
+                          className="w-full bg-stone-950 border border-emerald-900/50 text-emerald-100 p-2 text-sm rounded focus:outline-none focus:border-emerald-700 resize-none shadow-inner"
+                          rows={2}
+                          autoFocus
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSpeakAsNPC(npc);
+                            }
+                          }}
+                        />
+                        <div className="flex justify-end gap-2 items-center">
+                          <span className="text-[10px] text-stone-500 mr-auto italic">Entrée pour envoyer</span>
+                          <button onClick={() => { setSpeakingAs(null); setNpcMessage(""); }} className="text-xs text-stone-500 hover:text-stone-300 transition-colors">Annuler</button>
+                          <button onClick={() => handleSpeakAsNPC(npc)} className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 text-xs font-bold px-3 py-1.5 rounded transition-colors shadow-lg border border-emerald-800">Envoyer</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button onClick={() => { setSpeakingAs(npc.id); setNpcMessage(""); }} className="w-full bg-stone-950 border border-stone-800 hover:border-emerald-900/50 hover:bg-emerald-950/20 text-stone-500 hover:text-emerald-500 text-xs font-bold py-2 rounded transition-all flex justify-center items-center gap-2 shadow-inner">
+                        <span>💬</span> Parler à travers ce PNJ
+                      </button>
                     )}
                   </div>
 
