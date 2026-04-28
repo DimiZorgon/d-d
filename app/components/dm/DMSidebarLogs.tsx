@@ -172,7 +172,6 @@ function DMCombatCard({
           : "bg-stone-950/80 border-stone-800"
         }`}
     >
-
       {/* Header */}
       <div
         className={`flex items-center gap-2 px-3 py-2 border-b ${isLatest ? "border-red-700 bg-red-950/40" : "border-stone-800 bg-stone-900/60"
@@ -202,7 +201,6 @@ function DMCombatCard({
             const colonIdx = cleaned.indexOf(":");
             let targetPart = colonIdx > -1 ? cleaned.slice(0, colonIdx) : "";
             let detailPart = colonIdx > -1 ? cleaned.slice(colonIdx + 1).trim() : cleaned;
-
             targetPart = stripMarkdown(targetPart);
 
             return (
@@ -215,19 +213,23 @@ function DMCombatCard({
                 <div className="text-[11px] leading-relaxed font-mono text-stone-200">
                   <RichLine text={detailPart} />
                 </div>
-                {/* Sous-lignes multiattaque */}
-                {i === 0 && subLines.length > 0 &&
-                  subLines.map((sub: string, j: number) => (
-                    <div
-                      key={j}
-                      className="text-[10px] leading-relaxed font-mono pl-3 border-l-2 border-stone-700 text-stone-400 mt-1"
-                    >
-                      <RichLine text={String(sub || "").replace(/^-\s*/, "")} dim />
-                    </div>
-                  ))}
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* ✅ FIX : Sous-lignes multiattaque affichées APRÈS toutes les cibles */}
+      {targets.length > 0 && subLines.length > 0 && (
+        <div className="flex flex-col gap-0.5 px-3 py-2 border-t border-stone-700/30 bg-black/10">
+          {subLines.map((sub: string, j: number) => (
+            <div
+              key={j}
+              className="text-[10px] leading-relaxed font-mono pl-2 border-l-2 border-stone-700 text-stone-400"
+            >
+              <RichLine text={String(sub || "").replace(/^-\s*/, "")} dim />
+            </div>
+          ))}
         </div>
       )}
 
@@ -241,7 +243,6 @@ function DMCombatCard({
           ))}
         </div>
       )}
-
     </div>
   );
 }

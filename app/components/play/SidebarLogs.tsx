@@ -131,6 +131,33 @@ function PlayerCombatCard({
           ))}
         </div>
       )}
+
+      {/* ✅ FIX : Coups supplémentaires de multiattaque (subLines) — version simplifiée joueur */}
+      {(log as any).subLines.length > 0 && (
+        <div className="flex flex-col gap-1 pl-1">
+          {(log as any).subLines.map((sub: string, idx: number) => {
+            const dmg = extractDamage(sub);
+            const isMiss = /raté/i.test(sub);
+            const isCrit = /critique/i.test(sub);
+            // On n'affiche que les lignes avec un résultat concret
+            if (!dmg && !isMiss) return null;
+            return (
+              <div
+                key={idx}
+                className="flex items-baseline gap-1.5 text-[10px] leading-relaxed pl-1 border-l border-stone-700 ml-1"
+              >
+                {isMiss ? (
+                  <span className="text-stone-500 italic">🛡️ Raté</span>
+                ) : (
+                  <span className={`font-black ${isCrit ? "text-orange-400" : "text-red-400"}`}>
+                    {isCrit ? "🎯 CRITIQUE" : "🩸"} {dmg} dégâts
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

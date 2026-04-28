@@ -89,6 +89,13 @@ export function isDeath(text: string): boolean {
 }
 
 export function extractDamage(text: string): number | null {
+  // format bold markdown généré par SpellActionEngine → 💥 **7** dégâts
+  const boldBombMatch = text.match(/💥\s*\*\*(\d+)\*\*/);
+  if (boldBombMatch) return parseInt(boldBombMatch[1]);
+  const boldDegatsMatch = text.match(/\*\*(\d+)\*\*\s*(?:dégâts|dmg)/i);
+  if (boldDegatsMatch) return parseInt(boldDegatsMatch[1]);
+
+  // patterns existants inchangés
   const degatsMatch = text.match(/(\d+)\s*(?:dégâts|dmg)/i);
   if (degatsMatch) return parseInt(degatsMatch[1]);
   const arrowMatch = text.match(/->\s*(\d+)\s*\)/);
