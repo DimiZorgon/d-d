@@ -122,9 +122,6 @@ const getSpeedInCases = (combatant: any) => {
   const flags = getConditionFlags(combatant.active_conditions || []);
   let finalCases = Math.floor(baseCases * flags.speedMultiplier);
   
-  const hasDashed = (combatant.active_conditions || []).some((c:any) => c.id === "dash" || c.name?.includes("Dash"));
-  if (hasDashed) finalCases += Math.floor(baseCases * flags.speedMultiplier);
-  
   return finalCases;
 };
 

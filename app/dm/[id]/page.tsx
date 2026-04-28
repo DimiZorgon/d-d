@@ -915,7 +915,7 @@ function DMDashboardContent() {
                   const currentActor = campaign.combat_state.combatants[campaign.combat_state.turn_index];
                   if (currentActor?.id !== monster.id) return alert(`Ce n'est pas le tour de ${monster.name} !`);
                 }
-                const newCond = { id: "dash", name: "Dash (Vitesse x2)", startRound: campaign.combat_state.round || 1, durationRounds: 1 };
+                const newCond = { id: "dashing", name: "Fonçant", startRound: campaign.combat_state.round || 1, durationRounds: 1 };
                 let updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
                   if (c.id !== monster.id) return c;
                   return { ...c, active_conditions: [...(c.active_conditions || []), newCond] };
