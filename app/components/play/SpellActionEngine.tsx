@@ -129,8 +129,10 @@ const isHealingSpell = !spellData.damage && (
   if (targetsToHit.length === 0) return;
 
   // 3. Application du sort
-  castSpell(spell, chosenSlot);
-  let logMsg = `🔥 **${caster.name}** incante **${spell.name}** (Lvl ${chosenSlot}). `;
+  if (!spell.isBeastAction) castSpell(spell, chosenSlot);
+  let logMsg = spell.isBeastAction 
+    ? `🐾 **${caster.name}** utilise **${spell.name}**. `
+    : `🔥 **${caster.name}** incante **${spell.name}** (Lvl ${chosenSlot}). `;
   if (aoeMatch) logMsg += `*(Zone: ${targetsToHit.length} cibles)* `;
   
   let updatedCombatants = [...campaign.combat_state.combatants];
@@ -247,6 +249,12 @@ const isHealingSpell = !spellData.damage && (
           let diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
           const face = parseInt(dmgMatch[2]);
           let rawDmg = (aoeDamage !== null && !isCrit) ? aoeDamage : await roll3DDice(`${diceCount}d${face}`);
+          
+          if (aoeDamage === null || isCrit) {
+            const bonusMatch = damageStr?.match(/\+\s*(\d+|MOD)/i);
+            let flatBonus = bonusMatch ? (bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(caster.level) : parseInt(bonusMatch[1])) : 0;
+            rawDmg += flatBonus;
+          }
           
           damageToApply = applyResistances(rawDmg, damageType, t);
           targetLog += `💥 **${damageToApply}** dégâts ${damageType || ''}. `;

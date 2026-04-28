@@ -59,7 +59,7 @@ export default function SheetInventory({
 
                 <div className="flex items-center gap-2">
                   <button onClick={() => shareToChat(item.name, "🎒", descText)} className="text-stone-400 hover:text-amber-100 bg-stone-800 p-1 rounded">📢</button>
-                  {item.isEquipped && itemData.damage && campaign?.in_combat && (
+                  {item.isEquipped && itemData.damage && campaign?.in_combat && !characterStore.details?.beast_name && (
                     <button
                       onClick={() => handleWeaponAttack(item)}
                       disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange}
