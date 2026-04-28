@@ -1,26 +1,32 @@
-/**
- * @file reset-password/page.tsx
- * Page permettant à l'utilisateur de définir son nouveau mot de passe 
- * après avoir cliqué sur le lien de récupération.
- */
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 
-export default function ResetPassword() {
+/**
+ * Composant interne pour utiliser useSearchParams en toute sécurité avec Next.js
+ */
+function ResetPasswordContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tokenHash = searchParams.get("token_hash");
+
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const router = useRouter();
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (password !== confirmPassword) {
-      setMessage("❌ Les mots de passe ne correspondent pas.");
+      setMessage("❌ Les sceaux ne correspondent pas.");
+      return;
+    }
+
+    if (!tokenHash) {
+      setMessage("❌ Le lien est corrompu ou incomplet. Renvoyez une demande.");
       return;
     }
 
@@ -28,23 +34,42 @@ export default function ResetPassword() {
     setMessage("");
 
     try {
-      // Supabase utilise la session active (créée par le lien du mail) 
-      // pour mettre à jour l'utilisateur actuel
-      const { error } = await supabase.auth.updateUser({
+      // 1. On valide le jeton et on RÉCUPÈRE la session retournée
+      const { data, error: verifyError } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: 'recovery'
+      });
+
+      if (verifyError) throw verifyError;
+
+      // 🛡️ SÉCURITÉ SUPPLÉMENTAIRE : On s'assure que la session est bien là
+      if (!data.session) {
+        throw new Error("La session n'a pas pu être établie. Le lien est peut-être expiré.");
+      }
+
+      // 2. On force le client à utiliser cette session immédiatement
+      await supabase.auth.setSession(data.session);
+
+      // 3. Maintenant, on peut mettre à jour le mot de passe en toute sécurité
+      const { error: updateError } = await supabase.auth.updateUser({
         password: password,
       });
 
-      if (error) throw error;
+      if (updateError) throw updateError;
 
       setMessage("✅ Grimoire restauré ! Votre mot de passe a été mis à jour.");
       
-      // Petite pause pour laisser l'utilisateur lire le message avant redirection
       setTimeout(() => {
         router.push("/login");
       }, 3000);
 
     } catch (error: any) {
-      setMessage(`❌ Erreur : ${error.message}`);
+      console.error("Erreur complète:", error);
+      // On traduit les erreurs communes pour l'utilisateur
+      const errorMsg = error.message === "Auth session missing!" 
+        ? "Session perdue. Veuillez cliquer à nouveau sur le lien du mail."
+        : error.message;
+      setMessage(`❌ Erreur : ${errorMsg}`);
     } finally {
       setLoading(false);
     }
@@ -52,21 +77,28 @@ export default function ResetPassword() {
 
   return (
     <main className="min-h-screen bg-stone-950 flex items-center justify-center p-4 relative overflow-hidden">
+      {/* Background radial similaire au Dashboard */}
       <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-stone-900 via-stone-950 to-black pointer-events-none z-0"></div>
       
-      <div className="bg-stone-900/40 border border-stone-800 p-10 rounded-[2.5rem] shadow-2xl w-full max-w-md relative z-10 backdrop-blur-xl">
+      {/* Container principal avec effet Glassmorphism */}
+      <div className="bg-stone-900/40 border border-stone-800 p-8 md:p-12 rounded-[2.5rem] shadow-2xl w-full max-w-md relative z-10 backdrop-blur-xl">
         
         <div className="text-center mb-10">
-          <h1 className="text-4xl font-black text-red-700 font-serif mb-3 uppercase tracking-[0.2em] drop-shadow-sm">Nouveau Sortilège</h1>
+          <div className="inline-block px-3 py-1 bg-red-950/30 border border-red-900/50 rounded-full mb-4">
+            <span className="text-[10px] font-black text-red-500 uppercase tracking-[0.3em] font-serif">Sécurité du Grimoire</span>
+          </div>
+          <h1 className="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-br from-red-700 to-amber-600 font-serif mb-3 uppercase tracking-tighter drop-shadow-md">
+            Nouveau Sceau
+          </h1>
           <p className="text-stone-500 text-sm font-serif italic">
-            Forgez un nouveau mot de passe pour votre Grimoire.
+            Forgez un nouveau mot de passe pour accéder à vos archives.
           </p>
         </div>
 
-        <form onSubmit={handleReset} className="flex flex-col gap-4">
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">
-              Nouveau Sceau (MDP)
+        <form onSubmit={handleReset} className="flex flex-col gap-5">
+          <div className="space-y-2">
+            <label className="block text-[10px] font-black text-stone-500 uppercase tracking-[0.2em] font-serif ml-1">
+              Nouvelle Incantation (MDP)
             </label>
             <input
               type="password"
@@ -74,13 +106,14 @@ export default function ResetPassword() {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 transition-all font-mono"
+              placeholder="••••••••"
+              className="w-full bg-stone-950/50 border border-stone-800 rounded-2xl px-5 py-4 text-amber-50 focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all font-mono placeholder:text-stone-800"
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">
-              Confirmez le Sceau
+          <div className="space-y-2">
+            <label className="block text-[10px] font-black text-stone-500 uppercase tracking-[0.2em] font-serif ml-1">
+              Confirmation du Sceau
             </label>
             <input
               type="password"
@@ -88,30 +121,51 @@ export default function ResetPassword() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 transition-all font-mono"
+              placeholder="••••••••"
+              className="w-full bg-stone-950/50 border border-stone-800 rounded-2xl px-5 py-4 text-amber-50 focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all font-mono placeholder:text-stone-800"
             />
           </div>
 
           <button
             type="submit"
-            disabled={loading}
-            className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl mt-6 transition-all shadow-2xl uppercase tracking-[0.2em] text-xs"
+            disabled={loading || !tokenHash}
+            className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-2xl mt-6 transition-all shadow-[0_10px_40px_rgba(153,27,27,0.3)] uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            {loading ? "Incantation..." : "Mettre à jour le Grimoire"}
+            {loading ? "Rituel en cours..." : "Mettre à jour le Grimoire"}
           </button>
         </form>
 
         {message && (
-          <div className={`mt-6 p-3 rounded text-sm text-center ${
+          <div className={`mt-8 p-4 rounded-2xl text-xs font-serif italic text-center border animate-in fade-in slide-in-from-bottom-2 ${
             message.includes('❌') 
-              ? 'bg-red-900/50 text-red-200' 
-              : 'bg-green-900/50 text-green-200'
+              ? 'bg-red-900/10 border-red-900/30 text-red-400' 
+              : 'bg-green-900/10 border-green-900/30 text-green-400'
           }`}>
             {message}
           </div>
         )}
 
       </div>
+
+      {/* Décoration subtile en bas */}
+      <div className="fixed bottom-8 text-stone-700 text-[10px] font-black uppercase tracking-[0.5em] z-10 pointer-events-none">
+        D&D Companion • 2026
+      </div>
     </main>
+  );
+}
+
+/**
+ * Page principale avec Suspense (Obligatoire pour useSearchParams chez Next.js)
+ */
+export default function ResetPassword() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-stone-950 flex items-center justify-center">
+        <div className="text-amber-600 font-black animate-pulse uppercase tracking-widest text-xs">Chargement du Grimoire...</div>
+      </div>
+    }>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }
