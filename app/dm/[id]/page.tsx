@@ -10,6 +10,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import {
   CONDITIONS_DB, tickConditions, getConditionFlags, rollConditionOngoingDamage, checkAdvantage, combineRollConditions, applyResistances, ActiveCondition, rollAutomaticSaves
 } from "../../../lib/conditionEngine";
+import { migrateMapState, isMultiMapState, getActiveMap } from "../../../lib/mapStateUtils";
 
 import DMSidebarNav from "../../components/dm/DMSidebarNav";
 import DMSidebarLogs from "../../components/dm/DMSidebarLogs";
@@ -114,6 +115,12 @@ function DMDashboardContent() {
       if (!user) return router.push("/login");
       const { data: camp } = await supabase.from("campaigns").select("*").eq("id", id).single();
       if (!camp || camp.user_id !== user.id) return router.push("/dashboard");
+      // Auto-migration du format de carte
+      if (camp.map_state && !isMultiMapState(camp.map_state)) {
+        const migrated = migrateMapState(camp.map_state);
+        await supabase.from('campaigns').update({ map_state: migrated }).eq('id', id);
+        camp.map_state = migrated;
+      }
       setCampaign(camp);
       const { data: chars } = await supabase.from("characters").select("*").eq("campaign_id", id);
       if (chars) setCharacters(chars);
@@ -134,7 +141,7 @@ function DMDashboardContent() {
           return {
             ...prev, ...p.new,
             combat_state: (newCombat && Array.isArray(newCombat.combatants)) ? newCombat : prev.combat_state,
-            map_state: (newMap && Array.isArray(newMap.tokens)) ? newMap : prev.map_state,
+            map_state: newMap ? (isMultiMapState(newMap) ? newMap : migrateMapState(newMap)) : prev.map_state,
             shared_inventory: (newInv && Array.isArray(newInv)) ? newInv : prev.shared_inventory
           };
         });
@@ -164,7 +171,15 @@ function DMDashboardContent() {
     const inCombat = !campaign?.in_combat;
     let combatState = campaign?.combat_state || { combatants: [], turn_index: 0, round: 1 };
 
+    // Lire les monstres depuis le MapSlot actif
+    const currentMapState = migrateMapState(campaign?.map_state);
+    const activeMap = currentMapState.active_map_id ? currentMapState.maps.find(m => m.id === currentMapState.active_map_id) : null;
+    const mapMonsters = activeMap?.combatants || [];
+
     if (inCombat) {
+      // Log initial du combat
+      await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 Le MD a LANCÉ LE COMBAT (Round 1) ⚔️` });
+      
       const playerCombatants = characters.filter(c => !c.is_absent).map(c => ({
         id: c.id, name: c.name,
         initiative: Math.floor(Math.random() * 20) + 1 + Math.floor(((c.stats?.dex || 10) - 10) / 2),
@@ -172,17 +187,32 @@ function DMDashboardContent() {
         ac: calculateArmorClass(c.stats?.dex || 10, c.inventory?.filter((i:any) => i.isEquipped) || []),
         stats: c.stats, active_conditions: c.details?.conditions || [], 
       }));
-      const allCombatants = [...playerCombatants, ...combatState.combatants.filter((c: any) => c.is_monster)].sort((a, b) => b.initiative - a.initiative);
+      // Utiliser les monstres du slot de la carte active
+      const allCombatants = [...playerCombatants, ...mapMonsters].sort((a, b) => b.initiative - a.initiative);
       combatState = { combatants: allCombatants, turn_index: 0, round: 1 };
     } else {
-      combatState = { combatants: combatState.combatants.filter((c: any) => c.is_monster), turn_index: 0, round: 1 };
+      // Sauvegarder les monstres survivants dans le MapSlot actif
+      const survivingMonsters = combatState.combatants.filter((c: any) => c.is_monster);
+      if (activeMap && currentMapState.active_map_id) {
+        const updatedMaps = currentMapState.maps.map(m => 
+          m.id === currentMapState.active_map_id ? { ...m, combatants: survivingMonsters } : m
+        );
+        await supabase.from("campaigns").update({ 
+          in_combat: false, 
+          combat_state: { combatants: survivingMonsters, turn_index: 0, round: 1 },
+          map_state: { ...currentMapState, maps: updatedMaps }
+        }).eq("id", id);
+        await supabase.from("campaign_logs").insert({ campaign_id: id, message: `👑 Le MD a TERMINÉ LE COMBAT 🕊️` });
+        setIsActionPending(false);
+        return;
+      }
+      combatState = { combatants: survivingMonsters, turn_index: 0, round: 1 };
     }
     await supabase.from("campaigns").update({ in_combat: inCombat, combat_state: combatState }).eq("id", id);
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: ` 👑 Le MD a ${inCombat ? "LANCÉ LE COMBAT (Round 1) ⚔️" : "TERMINÉ LE COMBAT 🕊️"}` });
     setIsActionPending(false);
   };
 
-  const handleSpawnMonster = async (monsterInfo: any) => {
+  const handleSpawnMonster = async (monsterInfo: any, targetMapId?: string) => {
     setIsActionPending(true);
     const monsterData = monsterInfo.data || monsterInfo; 
     const dexMod = Math.floor(((monsterData.dexterity || 10) - 10) / 2);
@@ -193,8 +223,27 @@ function DMDashboardContent() {
       ac: Array.isArray(monsterData.armor_class) ? monsterData.armor_class[0]?.value : (monsterData.ac || 10),
       active_conditions: [],
     };
-    const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
-    await supabase.from("campaigns").update({ combat_state: { ...campaign?.combat_state, combatants: newCombatants } }).eq("id", id);
+
+    // Ajouter au MapSlot ciblé (ou actif par défaut)
+    const currentMapState = migrateMapState(campaign?.map_state);
+    const mapId = targetMapId || currentMapState.active_map_id;
+    if (mapId) {
+      const updatedMaps = currentMapState.maps.map(m => {
+        if (m.id !== mapId) return m;
+        return { ...m, combatants: [...(m.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative) };
+      });
+      const updates: any = { map_state: { ...currentMapState, maps: updatedMaps } };
+      // Si combat en cours ET qu'on ajoute sur la carte active, aussi mettre à jour combat_state
+      if (campaign?.in_combat && mapId === currentMapState.active_map_id) {
+        const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
+        updates.combat_state = { ...campaign?.combat_state, combatants: newCombatants };
+      }
+      await supabase.from("campaigns").update(updates).eq("id", id);
+    } else {
+      // Fallback : pas de carte, ajouter directement au combat_state
+      const newCombatants = [...(campaign?.combat_state?.combatants || []), newMonster].sort((a, b) => b.initiative - a.initiative);
+      await supabase.from("campaigns").update({ combat_state: { ...campaign?.combat_state, combatants: newCombatants } }).eq("id", id);
+    }
     setSelectedDetail(null);
     setIsActionPending(false);
   };
@@ -237,7 +286,18 @@ function DMDashboardContent() {
     const updated = campaign.combat_state.combatants.filter((c: any) => c.id !== combatantId);
     let newIndex = campaign.combat_state.turn_index;
     if (newIndex >= updated.length) newIndex = 0;
-    await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated, turn_index: newIndex } }).eq("id", id);
+    // Aussi retirer du MapSlot actif
+    const currentMapState = migrateMapState(campaign?.map_state);
+    const activeMapId = currentMapState.active_map_id;
+    const updates: any = { combat_state: { ...campaign.combat_state, combatants: updated, turn_index: newIndex } };
+    if (activeMapId) {
+      const updatedMaps = currentMapState.maps.map(m => {
+        if (m.id !== activeMapId) return m;
+        return { ...m, combatants: (m.combatants || []).filter((c: any) => c.id !== combatantId) };
+      });
+      updates.map_state = { ...currentMapState, maps: updatedMaps };
+    }
+    await supabase.from("campaigns").update(updates).eq("id", id);
   };
 
   const toggleMonsterVisibility = async (combatantId: string) => {
@@ -447,7 +507,8 @@ function DMDashboardContent() {
     setSelectedDetail(null);
 
     // 2. Trouver le pion du monstre sur la grille (indispensable pour les cases jaunes)
-    const monsterToken = (campaign?.map_state?.tokens || []).find(
+    const activeMapForAttack = getActiveMap(campaign?.map_state);
+    const monsterToken = (activeMapForAttack?.tokens || []).find(
       (t: any) => t.id === monster.id || t.id === monster.monster_id
     );
 

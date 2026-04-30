@@ -1,12 +1,11 @@
-import MapExplorer from "./MapExplorer";
 /**
  * @file TabCampaign.tsx
- * L'écran par défaut du Maître de jeu (Contrôle d'initiative, Changement de Carte).
+ * L'écran par défaut du Maître de jeu (Contrôle d'initiative, Carte active).
  */
-import React, { useState } from "react";
+import React from "react";
 import DMTimeline from "./DMTimeline";
 import MapTab from "./MapTab";
-import { supabase } from "../../../lib/supabaseClient";
+import { getActiveMap } from "../../../lib/mapStateUtils";
 
 export default function TabCampaign({
   campaign, characters, toggleCombat, isActionPending, dmTargetId,
@@ -14,17 +13,6 @@ export default function TabCampaign({
   toggleMonsterVisibility, handleMonsterAttack, openMonsterDetail,
   aoeRequest, setAoeRequest, setCombatantHp, handleToggleAdvantage
 }: any) {
-  const [isExplorerOpen, setIsExplorerOpen] = useState(false);
-
-  const handleChangeMap = async (selectedMap: any) => {
-    await supabase
-      .from("campaigns")
-      .update({ map_state: { imageUrl: selectedMap.url, gridX: selectedMap.gridX, gridY: selectedMap.gridY, tokens: [] } })
-      .eq("id", campaign.id);
-
-    setIsExplorerOpen(false);
-  };
-
   return (
     <div className="animate-in fade-in relative">
       <header className="mb-8">
@@ -42,22 +30,13 @@ export default function TabCampaign({
           <div className="flex justify-between items-center mb-6 border-b border-stone-800 pb-4">
             <h3 className="text-xl font-black text-red-700 font-serif uppercase tracking-widest">Table de Maîtrise</h3>
 
-            <div className="flex gap-4">
-              <button
-                onClick={() => setIsExplorerOpen(true)}
-                className="bg-stone-800 border border-stone-700 hover:border-amber-900/50 text-stone-300 px-6 py-2 rounded-lg font-black shadow-lg transition-all active:scale-95 uppercase text-[11px] tracking-widest"
-              >
-                🗺️ Changer de Carte
-              </button>
-
-              <button
-                onClick={toggleCombat}
-                disabled={isActionPending}
-                className={`px-6 py-2 rounded-lg font-black tracking-[0.2em] uppercase text-[11px] shadow-lg transition-all active:scale-95 border ${campaign?.in_combat ? 'bg-stone-800 border-red-900/50 text-red-700' : 'bg-red-900 border-red-950 hover:bg-red-800 text-amber-50'}`}
-              >
-                {campaign?.in_combat ? '⏹️ Terminer' : '⚔️ Combat'}
-              </button>
-            </div>
+            <button
+              onClick={toggleCombat}
+              disabled={isActionPending}
+              className={`px-6 py-2 rounded-lg font-black tracking-[0.2em] uppercase text-[11px] shadow-lg transition-all active:scale-95 border ${campaign?.in_combat ? 'bg-stone-800 border-red-900/50 text-red-700' : 'bg-red-900 border-red-950 hover:bg-red-800 text-amber-50'}`}
+            >
+              {campaign?.in_combat ? '⏹️ Terminer' : '⚔️ Combat'}
+            </button>
           </div>
 
           {campaign?.in_combat && (
@@ -81,10 +60,11 @@ export default function TabCampaign({
               <span>👹</span> <span>Bestiaire Mobilisé</span>
             </h3>
             <div className="flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
-              {(!campaign?.combat_state?.combatants || campaign.combat_state.combatants.filter((c: any) => c.is_monster).length === 0) && (
-                <p className="italic text-stone-600 text-sm font-serif">La lice est vide...</p>
-              )}
-              {campaign?.combat_state?.combatants?.filter((c: any) => c.is_monster).map((m: any) => {
+              {(() => {
+                const activeMap = getActiveMap(campaign?.map_state);
+                const mapMonsters = (activeMap?.combatants || []).filter((c: any) => c.is_monster);
+                if (mapMonsters.length === 0) return <p className="italic text-stone-600 text-sm font-serif">La lice est vide...</p>;
+                return mapMonsters.map((m: any) => {
                 const displayHp = typeof m.hp === 'object' ? (m.hp?.current || 0) : (m.hp ?? "?");
                 return (
                   <div key={m.id} className="flex justify-between items-center bg-stone-950/40 p-2 rounded border border-stone-800/50 shadow-inner">
@@ -102,19 +82,12 @@ export default function TabCampaign({
                     )}
                   </div>
                 );
-              })}
+              });
+              })()}
             </div>
           </div>
         </div>
       </div>
-
-      {isExplorerOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-stone-950/90 backdrop-blur-md animate-in fade-in transition-all">
-          <div className="w-full max-w-6xl max-h-[90vh]">
-            <MapExplorer onSelectMap={handleChangeMap} onCancel={() => setIsExplorerOpen(false)} />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

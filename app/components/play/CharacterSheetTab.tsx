@@ -9,6 +9,7 @@ import { calculateArmorClass, calculateModifier, calculateDistance, getScaledDam
 import { useDiceRoller } from "../DiceProvider";
 import { supabase } from "../../../lib/supabaseClient";
 import { filterActiveConditions, getConditionFlags } from "../../../lib/conditionEngine";
+import { getActiveMap } from "../../../lib/mapStateUtils";
 
 // Sous-composants
 import SheetHeader from "./sheet/SheetHeader";
@@ -41,8 +42,9 @@ export default function CharacterSheetTab(props: any) {
   const isProne = activeConditions.some((c: any) => c.id === 'prone');
 
   // Calcul de la distance avec la cible
-  const myToken = campaign?.map_state?.tokens?.find((t:any) => t.id === id);
-  const targetToken = campaign?.map_state?.tokens?.find((t:any) => t.id === targetId);
+  const activeMapForDistance = getActiveMap(campaign?.map_state);
+  const myToken = (activeMapForDistance?.tokens || []).find((t:any) => t.id === id);
+  const targetToken = (activeMapForDistance?.tokens || []).find((t:any) => t.id === targetId);
   const distanceToTarget = calculateDistance(myToken, targetToken);
 
   const handleDash = async () => {

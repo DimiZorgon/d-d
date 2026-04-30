@@ -7,6 +7,7 @@ import { CONDITIONS_DB } from "../../../lib/conditionEngine";
 import { getTokenImage } from "../../../lib/tokenUtils";
 import { extractRangeInCases, calculateDistance } from "../../../lib/dndMath";
 import { supabase } from "../../../lib/supabaseClient";
+import { migrateMapState, getActiveMap } from "../../../lib/mapStateUtils";
 
 /**
  * Modale de contrôle des entités (Monstre, Objets) spécifique au MD.
@@ -58,9 +59,12 @@ export default function DMItemDetailModal({
 
   const tokenUrl = isMonster ? getTokenImage(selectedDetail.name, selectedDetail.id) : null;
 
-  const myToken = campaign?.map_state?.tokens?.find((t:any) => t.id === selectedDetail.id);
-  const targetToken = campaign?.map_state?.tokens?.find((t:any) => t.id === dmTargetId);
+  const activeMapModal = getActiveMap(campaign?.map_state);
+  const myToken = (activeMapModal?.tokens || []).find((t:any) => t.id === selectedDetail.id);
+  const targetToken = (activeMapModal?.tokens || []).find((t:any) => t.id === dmTargetId);
   const distanceToTarget = calculateDistance(myToken, targetToken);
+  const multiMap = migrateMapState(campaign?.map_state);
+  const [spawnTargetMapId, setSpawnTargetMapId] = useState<string>(multiMap.active_map_id || '');
 
   const formatList = (arr: any) => {
     if (!arr || !Array.isArray(arr) || arr.length === 0) return "Aucun";
@@ -251,8 +255,18 @@ export default function DMItemDetailModal({
 
             {!inTimeline && (
               <div className="border-t border-stone-800 pt-6 mt-6 shrink-0">
-                 <button onClick={() => handleSpawnMonster(selectedDetail)} className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl shadow-2xl transition-all active:scale-95 uppercase tracking-widest text-xs">
-                   👹 AJOUTER À LA TIMELINE
+                 <label className="block text-[10px] font-black text-stone-500 font-serif uppercase tracking-[0.2em] mb-2">Carte cible :</label>
+                 <select
+                   value={spawnTargetMapId}
+                   onChange={e => setSpawnTargetMapId(e.target.value)}
+                   className="w-full bg-stone-800 border border-stone-700 rounded p-3 mb-4 text-sm text-amber-50 focus:outline-none focus:border-red-900/50 shadow-md"
+                 >
+                   {multiMap.maps.map(m => (
+                     <option key={m.id} value={m.id}>🗺️ {m.name}{m.id === multiMap.active_map_id ? ' (Active)' : ''}</option>
+                   ))}
+                 </select>
+                 <button onClick={() => handleSpawnMonster(selectedDetail, spawnTargetMapId)} className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl shadow-2xl transition-all active:scale-95 uppercase tracking-widest text-xs">
+                   👹 AJOUTER SUR CETTE CARTE
                  </button>
               </div>
             )}

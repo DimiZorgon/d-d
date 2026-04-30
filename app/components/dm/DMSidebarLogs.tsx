@@ -361,10 +361,17 @@ export default function DMSidebarLogs({
   handleSendLog,
   npcs = [],
   setLogsOpen,
+  activeMap
 }: any) {
   const [tab, setTab] = useState<"system" | "chat" | "quests">("system");
   const [speaker, setSpeaker] = useState("MD");
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Filtrer les PNJ pour ne montrer que ceux de la carte active
+  const npcOnActiveMap = npcs.filter((npc: any) => {
+    if (!activeMap) return false; // Pas de carte active, pas de PNJ disponibles
+    return npc.map_id === activeMap.id;
+  });
 
   const chatLogs = (logs || []).filter(
     (l: any) =>

@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import TOKEN_INDEX from "../../../lib/token_index.json";
 import { supabase } from "../../../lib/supabaseClient";
 import MapExplorer from "./MapExplorer";
+import { migrateMapState } from "../../../lib/mapStateUtils";
 
 export default function TabNPC({ campaign, setCampaign, id }: any) {
   const [showCreator, setShowCreator] = useState(false);
@@ -24,6 +25,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
     public_message: "",
     map_url: "",
     map_name: "",
+    map_id: "",
     image_url: ""
   });
 
@@ -32,7 +34,8 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
   const TOKENS_PER_PAGE = 48;
 
   const npcs = campaign?.npcs || [];
-  const maps = campaign?.map_state?.maps || [];
+  const multiMap = migrateMapState(campaign?.map_state);
+  const preparedMaps = multiMap.maps || [];
 
   const handleSaveNPC = async () => {
     if (!npcForm.name) return alert("Le nom du PNJ est obligatoire.");
@@ -86,6 +89,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
       public_message: "",
       map_url: "",
       map_name: "",
+      map_id: "",
       image_url: ""
     });
   };
@@ -147,14 +151,21 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Assigner à une Carte</label>
-                <div className="flex gap-2">
-                  <div className="flex-1 bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded truncate">
-                    {npcForm.map_name ? npcForm.map_name : npcForm.map_url ? "Carte sélectionnée" : "-- Global (Toujours afficher) --"}
-                  </div>
-                  <button onClick={() => setIsMapExplorerOpen(true)} className="bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold px-4 rounded border border-stone-700">Parcourir</button>
-                  {npcForm.map_url && <button onClick={() => setNpcForm({ ...npcForm, map_url: "", map_name: "" })} className="bg-red-900 hover:bg-red-800 text-amber-50 font-bold px-3 rounded border border-red-950">❌</button>}
-                </div>
-                <p className="text-[10px] text-stone-500 mt-1">Si assigné, il n'apparaîtra dans "Bestiaire & Héros" que lorsque cette carte est active.</p>
+                <select
+                  value={npcForm.map_id || ""}
+                  onChange={e => {
+                    const mapId = e.target.value;
+                    const map = preparedMaps.find(m => m.id === mapId);
+                    setNpcForm({ ...npcForm, map_id: mapId, map_url: map?.imageUrl || "", map_name: map?.name || "" });
+                  }}
+                  className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors"
+                >
+                  <option value="">🌍 Global (Toujours afficher)</option>
+                  {preparedMaps.map(m => (
+                    <option key={m.id} value={m.id}>🗺️ {m.name}{m.id === multiMap.active_map_id ? ' (Active)' : ''}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-stone-500 mt-1">Si assigné, il n'apparaîtra que lorsque cette carte est active.</p>
               </div>
             </div>
 

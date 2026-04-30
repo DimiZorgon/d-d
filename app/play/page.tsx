@@ -21,6 +21,7 @@ import LevelUpModal from "../components/play/LevelUpModal";
 import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves, combineRollConditions } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
 import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
+import { migrateMapState, isMultiMapState, getActiveMap } from "../../lib/mapStateUtils";
 
 const CLASS_MAP: Record<string, string> = {
   "Guerrier": "Fighter", "Mage": "Wizard", "Roublard": "Rogue", "Clerc": "Cleric", "Rôdeur": "Ranger",
@@ -123,7 +124,7 @@ function PlayContent() {
           return {
             ...prev, ...p.new,
             combat_state: (newCombat && Array.isArray(newCombat.combatants)) ? newCombat : prev.combat_state,
-            map_state: (newMap && Array.isArray(newMap.tokens)) ? newMap : prev.map_state,
+            map_state: newMap ? (isMultiMapState(newMap) ? newMap : migrateMapState(newMap)) : prev.map_state,
             shared_inventory: (newInv && Array.isArray(newInv)) ? newInv : prev.shared_inventory
           };
         });
@@ -257,7 +258,8 @@ function PlayContent() {
     if (campaign?.in_combat && !isMyTurn) return alert("Attendez votre tour pour attaquer !");
     if (campaign?.in_combat && hasAttacked) return alert("Vous avez déjà fait une action d'attaque ce tour-ci !");
 
-    const currentTokens = campaign?.map_state?.tokens || [];
+    const activeMap = getActiveMap(campaign?.map_state);
+    const currentTokens = activeMap?.tokens || [];
     const myToken = currentTokens.find((t: any) => t.id === id);
 
     const descText = (weapon.data?.desc || []).join(" ") + " " + (weapon.desc || "");

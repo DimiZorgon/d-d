@@ -10,6 +10,7 @@ import { getTokenImage } from "../../../lib/tokenUtils";
 import { generateLoot } from "../../../lib/lootEngine";
 import { getConditionFlags } from "../../../lib/conditionEngine";
 import { calculateEffectiveSpeed } from "../../../lib/dndMath";
+import { getActiveMap } from "../../../lib/mapStateUtils";
 
 /**
  * Retourne la classe CSS de taille Tailwind appropriée selon la taille canonique D&D.
@@ -207,12 +208,12 @@ export default function MapTab({
     }
   };
 
-  const currentMapState = campaign?.map_state || { tokens: [], imageUrl: null, fog: [] };
-  const currentImageUrl = currentMapState.imageUrl;
-  const currentTokens = currentMapState.tokens || [];
-  const fog = currentMapState.fog || [];
-  const gridX = currentMapState.gridX || 20;
-  const gridY = currentMapState.gridY || 20;
+  const activeMap = getActiveMap(campaign?.map_state);
+  const currentImageUrl = activeMap?.imageUrl || null;
+  const currentTokens = activeMap?.tokens || [];
+  const fog = activeMap?.fog || [];
+  const gridX = activeMap?.gridX || 20;
+  const gridY = activeMap?.gridY || 20;
 
   const monsters = (campaign?.combat_state?.combatants || []).filter((c: any) => c.is_monster);
   const players = characters.map((c: any) => ({
@@ -230,7 +231,7 @@ export default function MapTab({
   const allEntities = [...monsters, ...players, ...npcs];
 
   const handleMapClick = async (x: number, y: number) => {
-    if (currentMapState.fog?.includes(`${x}-${y}`)) return;
+    if (currentImageUrl && fog.includes(`${x}-${y}`)) return;
     
     if (!selectedTokenId) {
       const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
@@ -281,7 +282,7 @@ export default function MapTab({
       newTokens.push({ id: selectedTokenId, x, y });
     }
 
-    let updatedFog = currentMapState.fog || [];
+    let updatedFog = activeMap?.fog || [];
     let newlyClearedFog: string[] = [];
 
     // Le joueur dissipe le brouillard
@@ -311,7 +312,15 @@ export default function MapTab({
       return c;
     });
 
-    const updates: any = { map_state: { ...currentMapState, tokens: newTokens, fog: updatedFog } };
+    // Build the updated active map and save it within the multi-map state
+    const { migrateMapState, updateMapSlot } = await import("../../../lib/mapStateUtils");
+    const multiState = migrateMapState(campaign?.map_state);
+    if (!multiState.active_map_id) return;
+
+    const mapUpdates: any = { tokens: newTokens, fog: updatedFog };
+    const updatedMultiState = updateMapSlot(multiState, multiState.active_map_id, mapUpdates);
+
+    const updates: any = { map_state: updatedMultiState };
     if (combatantsChanged) {
       updates.combat_state = { ...campaign.combat_state, combatants: updatedCombatants };
     }
@@ -323,8 +332,9 @@ export default function MapTab({
   const handleLootMonster = async () => {
     if (!inspectedEntity || !campaign?.id) return;
     
-    const myToken = campaign.map_state?.tokens?.find((t:any) => t.id === playerId);
-    const monsterToken = campaign.map_state?.tokens?.find((t:any) => t.id === inspectedEntity.id);
+    const activeMapForLoot = getActiveMap(campaign?.map_state);
+    const myToken = (activeMapForLoot?.tokens || []).find((t:any) => t.id === playerId);
+    const monsterToken = (activeMapForLoot?.tokens || []).find((t:any) => t.id === inspectedEntity.id);
     
     if (myToken && monsterToken) {
       const dist = Math.abs(myToken.x - monsterToken.x) + Math.abs(myToken.y - monsterToken.y);

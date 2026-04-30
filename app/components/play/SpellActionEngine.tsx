@@ -6,6 +6,7 @@
 import { supabase } from "../../../lib/supabaseClient";
 import { calculateProficiencyBonus, getScaledHealing } from "../../../lib/dndMath";
 import { CONDITIONS_DB, checkAdvantage, combineRollConditions, applyResistances, getConditionFlags, SPELL_TO_CONDITION } from "../../../lib/conditionEngine";
+import { getActiveMap } from "../../../lib/mapStateUtils";
 
 /**
  * Renvoie une couleur RGBA pour le gabarit de zone selon le type de dégâts.
@@ -66,7 +67,8 @@ export const executeAutomatedSpell = async ({
   const spellText = (spellData.desc?.join(" ") || spell.description?.join(" ") || "").toLowerCase();
   const rangeStr = spellData.range || "";
   const maxRange = extractRangeInCases(rangeStr + " " + spellText);
-  const myToken = (campaign?.map_state?.tokens || []).find((tok: any) => tok.id === caster.id);
+  const activeMap = getActiveMap(campaign?.map_state);
+  const myToken = (activeMap?.tokens || []).find((tok: any) => tok.id === caster.id);
 
   let targetsToHit: any[] = [];
   const aoeMatch = spellText.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon)/i);
