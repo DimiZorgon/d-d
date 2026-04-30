@@ -66,11 +66,13 @@ export default function TabCampaign({
                 if (mapMonsters.length === 0) return <p className="italic text-stone-600 text-sm font-serif">La lice est vide...</p>;
                 return mapMonsters.map((m: any) => {
                 const displayHp = typeof m.hp === 'object' ? (m.hp?.current || 0) : (m.hp ?? "?");
+                const maxHp = typeof m.hp === 'object' ? (m.hp?.max || displayHp) : (m.max_hp ?? "?");
+                
                 return (
                   <div key={m.id} className="flex justify-between items-center bg-stone-950/40 p-2 rounded border border-stone-800/50 shadow-inner">
                     <div className="flex items-center gap-2 cursor-pointer hover:underline" onClick={() => openMonsterDetail(m)}>
                       <p className="font-bold text-amber-500 text-sm font-serif">{m.name}</p>
-                      <p className="text-[10px] text-stone-500 font-mono">PV: {displayHp}/{m.max_hp} • CA: {m.ac}</p>
+                      <p className="text-[10px] text-stone-500 font-mono">PV: {displayHp}/{maxHp} • CA: {m.ac}</p>
                     </div>
                     {!campaign?.in_combat && (
                       <div className="flex gap-3 items-center">

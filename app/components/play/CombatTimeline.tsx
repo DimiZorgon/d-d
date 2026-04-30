@@ -1,9 +1,3 @@
-/**
- * @file CombatTimeline.tsx
- * Composant affichant l'ordre de combat côté joueur.
- * Les monstres cachés (is_hidden) sont INVISIBLES pour les joueurs.
- * L'indicateur de tour reste synchronisé avec le vrai tour_index du DM.
- */
 import React from "react";
 
 export default function CombatTimeline({
@@ -21,18 +15,12 @@ export default function CombatTimeline({
   const allCombatants: any[] = campaign.combat_state.combatants;
   const turnIndex: number = campaign.combat_state.turn_index;
 
-  // Le combattant actif (dans la liste complète du DM)
   const currentActor = allCombatants[turnIndex];
-
-  // Les joueurs ne voient PAS les monstres cachés
   const visibleCombatants = allCombatants.filter((c: any) => !c.is_hidden);
-
-  // Détermine si c'est le tour d'un acteur visible ou d'un monstre caché (= "Ennemi inconnu agit...")
   const currentActorIsHidden = currentActor?.is_hidden;
 
   return (
     <div className="w-full flex-col gap-4 animate-in fade-in">
-      {/* Indicateur de tour caché */}
       {currentActorIsHidden && (
         <div className="text-center text-red-400 text-xs font-black uppercase tracking-widest animate-pulse pb-1">
           🙈 Une présence inconnue agit dans l&apos;ombre...
@@ -45,11 +33,12 @@ export default function CombatTimeline({
           <div className="flex gap-3">
             {visibleCombatants.map((c: any) => {
               const isMe = c.id === id;
-              // Est-ce le combattant dont c'est le tour ? (basé sur l'actor réel, pas l'index filtré)
               const isCurrentActorTurn = currentActor?.id === c.id;
               const isTargeted = targetId === c.id;
-              const isDead = c.is_monster && c.hp <= 0;
-              // Seuls les monstres vivants peuvent être ciblés
+              
+              // 🐛 FIX : On lit correctement les PV selon qu'ils sont en objet JSON ou en chiffre
+              const currentHp = typeof c.hp === 'object' ? (c.hp?.current || 0) : (c.hp || 0);
+              const isDead = c.is_monster && currentHp <= 0;
               const canBeTargeted = !isMe && c.is_monster && !isDead;
 
               return (

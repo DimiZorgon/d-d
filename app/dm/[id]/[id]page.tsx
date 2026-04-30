@@ -263,13 +263,12 @@ function DMDashboardContent() {
       
       if (!c.is_monster) playerToSync = c;
 
-      return { ...c, hp: { current: newHpVal, max: maxHp } };
+      return { ...c, hp: { current: newHpVal, max: maxHp } }; 
     });
     
     setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
 
-    // Si c'est un joueur, on met aussi à jour sa fiche personnelle
     if (playerToSync) {
       const char = characters.find(ch => ch.id === combatantId);
       if (char) {
@@ -284,7 +283,7 @@ function DMDashboardContent() {
     const updated = campaign.combat_state.combatants.map((c: any) => {
       if (c.id !== combatantId) return c;
       const maxHp = typeof c.hp === 'object' ? (c.hp.max || newHp) : (c.max_hp || newHp);
-      return { ...c, hp: { current: Math.max(0, newHp), max: maxHp } }; 
+      return { ...c, hp: { current: Math.max(0, newHp), max: maxHp } }; // 🐛 FIX
     });
     setCampaign({ ...campaign, combat_state: { ...campaign.combat_state, combatants: updated } });
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
@@ -296,6 +295,13 @@ function DMDashboardContent() {
              const maxHp = typeof char.hp === 'object' ? (char.hp.max || newHp) : newHp;
              await supabase.from("characters").update({ hp: { max: maxHp, current: Math.max(0, newHp) } }).eq("id", combatantId);
          }
+    }
+  };
+
+  const removePlayer = async (charId: string) => { 
+    if (window.confirm("Bannir ce joueur de la campagne ?")) {
+       await supabase.from("characters").update({ campaign_id: null }).eq("id", charId);
+       setCharacters(prev => prev.filter(c => c.id !== charId)); // Mise à jour locale immédiate
     }
   };
 
@@ -421,7 +427,8 @@ function DMDashboardContent() {
       updatedCombatants = updatedCombatants.map((c: any) => {
         if (c.id !== nextCombatant.id) return c;
         const currentHp = typeof c.hp === 'object' ? (c.hp.current || 0) : (c.hp || 0);
-        return { ...c, hp: Math.max(0, currentHp - totalDmg) };
+        const maxHp = typeof c.hp === 'object' ? (c.hp.max || currentHp) : (c.max_hp || currentHp);
+        return { ...c, hp: { current: Math.max(0, currentHp - totalDmg), max: maxHp } };
       });
       if (!nextCombatant.is_monster) {
         const { data: charData } = await supabase.from("characters").select("hp").eq("id", nextCombatant.id).single();
@@ -855,7 +862,6 @@ function DMDashboardContent() {
   };
 
   const togglePlayerAbsence = async (charId: string, currentStatus: boolean) => { await supabase.from("characters").update({ is_absent: !currentStatus }).eq("id", charId); };
-  const removePlayer = async (charId: string) => { if (window.confirm("Bannir ce joueur de la campagne ?")) await supabase.from("characters").update({ campaign_id: null }).eq("id", charId); };
   const handleAddXP = async (charId: string, amount: number) => {
     const char = characters.find(c => c.id === charId);
     if (!char) return;
