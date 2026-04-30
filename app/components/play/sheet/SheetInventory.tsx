@@ -59,6 +59,7 @@ export default function SheetInventory({
 
                 <div className="flex items-center gap-2">
                   <button onClick={() => shareToChat(item.name, "🎒", descText)} className="text-stone-400 hover:text-amber-100 bg-stone-800 p-1 rounded">📢</button>
+                  {/* Bouton d'Attaque (Armes) */}
                   {item.isEquipped && itemData.damage && campaign?.in_combat && !characterStore.details?.beast_name && (
                     <button
                       onClick={() => handleWeaponAttack(item)}
@@ -66,6 +67,28 @@ export default function SheetInventory({
                       className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-stone-950 text-stone-600 cursor-not-allowed' : outOfRange ? 'bg-red-950/50 text-red-500' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 animate-pulse'}`}
                     >
                       {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
+                    </button>
+                  )}
+                  
+                  {/* 🐛 NOUVEAU : Bouton Utiliser (Potions, Parchemins, etc.) */}
+                  {(itemData.healing || item.type === "Potion" || itemData.isConsumable) && (
+                    <button
+                      onClick={() => {
+                        if (itemData.healing) {
+                           // Logique basique de soin à améliorer plus tard via SpellActionEngine si besoin
+                           const healVal = parseInt(itemData.healing.replace(/\D/g, '')) || 5;
+                           characterStore.heal(healVal);
+                           shareToChat(item.name, "🧪", `Récupère environ ${healVal} PV !`);
+                        } else {
+                           shareToChat(item.name, "✨", "Utilise cet objet magique !");
+                        }
+                        if (window.confirm(`Consommer [${item.name}] ? Il disparaîtra de votre inventaire.`)) {
+                           removeItem(item.id);
+                        }
+                      }}
+                      className="text-[10px] font-black px-2 py-1 rounded bg-emerald-900 border border-emerald-950 hover:bg-emerald-800 text-emerald-50"
+                    >
+                      UTILISER
                     </button>
                   )}
                   <button onClick={() => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-stone-600 hover:text-red-700 font-black px-1 ml-1">×</button>

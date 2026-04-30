@@ -16,13 +16,15 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
   const hitDie = getHitDieType(char.class);
   const conMod = calculateModifier(char.stats.con);
   
-  // ⚠️ CORRECTION : On calcule exactement combien de niveaux le joueur a sauté !
-  let targetLevel = char.level;
-  while (targetLevel < 20 && char.xp >= XP_THRESHOLDS[targetLevel]) {
+  const currentLevel = Number(char.level) || 1;
+  const currentXp = Number(char.xp) || 0;
+  let targetLevel = currentLevel;
+  
+  while (targetLevel < 20 && currentXp >= XP_THRESHOLDS[targetLevel]) {
     targetLevel++;
   }
   
-  const levelsGained = Math.max(1, targetLevel - char.level);
+  const levelsGained = Math.max(1, targetLevel - currentLevel);
   const averageBase = (hitDie / 2) + 1;
   const averageGain = Math.max(1, averageBase + conMod) * levelsGained;
   const { roll3DDice } = useDiceRoller();
