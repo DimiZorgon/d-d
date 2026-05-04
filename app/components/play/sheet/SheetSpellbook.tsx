@@ -198,7 +198,8 @@ export default function SheetSpellbook({
             .filter(([lvl, slot]: any) => parseInt(lvl) >= (spellData.level || 0) && slot.current > 0)
             .map(([lvl]) => parseInt(lvl)).sort((a, b) => a - b);
           const isBlocked = !spell.isBeastAction && (isLevelTooHigh || (spellData.level > 0 && availableSlots.length === 0));
-          const spellDescText = (spellData.desc || []).join(" ");
+          const rawSpellDesc = spellData.desc || [];
+          const spellDescText = Array.isArray(rawSpellDesc) ? rawSpellDesc.join(" ") : String(rawSpellDesc);
           const spellMaxRange = extractRangeInCases((spellData.range || "") + " " + spellDescText);
           const spellOutOfRange = distanceToTarget !== null && distanceToTarget > spellMaxRange;
 

@@ -64,7 +64,8 @@ export const executeAutomatedSpell = async ({
   const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
   const chosenSlot = selectEl ? parseInt(selectEl.value) : spellData.level;
 
-  const spellText = (spellData.desc?.join(" ") || spell.description?.join(" ") || "").toLowerCase();
+  const descVal = spellData.desc || spell.description || [];
+  const spellText = (Array.isArray(descVal) ? descVal.join(" ") : String(descVal)).toLowerCase();
   const rangeStr = spellData.range || "";
   const maxRange = extractRangeInCases(rangeStr + " " + spellText);
   const activeMap = getActiveMap(campaign?.map_state);

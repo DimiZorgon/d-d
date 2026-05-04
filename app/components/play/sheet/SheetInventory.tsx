@@ -36,17 +36,22 @@ export default function SheetInventory({
     await supabase.from('campaign_logs').insert({ campaign_id, message: msg });
   };
 
-  const itemsToShow = filterEquipped ? inventory.filter((i: any) => i.isEquipped) : inventory;
+  const safeInventory = Array.isArray(inventory) ? inventory : [];
+  let itemsToShow = safeInventory;
+  if (filterEquipped === true) itemsToShow = safeInventory.filter((i: any) => i.isEquipped);
+  else if (filterEquipped === false) itemsToShow = safeInventory.filter((i: any) => !i.isEquipped);
 
   return (
     <section className="bg-stone-950/80 p-4 rounded-lg border border-stone-800 backdrop-blur-md shadow-inner">
       <h2 className="text-xl font-bold font-serif text-amber-500 border-b border-stone-800 pb-2 mb-4">
-        {filterEquipped ? "Sac à Dos" : "Inventaire"}
+        {filterEquipped === true ? "Équipement Actif" : filterEquipped === false ? "Sac à Dos" : "Inventaire Complet"}
       </h2>
       <div className="flex flex-col gap-1">
         {itemsToShow.map((item: any) => {
           const itemData = item.data || item;
-          const descText = (itemData.desc || []).join(" ") + " " + (item.desc || "");
+          const rawDesc = itemData.desc || [];
+          const descStr = Array.isArray(rawDesc) ? rawDesc.join(" ") : String(rawDesc);
+          const descText = descStr + " " + (item.desc || item.description || "");
           const maxRange = extractRangeInCases(descText);
           const outOfRange = distanceToTarget !== null && distanceToTarget > maxRange;
           const icon = getItemIcon(item, "w-4 h-4 text-xs");
@@ -77,19 +82,23 @@ export default function SheetInventory({
                     </button>
                   );})()}
                   
-                  {/* 🐛 NOUVEAU : Bouton Utiliser (Potions, Parchemins, etc.) */}
-                  {(!item.isEquipped || itemData.healing || item.type === "Potion" || itemData.isConsumable || item.type === "Wondrous Item") && (!itemData.damage || campaign?.in_combat) && (
+                  {/* Bouton Utiliser (Potions, Parchemins, Objets magiques, etc.) */}
+                  {(itemData.healing || item.type === "Potion" || itemData.isConsumable || item.type === "Wondrous Item" || item.equipment_category?.index === "potion") && (
                     <button
                       onClick={() => {
                         if (itemData.healing) {
-                           // Logique basique de soin à améliorer plus tard via SpellActionEngine si besoin
                            const healVal = parseInt(itemData.healing.replace(/\D/g, '')) || 5;
                            characterStore.heal(healVal);
                            shareToChat(item.name, "🧪", `Récupère environ ${healVal} PV !`);
                         } else {
                            shareToChat(item.name, "✨", "Utilise cet objet magique !");
                         }
-                        removeItem(item.id);
+                        
+                        // Ne supprimer que si c'est un consommable
+                        const isConsumable = itemData.healing || item.type === "Potion" || itemData.isConsumable || item.equipment_category?.index === "potion";
+                        if (isConsumable) {
+                           removeItem(item.id);
+                        }
                       }}
                       className="text-[10px] font-black px-2 py-1 rounded bg-emerald-900 border border-emerald-950 hover:bg-emerald-800 text-emerald-50"
                     >

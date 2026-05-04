@@ -854,17 +854,25 @@ function DMDashboardContent() {
     } else {
       const char = characters.find(c => c.id === targetPlayerId);
       if (!char) return;
+      
+      // ⚠️ IMPORTANT : Toujours récupérer l'état frais du joueur pour ne pas écraser son inventaire !
+      const { data: latestChar } = await supabase.from("characters").select("inventory, spells, currency").eq("id", targetPlayerId).single();
+      if (!latestChar) return;
+
       if (transactionMode === "sell") {
-        if ((char.currency?.po || 0) < customPrice) return alert(`${char.name} n'a pas assez d'or !`);
-        await supabase.from("characters").update({ currency: { ...char.currency, po: char.currency.po - customPrice }, inventory: [...(char.inventory || []), { ...clonedItem, id: `item-${Date.now()}` }] }).eq("id", targetPlayerId);
+        if ((latestChar.currency?.po || 0) < customPrice) return alert(`${char.name} n'a pas assez d'or !`);
+        await supabase.from("characters").update({ 
+          currency: { ...latestChar.currency, po: latestChar.currency.po - customPrice }, 
+          inventory: [...(latestChar.inventory || []), { ...clonedItem, id: `item-${Date.now()}` }] 
+        }).eq("id", targetPlayerId);
         await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🛒 ${char.name} a acheté [${item.name}] pour ${customPrice} po.` });
       } else {
         const isSpell = item.type === "Spells"; 
         if (isSpell) {
-          await supabase.from("characters").update({ spells: [...(char.spells || []), { ...clonedItem, id: `spell-${Date.now()}` }] }).eq("id", targetPlayerId);
+          await supabase.from("characters").update({ spells: [...(latestChar.spells || []), { ...clonedItem, id: `spell-${Date.now()}` }] }).eq("id", targetPlayerId);
           await supabase.from("campaign_logs").insert({ campaign_id: id, message: `📖 ${char.name} a appris le sort [${item.name}].` });
         } else {
-          await supabase.from("characters").update({ inventory: [...(char.inventory || []), { ...clonedItem, id: `item-${Date.now()}` }] }).eq("id", targetPlayerId);
+          await supabase.from("characters").update({ inventory: [...(latestChar.inventory || []), { ...clonedItem, id: `item-${Date.now()}` }] }).eq("id", targetPlayerId);
           await supabase.from("campaign_logs").insert({ campaign_id: id, message: `🎁 Le MD a donné [${item.name}] à ${char.name}.` });
         }
       }
