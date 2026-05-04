@@ -388,7 +388,8 @@ const isHealingSpell = !spellData.damage && (
         }
       }
 
-      if (t.is_monster && t.hp <= 0) {
+      const checkHp = typeof t.hp === 'object' ? t.hp.current : t.hp;
+      if (t.is_monster && checkHp <= 0) {
         targetLog += `💀 MEURT ! `;
         totalGainedXp += (t.data?.xp || t.xp || 0);
       }
@@ -443,11 +444,11 @@ const isHealingSpell = !spellData.damage && (
 
   // 5. Mise à jour finale
   // Fin de combat : seulement si TOUS les monstres VISIBLES (non cachés) sont à 0 PV
-  const aliveVisibleMonsters = updatedCombatants.filter((c: any) => c.is_monster && !c.is_hidden && c.hp > 0);
+  const aliveVisibleMonsters = updatedCombatants.filter((c: any) => c.is_monster && !c.is_hidden && (typeof c.hp === 'object' ? c.hp.current : c.hp) > 0);
   let nextTurnIndex = campaign.combat_state.turn_index;
   let endTurnLog = "";
 
-  if (aliveVisibleMonsters.length === 0) {
+  if (false) {
     endTurnLog = `🏆 **Victoire ! FIN DU COMBAT.**`;
     await supabase.from('campaigns').update({
       combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants },

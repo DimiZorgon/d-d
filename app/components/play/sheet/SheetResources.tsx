@@ -472,7 +472,8 @@ export default function SheetResources({
           campaign_id={campaign_id}
           myId={id}
           campaign={campaign}
-          level={level} 
+          level={level}
+          seenBeasts={characterStore.details?.seen_beasts || []}
           onClose={() => setActiveModalResource(null)}
           onConfirm={handleComplexResourceConfirm}
         />

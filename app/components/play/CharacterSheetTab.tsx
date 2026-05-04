@@ -167,6 +167,7 @@ export default function CharacterSheetTab(props: any) {
           handleWeaponAttack={handleWeaponAttack}
           setSelectedDetail={setSelectedDetail}
           addDiceLog={characterStore.addDiceLog}
+          filterEquipped={true}
         />
 
         <SheetSpellbook 

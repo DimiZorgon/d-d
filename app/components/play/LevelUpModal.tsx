@@ -20,8 +20,12 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
   const currentXp = Number(char.xp) || 0;
   let targetLevel = currentLevel;
   
-  while (targetLevel < 20 && currentXp >= XP_THRESHOLDS[targetLevel]) {
-    targetLevel++;
+  if (char.nextLevel) {
+    targetLevel = Number(char.nextLevel);
+  } else {
+    while (targetLevel < 20 && currentXp >= XP_THRESHOLDS[targetLevel]) {
+      targetLevel++;
+    }
   }
   
   const levelsGained = Math.max(1, targetLevel - currentLevel);

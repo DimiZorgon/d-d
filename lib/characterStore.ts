@@ -353,7 +353,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     });
 
     const newHp = { ...state.hp, max: newMaxHp, current: state.hp.current + hpIncrease }; 
-    const newHitDice = { ...state.hitDice, max: newLevel, current: state.hitDice.current + levelsGained }; 
+    const newHitDice = { type: state.hitDice?.type || 8, max: newLevel, current: (state.hitDice?.current || 0) + levelsGained }; 
 
     set({ level: newLevel, hp: newHp, hitDice: newHitDice, spellSlots: newSpellSlots });
 

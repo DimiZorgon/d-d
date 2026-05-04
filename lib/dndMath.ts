@@ -111,8 +111,9 @@ export function calculateMaxSpellSlots(className: string, level: number): Record
 }
 
 export function getHitDieType(className: string): number {
+  if (!className) return 8;
   const c = className.toLowerCase();
-  if (['wizard', 'sorcerer', 'magicien', 'ensorceleur'].includes(c)) return 6;
+  if (['wizard', 'sorcerer', 'magicien', 'ensorceleur', 'mage', 'sorcier'].includes(c)) return 6;
   if (['fighter', 'paladin', 'ranger', 'guerrier', 'rôdeur'].includes(c)) return 10;
   if (['barbarian', 'barbare'].includes(c)) return 12;
   return 8;

@@ -16,9 +16,10 @@ import CharacterSheetTab from "../components/play/CharacterSheetTab";
 import SkillsTab from "../components/play/SkillsTab";
 import SearchTab from "../components/play/SearchTab";
 import StashTab from "../components/play/StashTab";
+import SheetInventory from "../components/play/sheet/SheetInventory";
 import SidebarLogs from "../components/play/SidebarLogs";
 import LevelUpModal from "../components/play/LevelUpModal";
-import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves, combineRollConditions } from "../../lib/conditionEngine";
+import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves, combineRollConditions, getConditionFlags } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
 import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
 import { migrateMapState, isMultiMapState, getActiveMap } from "../../lib/mapStateUtils";
@@ -39,10 +40,11 @@ function PlayContent() {
   const searchParams = useSearchParams();
   const urlCharId = searchParams ? searchParams.get("id") : null;
 
+  const characterStore = useCharacterStore();
   const {
     id, campaign_id, name, level, hp, stats, inventory, xp,
     class: characterClass, heal, addDiceLog, applyLevelUp, addItem, removeItem, addSpell, loadCharacter
-  } = useCharacterStore();
+  } = characterStore;
 
   const { roll3DDice, roll3DDiceDetailed } = useDiceRoller();
 
@@ -60,6 +62,9 @@ function PlayContent() {
   const [spellLevelFilter, setSpellLevelFilter] = useState("all");
   const [isActionPending, setIsActionPending] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
+
+  const currentRound = campaign?.combat_state?.round || 1;
+  const condFlags = getConditionFlags(filterActiveConditions(characterStore.conditions || [], currentRound));
 
   const logsCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -140,7 +145,7 @@ function PlayContent() {
     for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
       if (xp >= XP_THRESHOLDS[i]) { expectedLevel = i + 1; break; }
     }
-    if (expectedLevel > level && !pendingLevelUp) setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats });  }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
+    if (expectedLevel > level && !pendingLevelUp) setPendingLevelUp({ level, xp, nextLevel: expectedLevel, class: characterClass, stats: safeStats });  }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
 
   useEffect(() => {
     if (!id) return;
@@ -154,6 +159,34 @@ function PlayContent() {
   const isMyTurn = campaign?.in_combat && activeCombatant?.id === id;
   const myCombatantGlobal = campaign?.combat_state?.combatants?.find((c: any) => c.id === id);
   const globalForcedCond = myCombatantGlobal?.forced_condition || 'normal';
+
+  // Enregistrement automatique des bêtes rencontrées pour la Forme Sauvage du Druide
+  useEffect(() => {
+    if (characterClass !== 'Druide' && characterClass !== 'Druid') return;
+    if (!campaign?.combat_state?.combatants || !id) return;
+
+    const combatants = campaign.combat_state.combatants;
+    let newSeen = false;
+    const currentSeen = characterStore.details?.seen_beasts || [];
+    const updatedSeen = [...currentSeen];
+
+    for (const c of combatants) {
+      if (c.is_monster) {
+        const type = c.data?.type?.toLowerCase() || '';
+        if ((type === 'beast' || type === 'bête') && !updatedSeen.includes(c.name)) {
+          updatedSeen.push(c.name);
+          newSeen = true;
+        }
+      }
+    }
+
+    if (newSeen) {
+      const newDetails = { ...characterStore.details, seen_beasts: updatedSeen };
+      useCharacterStore.setState({ details: newDetails });
+      supabase.from('characters').update({ details: newDetails }).eq('id', id).then();
+      addDiceLog(`🐾 Nouvelles bêtes mémorisées pour la Forme Sauvage !`);
+    }
+  }, [campaign?.combat_state?.combatants, id, characterClass, characterStore.details, addDiceLog]);
 
   const handleConfirmLevelUp = async (hpIncrease: number) => {
     if (!pendingLevelUp || !id) return;
@@ -215,7 +248,7 @@ function PlayContent() {
 
     let nextIndex = (currentIndex + 1) % updatedCombatants.length;
     let safetyCounter = 0;
-    while (updatedCombatants[nextIndex]?.is_monster && updatedCombatants[nextIndex]?.hp <= 0 && safetyCounter < updatedCombatants.length) {
+    while (updatedCombatants[nextIndex]?.is_monster && (typeof updatedCombatants[nextIndex]?.hp === 'object' ? updatedCombatants[nextIndex]?.hp.current : updatedCombatants[nextIndex]?.hp) <= 0 && safetyCounter < updatedCombatants.length) {
       nextIndex = (nextIndex + 1) % updatedCombatants.length;
       safetyCounter++;
     }
@@ -416,16 +449,16 @@ function PlayContent() {
       return c.is_monster && !c.is_hidden && hp > 0;
     });
 
-    if (aliveVisibleMonsters.length === 0 && campaign?.in_combat) {
-      logMsg += `\n🏆 Victoire ! FIN DU COMBAT.`;
-      await supabase.from('campaigns').update({
-        combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants },
-        in_combat: false
-      }).eq('id', campaign_id);
-      addDiceLog(logMsg);
-      setHasAttacked(true);
-      return; 
-    }
+    // if (aliveVisibleMonsters.length === 0 && campaign?.in_combat) {
+    //  logMsg += `\n🏆 Victoire ! FIN DU COMBAT.`;
+    //  await supabase.from('campaigns').update({
+    //    combat_state: { ...campaign.combat_state, turn_index: 0, round: 1, combatants: updatedCombatants },
+    //    in_combat: false
+    //  }).eq('id', campaign_id);
+    //  addDiceLog(logMsg);
+    //  setHasAttacked(true);
+    //  return; 
+    // }
 
     let finalUpdatedCombatants = [...updatedCombatants];
     let logsToAdd: string[] = [];
@@ -543,6 +576,7 @@ function PlayContent() {
 
         <nav className="shrink-0 flex gap-2 md:gap-3 bg-stone-900 p-2 md:p-3 rounded-xl shadow border border-stone-800 overflow-x-auto no-scrollbar-mobile">
           <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'fiche' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📇 Fiche</button>
+          <button onClick={() => setActiveTab('inventaire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'inventaire' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🎒 Inventaire</button>
           <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'competences' ? 'bg-green-900 text-amber-50 shadow-[0_0_10px_rgba(20,83,45,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>💪🏻 Compétences</button>
           <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'compendium' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🛡️ Armurerie</button>
           <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'grimoire' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📖 Grimoire</button>
@@ -550,7 +584,8 @@ function PlayContent() {
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
-          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} forcedCond={globalForcedCond} movementUsed={movementUsed} setMovementUsed={setMovementUsed} />}
+          {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id} campaign={campaign} id={id} targetId={targetId} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} totalWeight={totalWeight} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ level, xp, nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} forcedCond={globalForcedCond} movementUsed={movementUsed} setMovementUsed={setMovementUsed} />}
+          {activeTab === 'inventaire' && <div className="mt-4"><SheetInventory characterStore={characterStore} campaign={campaign} isMyTurn={isMyTurn} hasAttacked={hasAttacked} condFlags={condFlags} distanceToTarget={0} handleWeaponAttack={handleWeaponAttack} setSelectedDetail={setSelectedDetail} addDiceLog={addDiceLog} filterEquipped={false} /></div>}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} forcedCond={globalForcedCond} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (
@@ -560,7 +595,7 @@ function PlayContent() {
       </section>
 
       <div 
-        className={`fixed inset-y-0 right-0 z-[70] h-full transition-transform w-full md:w-80 bg-stone-900 border-l border-stone-800 shadow-2xl flex flex-col ${logsOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`fixed md:relative inset-y-0 right-0 z-[70] h-full transition-[width,transform,opacity] duration-300 bg-stone-900 border-l border-stone-800 shadow-2xl flex flex-col shrink-0 ${logsOpen ? 'w-full md:w-80 translate-x-0 opacity-100' : 'w-full md:w-0 translate-x-full md:translate-x-0 md:opacity-0 md:border-none'}`}
         onMouseEnter={handleLogsMouseEnter}
         onMouseLeave={handleLogsMouseLeave}
       >

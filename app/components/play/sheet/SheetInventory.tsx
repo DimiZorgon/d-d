@@ -16,7 +16,8 @@ export default function SheetInventory({
   distanceToTarget,
   handleWeaponAttack,
   setSelectedDetail,
-  addDiceLog
+  addDiceLog,
+  filterEquipped
 }: any) {
   const { inventory, toggleEquip, removeItem, name, campaign_id, id } = characterStore;
 
@@ -35,11 +36,15 @@ export default function SheetInventory({
     await supabase.from('campaign_logs').insert({ campaign_id, message: msg });
   };
 
+  const itemsToShow = filterEquipped ? inventory.filter((i: any) => i.isEquipped) : inventory;
+
   return (
     <section className="bg-stone-950/80 p-4 rounded-lg border border-stone-800 backdrop-blur-md shadow-inner">
-      <h2 className="text-xl font-bold font-serif text-amber-500 border-b border-stone-800 pb-2 mb-4">Sac à Dos</h2>
+      <h2 className="text-xl font-bold font-serif text-amber-500 border-b border-stone-800 pb-2 mb-4">
+        {filterEquipped ? "Sac à Dos" : "Inventaire"}
+      </h2>
       <div className="flex flex-col gap-1">
-        {inventory.map((item: any) => {
+        {itemsToShow.map((item: any) => {
           const itemData = item.data || item;
           const descText = (itemData.desc || []).join(" ") + " " + (item.desc || "");
           const maxRange = extractRangeInCases(descText);
@@ -60,18 +65,20 @@ export default function SheetInventory({
                 <div className="flex items-center gap-2">
                   <button onClick={() => shareToChat(item.name, "🎒", descText)} className="text-stone-400 hover:text-amber-100 bg-stone-800 p-1 rounded">📢</button>
                   {/* Bouton d'Attaque (Armes) */}
-                  {item.isEquipped && itemData.damage && campaign?.in_combat && !characterStore.details?.beast_name && (
+                  {campaign?.in_combat && item.isEquipped && itemData.damage && !characterStore.details?.beast_name && (() => {
+                    const canAttack = !campaign?.in_combat || (isMyTurn && !hasAttacked && condFlags.canAct);
+                    return (
                     <button
                       onClick={() => handleWeaponAttack(item)}
-                      disabled={!isMyTurn || hasAttacked || !condFlags.canAct || outOfRange}
-                      className={`text-[10px] font-black px-2 py-1 rounded ${(!isMyTurn || hasAttacked || !condFlags.canAct) ? 'bg-stone-950 text-stone-600 cursor-not-allowed' : outOfRange ? 'bg-red-950/50 text-red-500' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 animate-pulse'}`}
+                      disabled={!canAttack || outOfRange}
+                      className={`text-[10px] font-black px-2 py-1 rounded ${(!canAttack) ? 'bg-stone-950 text-stone-600 cursor-not-allowed' : outOfRange ? 'bg-red-950/50 text-red-500' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 animate-pulse'}`}
                     >
                       {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
                     </button>
-                  )}
+                  );})()}
                   
                   {/* 🐛 NOUVEAU : Bouton Utiliser (Potions, Parchemins, etc.) */}
-                  {(itemData.healing || item.type === "Potion" || itemData.isConsumable) && (
+                  {(!item.isEquipped || itemData.healing || item.type === "Potion" || itemData.isConsumable || item.type === "Wondrous Item") && (!itemData.damage || campaign?.in_combat) && (
                     <button
                       onClick={() => {
                         if (itemData.healing) {
@@ -82,16 +89,14 @@ export default function SheetInventory({
                         } else {
                            shareToChat(item.name, "✨", "Utilise cet objet magique !");
                         }
-                        if (window.confirm(`Consommer [${item.name}] ? Il disparaîtra de votre inventaire.`)) {
-                           removeItem(item.id);
-                        }
+                        removeItem(item.id);
                       }}
                       className="text-[10px] font-black px-2 py-1 rounded bg-emerald-900 border border-emerald-950 hover:bg-emerald-800 text-emerald-50"
                     >
                       UTILISER
                     </button>
                   )}
-                  <button onClick={() => { if (window.confirm(`Jeter [${item.name}] ?`)) removeItem(item.id); }} className="text-stone-600 hover:text-red-700 font-black px-1 ml-1">×</button>
+                  <button onClick={() => { removeItem(item.id); }} className="text-stone-600 hover:text-red-700 font-black px-1 ml-1">×</button>
                 </div>
               </div>
               <div className="pl-10 text-[10px] text-stone-500 italic line-clamp-1">

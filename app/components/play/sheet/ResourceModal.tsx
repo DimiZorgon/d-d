@@ -3,9 +3,9 @@ import { supabase } from "../../../../lib/supabaseClient";
 
 interface ResourceModalProps {
   resource: any; onClose: () => void; onConfirm: (actionData: any) => void;
-  campaign_id?: string; myId?: string; campaign?: any; level?: number;
+  campaign_id?: string; myId?: string; campaign?: any; level?: number; seenBeasts?: string[];
 }
-export default function ResourceModal({ resource, onClose, onConfirm, campaign_id, myId, campaign, level = 2 }: ResourceModalProps) {
+export default function ResourceModal({ resource, onClose, onConfirm, campaign_id, myId, campaign, level = 2, seenBeasts = [] }: ResourceModalProps) {
   const [pointsToSpend, setPointsToSpend] = useState(1);
   const [targetId, setTargetId] = useState<string>(myId || "");
   const [targetCombatantId, setTargetCombatantId] = useState<string>("");
@@ -41,12 +41,26 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
         .select('id, name, data')
         .eq('type', 'Monsters');
       if (data) {
-        // Filtre CR selon niveau (PHB p.66)
+        // Filtre CR et type selon niveau (PHB p.66)
         const maxCr = level >= 8 ? 1 : level >= 4 ? 0.5 : 0.25;
+        const canSwim = level >= 4;
+        const canFly = level >= 8;
+
         const filtered = data.filter((b: any) => {
+          const type = b.data?.type?.toLowerCase() || '';
+          if (type !== 'beast' && type !== 'bête') return false; // Uniquement bêtes
+          
+          if (!seenBeasts.includes(b.name)) return false; // Uniquement monstres rencontrés
+
           const cr = b.data?.challenge_rating ?? 99;
-          const hasWalk = b.data?.speed?.walk;
-          return cr <= maxCr && hasWalk; // Exclut créatures sans déplacement terrestre
+          const hasFly = !!b.data?.speed?.fly;
+          const hasSwim = !!b.data?.speed?.swim;
+          
+          if (cr > maxCr) return false;
+          if (hasFly && !canFly) return false;
+          if (hasSwim && !canSwim) return false;
+          
+          return true;
         }).sort((a: any, b: any) => {
           const crA = a.data?.challenge_rating ?? 0;
           const crB = b.data?.challenge_rating ?? 0;
@@ -57,7 +71,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
       setLoadingBeasts(false);
     };
     fetchBeasts();
-  }, [resource.id, level]);
+  }, [resource.id, level, seenBeasts]);
 
   if (!resource) return null;
 

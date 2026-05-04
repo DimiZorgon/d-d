@@ -299,10 +299,14 @@ function DMDashboardContent() {
   };
 
   const removePlayer = async (charId: string) => { 
-    if (window.confirm("Bannir ce joueur de la campagne ?")) {
-       await supabase.from("characters").update({ campaign_id: null }).eq("id", charId);
-       setCharacters(prev => prev.filter(c => c.id !== charId)); // Mise à jour locale immédiate
-    }
+       const { error } = await supabase.rpc("remove_character_from_campaign", { char_id: charId });
+       if (error) {
+         console.error("Erreur lors de l'expulsion :", error);
+         alert("Veuillez créer la fonction SQL 'remove_character_from_campaign' dans Supabase.");
+       } else {
+         setCharacters(prev => prev.filter(c => c.id !== charId));
+         setActiveTab("campaign");
+       }
   };
 
   const removeMonster = async (combatantId: string) => {
@@ -365,9 +369,9 @@ function DMDashboardContent() {
     await supabase.from("campaigns").update({ combat_state: { ...campaign.combat_state, combatants: updated } }).eq("id", id);
   };
 
-  const nextTurn = async () => {
+  const nextTurn = async (providedCombatants?: any[]) => {
     if (!campaign?.combat_state?.combatants?.length) return;
-    const combatants: any[] = [...campaign.combat_state.combatants];
+    const combatants: any[] = Array.isArray(providedCombatants) ? providedCombatants : [...campaign.combat_state.combatants];
     const currentIdx = campaign.combat_state.turn_index;
     const currentCombatant = combatants[currentIdx];
     let currentRound = campaign.combat_state.round || 1;
@@ -390,7 +394,7 @@ function DMDashboardContent() {
     // On enjambe les monstres morts ET les monstres cachés (ils jouent en coulisses, pas en public)
     while (
       combatants[nextIdx]?.is_monster &&
-      (combatants[nextIdx]?.hp <= 0 || combatants[nextIdx]?.is_hidden) &&
+      ( (typeof combatants[nextIdx]?.hp === 'object' ? combatants[nextIdx]?.hp.current : combatants[nextIdx]?.hp) <= 0 || combatants[nextIdx]?.is_hidden) &&
       safetyCounter < combatants.length
     ) {
       nextIdx = (nextIdx + 1) % combatants.length;
@@ -465,7 +469,7 @@ function DMDashboardContent() {
       const statMap: any = { strength: 'str', force: 'str', dexterity: 'dex', dexterite: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', sagesse: 'wis', charisma: 'cha', charisme: 'cha' };
       const stat = statMap[rawStat] || 'con';
       
-      const targetScore = tgt.stats?.[stat] || 10;
+      const targetScore = tgt.details?.stats?.[stat] || tgt.stats?.[stat] || 10;
       const saveMod = Math.floor((targetScore - 10) / 2);
       let d20 = d20_save ?? 10;
       if (d20_save === undefined) {
@@ -508,7 +512,7 @@ function DMDashboardContent() {
     }
 
     if (finalDamage > 0 && (tgt.active_conditions || []).some((c:any) => c.id === "concentration")) {
-      const conScore = tgt.stats?.con || 10;
+      const conScore = tgt.details?.stats?.con || tgt.stats?.con || 10;
       const conMod = Math.floor((conScore - 10) / 2);
       const dc = Math.max(10, Math.floor(finalDamage / 2));
       let rollCon = d20_con ?? 10;
@@ -588,12 +592,13 @@ function DMDashboardContent() {
 
     if (!caughtTokens || caughtTokens.length === 0) return;
 
-    // 5. Résolution de l'attaque sur les cibles sélectionnées
-    const targets = characters.filter(c => caughtTokens.some((t: any) => t.id === c.id));
-    let logMsg = `⚔️ **${monster.name}** lance **${action.name}**.\n`;
-    let targetsUpdates = [];
+    try {
+      // 5. Résolution de l'attaque sur les cibles sélectionnées
+      const targets = characters.filter(c => caughtTokens.some((t: any) => t.id === c.id));
+      let logMsg = `⚔️ **${monster.name}** lance **${action.name}**.\n`;
+      let updatedCombatants = [...(campaign?.combat_state?.combatants || [])];
 
-    // PRE-ROLL GROUPÉ POUR LES SAUVEGARDES (Point 2) ---
+      // PRE-ROLL GROUPÉ POUR LES SAUVEGARDES (Point 2) ---
     let groupedSaves: number[] = [];
     const saveMatch = (action.desc || "").match(/(?:DC|DD)\s*(\d+)/i);
     if (saveMatch && targets.length > 1) {
@@ -727,11 +732,17 @@ function DMDashboardContent() {
       if (error) {
         console.error(`❌ Erreur BDD lors de la mise à jour des PV de ${updatedTgt.name} :`, error);
       }
+      
+      updatedCombatants = updatedCombatants.map(c => c.id === updatedTgt.id ? { ...c, hp: hpToSave, active_conditions: updatedTgt.active_conditions } : c);
     }
 
-    // 6. Envoi du log de combat et passage au tour suivant
-    await supabase.from("campaign_logs").insert({ campaign_id: id, message: logMsg.trim() });
-    await nextTurn(); 
+      // 6. Envoi du log de combat et passage au tour suivant
+      await supabase.from("campaign_logs").insert({ campaign_id: id, message: logMsg.trim() });
+      await nextTurn(updatedCombatants); 
+    } catch (err: any) {
+      console.error("❌ ERREUR LORS DE L'ATTAQUE :", err);
+      await supabase.from("campaign_logs").insert({ campaign_id: id, message: `❌ Erreur système lors de l'attaque de ${monster.name} : ${err.message}` });
+    }
   };
 
   const handleAddConditionToCombatant = async (combatantId: string, conditionId: string) => {

@@ -202,6 +202,11 @@ export default function SheetSpellbook({
           const spellMaxRange = extractRangeInCases((spellData.range || "") + " " + spellDescText);
           const spellOutOfRange = distanceToTarget !== null && distanceToTarget > spellMaxRange;
 
+          const isCombat = campaign?.in_combat;
+          const canCast = !isCombat || (isMyTurn && !hasAttacked && condFlags.canAct);
+          const hasDamage = !!(spellData.damage || spell.isBeastAction);
+          const shouldShowCastBtn = isCombat || !hasDamage;
+
           return (
             <div key={spell.id} className={`flex flex-col p-1.5 rounded border bg-stone-900 transition-all ${isLevelTooHigh ? 'border-red-900/50 opacity-40' : 'border-stone-800'}`}>
               <div className="flex justify-between items-center w-full">
@@ -234,6 +239,7 @@ export default function SheetSpellbook({
                   >
                     📢
                   </button>
+                  {shouldShowCastBtn && (
                   <button
                     onClick={() => executeAutomatedSpell({
                       spell, caster: characterStore, campaign,
@@ -247,9 +253,9 @@ export default function SheetSpellbook({
                       extractRangeInCases, getScaledDamage,
                       onSelfHeal: (amount: number) => characterStore.heal(amount)
                     })}
-                    disabled={!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct || spellOutOfRange}
+                    disabled={!canCast || isBlocked || spellOutOfRange}
                     className={`text-[10px] font-black px-2 py-1 rounded ${
-                      (!isMyTurn || hasAttacked || isBlocked || !condFlags.canAct)
+                      (!canCast || isBlocked)
                         ? 'bg-stone-950 text-stone-600'
                         : spellOutOfRange
                           ? 'bg-red-950/50 text-red-500'
@@ -258,6 +264,7 @@ export default function SheetSpellbook({
                   >
                     {spellOutOfRange ? `TROP LOIN (${spellMaxRange}c)` : (spell.isBeastAction ? 'ATTAQUER' : 'INCANTER')}
                   </button>
+                  )}
                 </div>
               </div>
             </div>
