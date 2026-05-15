@@ -400,14 +400,14 @@ export default function DMSidebarLogs({
     <div className="flex flex-col h-full bg-stone-900 border-l border-stone-800 p-4">
       <div className="flex items-center justify-between mb-4 border-b border-stone-800 pb-2">
         <h2 className="text-xs font-black text-red-700 uppercase tracking-[0.2em] font-serif">Journal du MJ</h2>
-        <button onClick={() => setLogsOpen(false)} className="text-stone-400 hover:text-red-500 font-black text-xs uppercase tracking-widest transition-colors">
+        <button data-testid="btn-dmsidebarlogs-1" onClick={() => setLogsOpen(false)} className="text-stone-400 hover:text-red-500 font-black text-xs uppercase tracking-widest transition-colors">
           × Fermer
         </button>
       </div>
 
       {/* Navigation (Onglets) */}
       <div className="flex gap-1 mb-4 shrink-0 bg-stone-950 p-1.5 rounded-xl border border-stone-800 shadow-inner">
-        <button
+        <button data-testid="btn-dmsidebarlogs-2"
           onClick={() => setTab("system")}
           className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all border ${tab === "system"
               ? "bg-red-900 border-red-950 text-amber-50 shadow-lg"
@@ -416,7 +416,7 @@ export default function DMSidebarLogs({
         >
           ⚔️ Combat ({systemLogs.length})
         </button>
-        <button
+        <button data-testid="btn-dmsidebarlogs-3"
           onClick={() => setTab("chat")}
           className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all border ${tab === "chat"
               ? "bg-red-900 border-red-950 text-amber-50 shadow-lg"
@@ -425,7 +425,7 @@ export default function DMSidebarLogs({
         >
           💬 Chat ({chatLogs.length})
         </button>
-        <button
+        <button data-testid="btn-dmsidebarlogs-4"
           onClick={() => setTab("quests")}
           className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all border ${tab === "quests"
               ? "bg-amber-900 border-amber-950 text-amber-50 shadow-lg"
@@ -470,7 +470,7 @@ export default function DMSidebarLogs({
       </div>
 
       {/* Saisie message */}
-      <form
+      <form data-testid="form-dmsidebarlogs-8"
         onSubmit={(e) => {
           e.preventDefault();
           handleSendLog(speaker);
@@ -478,7 +478,7 @@ export default function DMSidebarLogs({
         className="flex flex-col gap-2 shrink-0"
       >
         {npcs.length > 0 && (
-          <select value={speaker} onChange={e => setSpeaker(e.target.value)} className="bg-stone-950 border border-stone-800 rounded p-1 text-xs text-stone-400 focus:outline-none">
+          <select data-testid="select-dmsidebarlogs-7" value={speaker} onChange={e => setSpeaker(e.target.value)} className="bg-stone-950 border border-stone-800 rounded p-1 text-xs text-stone-400 focus:outline-none">
             <option value="MD">Maître de Jeu</option>
             {npcs.map((npc: any) => (
               <option key={npc.id} value={npc.firstname ? `${npc.firstname} ${npc.name}` : npc.name}>
@@ -488,14 +488,14 @@ export default function DMSidebarLogs({
           </select>
         )}
         <div className="flex gap-2">
-          <input
+          <input data-testid="input-dmsidebarlogs-6"
             type="text"
             value={dmMessage}
             onChange={(e) => setDmMessage(e.target.value)}
             placeholder="Message au groupe..."
             className="flex-1 bg-stone-950 border border-stone-800 rounded p-2 text-sm focus:outline-none focus:border-red-900/50 text-stone-300 placeholder-stone-700 shadow-inner"
           />
-          <button
+          <button data-testid="btn-dmsidebarlogs-5"
             type="submit"
             className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-4 py-2 rounded transition-all shadow-md uppercase text-[10px] tracking-widest"
           >

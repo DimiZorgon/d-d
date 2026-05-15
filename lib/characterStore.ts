@@ -6,23 +6,12 @@ import { create } from 'zustand';
 import { calculateModifier, calculateMaxSpellSlots, calculateProficiencyBonus } from './dndMath';
 import { supabase } from './supabaseClient'; 
 import { calculateCharacterResources } from '../app/components/play/resourceCalculator';
-import { ActiveCondition } from './conditionEngine';
-import { InventoryItem, Spell, Currency, ClassResource } from '../type/types';
+import { Character, InventoryItem, Spell, Currency, ClassResource, ActiveCondition, Combatant } from '../types';
 
 /**
  * Interface représentant l'état global du personnage dans le store Zustand.
  */
-interface CharacterState {
-  id?: string; campaign_id?: string;
-  name: string; level: number; race: string; class: string; xp: number; currency: Currency; avatarUrl?: string;
-  hp: { current: number; max: number; }; hitDice: { current: number; max: number; type: number; }; 
-  stats: { str: number; dex: number; con: number; int: number; wis: number; cha: number; };
-  spellSlots: Record<number, { current: number; max: number }>;
-  diceLogs: string[]; inventory: InventoryItem[]; spells: Spell[];
-  deathSaves: { successes: number; failures: number; }; 
-  resources: ClassResource[];
-  conditions: ActiveCondition[];
-  details: { background?: string; alignment?: string; speed?: number; languages?: string[]; proficiencies?: string[]; savingThrows?: string[]; [key: string]: any; };
+interface CharacterState extends Character {
 
   /** Calcule les statistiques de sorts (DD et bonus d'attaque). */
   getSpellStats: () => { dc: number; attack: number; attr: string };
@@ -100,18 +89,18 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     let attr = 'int'; 
     if (['clerc', 'druide', 'rôdeur', 'moine'].includes(c)) attr = 'wis';
     if (['paladin', 'barde', 'sorcier', 'occultiste', 'warlock'].includes(c)) attr = 'cha';
-    const mod = calculateModifier((s.stats as any)[attr] || 10);
+    const mod = calculateModifier(s.stats[attr as keyof Character['stats']] || 10);
     return { dc: 8 + prof + mod, attack: prof + mod, attr: attr.toUpperCase() };
   },
 
-  loadCharacter: (data: any) => set((state) => {
-    const ds = data.death_saves !== undefined ? data.death_saves : data.deathSaves !== undefined ? data.deathSaves : state.deathSaves;
+  loadCharacter: (data: Partial<Character>) => set((state) => {
+    const ds = data.deathSaves !== undefined ? data.deathSaves : state.deathSaves;
     const cond = data.details?.conditions !== undefined ? data.details.conditions : data.conditions !== undefined ? data.conditions : state.conditions;
     let newHp = data.hp !== undefined ? data.hp : state.hp;
     if (typeof newHp === 'number') {
       newHp = { max: newHp, current: newHp };
     }
-    const newHitDice = data.hit_dice !== undefined ? data.hit_dice : data.hitDice !== undefined ? data.hitDice : state.hitDice;
+    const newHitDice = data.hitDice !== undefined ? data.hitDice : state.hitDice;
     const newLevel = data.level !== undefined ? data.level : state.level;
     const newClass = data.class !== undefined ? data.class : state.class;
     const newStats = data.stats || state.stats;
@@ -121,13 +110,13 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const normalizeId = (id: string) => id.replace(/-/g, '_').toLowerCase();
 
     const mergedFromCalc = calculatedResources.map(calcRes => {
-      const saved = savedResources.find((r: any) => normalizeId(r.id) === calcRes.id);
+      const saved = savedResources.find((r: ClassResource) => normalizeId(r.id) === calcRes.id);
       return saved ? { ...calcRes, current: saved.current } : calcRes;
     });
     // Inclure les ressources sauvegardées non couvertes par la classe actuelle (ex: perso multi-classe)
     const extraSaved = savedResources
-      .filter((r: any) => !calculatedResources.some(c => c.id === normalizeId(r.id)))
-      .map((r: any) => ({ ...r, id: normalizeId(r.id) })); // Normaliser les tirets → underscores
+      .filter((r: ClassResource) => !calculatedResources.some(c => c.id === normalizeId(r.id)))
+      .map((r: ClassResource) => ({ ...r, id: normalizeId(r.id) })); // Normaliser les tirets → underscores
     const mergedResources = [...mergedFromCalc, ...extraSaved];
     const newDetails = {
       speed: 30, languages: [], proficiencies: [], savingThrows: [],
@@ -137,18 +126,18 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
 
     const newState = { 
       ...state, ...data,
-      avatarUrl: data.avatar_url || data.avatarUrl || state.avatarUrl,
+      avatarUrl: data.avatarUrl || state.avatarUrl,
       deathSaves: ds, conditions: cond, hp: newHp, hitDice: newHitDice,
       resources: mergedResources,
       details: newDetails,    
     };
     
     const maxSlots = calculateMaxSpellSlots(newState.class || "Wizard", newState.level || 1);
-    const updatedSlots: any = {};
-    Object.entries(maxSlots).forEach(([lvl, max]) => {
-      const existingData = data.spell_slots || data.spellSlots;
-      const existing = existingData ? existingData[Number(lvl)] : state.spellSlots[Number(lvl)];
-      updatedSlots[Number(lvl)] = { max, current: existing ? existing.current : max };
+    const updatedSlots: Record<number, { current: number; max: number }> = {};
+    Object.entries(maxSlots).forEach(([lvlStr, max]) => {
+      const lvl = Number(lvlStr);
+      const existing = data.spellSlots ? data.spellSlots[lvl] : state.spellSlots[lvl];
+      updatedSlots[lvl] = { max, current: existing ? existing.current : max };
     });
     
     newState.spellSlots = updatedSlots;
@@ -210,7 +199,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   updateProfile: async (updates) => {
     const state = get();
     if (!state.id) return;
-    const dbUpdates: any = {}; const stateUpdates: any = {};
+    const dbUpdates: Record<string, unknown> = {}; const stateUpdates: Partial<CharacterState> = {};
     if (updates.name !== undefined) { dbUpdates.name = updates.name; stateUpdates.name = updates.name; }
     if (updates.background !== undefined) { const newDetails = { ...state.details, background: updates.background }; dbUpdates.details = newDetails; stateUpdates.details = newDetails; }
     if (updates.avatarUrl !== undefined) { dbUpdates.avatar_url = updates.avatarUrl; stateUpdates.avatarUrl = updates.avatarUrl; }
@@ -400,7 +389,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     }
     return false;
   },
-  wildShape: async (beast, beastTokenUrl) => {
+  wildShape: async (beast: { name: string; data?: { strength?: number; dexterity?: number; constitution?: number; hit_points?: number; speed?: { walk?: number } } }, beastTokenUrl: string | null) => {
   const state = get();
   const backup = {
     hp: state.hp,
@@ -430,8 +419,8 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     beast_token_url: beastTokenUrl,
     speed: beastSpeed,
     conditions: [
-      ...(state.details?.conditions || []).filter((c: any) => c.id !== 'wild_shaped'),
-      { id: 'wild_shaped', name: `Forme Sauvage (${beast.name})`, startRound: null, durationRounds: null }
+      ...(state.details?.conditions || []).filter((c: ActiveCondition) => c.id !== 'wild_shaped'),
+      { id: 'wild_shaped', name: `Forme Sauvage (${beast.name})`, startRound: 0, durationRounds: null }
     ]
   };
 
@@ -448,7 +437,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const { data: camp } = await supabase.from('campaigns')
       .select('combat_state').eq('id', state.campaign_id).single();
     if (camp?.combat_state?.combatants) {
-      const updatedCombatants = camp.combat_state.combatants.map((c: any) =>
+      const updatedCombatants = camp.combat_state.combatants.map((c: Combatant) =>
         c.id !== state.id ? c
           : { ...c, avatar_url: tokenUrl, display_name: `${state.name} 🐻` }
       );
@@ -471,7 +460,7 @@ revertWildShape: async () => {
     beast_data: null,
     beast_token_url: null,
     speed: backup.speed,
-    conditions: (state.details?.conditions || []).filter((c: any) => c.id !== 'wild_shaped')
+    conditions: (state.details?.conditions || []).filter((c: ActiveCondition) => c.id !== 'wild_shaped')
   };
 
   set({ hp: backup.hp, stats: backup.stats, details: newDetails, avatarUrl: backup.avatarUrl });
@@ -486,7 +475,7 @@ revertWildShape: async () => {
     const { data: camp } = await supabase.from('campaigns')
       .select('combat_state').eq('id', state.campaign_id).single();
     if (camp?.combat_state?.combatants) {
-      const updatedCombatants = camp.combat_state.combatants.map((c: any) =>
+      const updatedCombatants = camp.combat_state.combatants.map((c: Combatant) =>
         c.id !== state.id ? c
           : { ...c, avatar_url: backup.avatarUrl, display_name: undefined }
       );

@@ -124,19 +124,19 @@ export default function Dashboard() {
           <p className="text-stone-400">Sélectionnez votre Héros ou créez une nouvelle légende.</p>
         </div>
         <div className="flex gap-4">
-          <button 
+          <button data-testid="btn-page-1" 
             onClick={() => setIsSettingsOpen(true)}
             className="bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold px-4 py-2 rounded-lg transition-colors flex items-center gap-2 border border-stone-700 shadow-md"
           >
             ⚙️ Paramètres
           </button>
-          <button onClick={() => router.push("/builder")} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-6 py-2 rounded-lg shadow-[0_0_15px_rgba(153,27,27,0.4)] transition-all uppercase tracking-widest text-xs">
+          <button data-testid="btn-page-2" onClick={() => router.push("/builder")} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-6 py-2 rounded-lg shadow-[0_0_15px_rgba(153,27,27,0.4)] transition-all uppercase tracking-widest text-xs">
             + NOUVEAU HÉROS
           </button>
-          <button onClick={() => router.push("/dm")} className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 font-black px-6 py-2 rounded-lg shadow-lg transition-all uppercase tracking-widest text-xs">
+          <button data-testid="btn-page-3" onClick={() => router.push("/dm")} className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 font-black px-6 py-2 rounded-lg shadow-lg transition-all uppercase tracking-widest text-xs">
             👑 Campagnes (MD)
           </button>
-          <button onClick={handleLogout} className="bg-stone-900 hover:bg-red-950/50 hover:text-red-400 border border-stone-800 text-stone-500 font-bold px-4 py-2 rounded-lg transition-colors">
+          <button data-testid="btn-page-4" onClick={handleLogout} className="bg-stone-900 hover:bg-red-950/50 hover:text-red-400 border border-stone-800 text-stone-500 font-bold px-4 py-2 rounded-lg transition-colors">
             Quitter
           </button>
         </div>
@@ -146,13 +146,13 @@ export default function Dashboard() {
         {characters.length === 0 ? (
           <div className="col-span-full text-center py-24 bg-stone-900/50 border border-stone-800 rounded-2xl shadow-inner backdrop-blur-sm">
             <p className="text-stone-400 text-lg mb-4 font-serif italic">Aucun héros n'est attablé pour le moment.</p>
-            <button onClick={() => router.push("/builder")} className="text-amber-500 font-black hover:underline uppercase tracking-widest text-sm">Créer mon premier personnage</button>
+            <button data-testid="btn-page-5" onClick={() => router.push("/builder")} className="text-amber-500 font-black hover:underline uppercase tracking-widest text-sm">Créer mon premier personnage</button>
           </div>
         ) : (
           characters.map((char) => (
             <div key={char.id} className="bg-stone-900/90 border border-stone-800 rounded-2xl p-6 shadow-2xl hover:border-amber-700/50 transition-all flex flex-col group relative backdrop-blur-md">
               
-              <button 
+              <button data-testid="btn-page-6" 
                 onClick={() => handleDeleteCharacter(char.id, char.name)}
                 className="absolute top-4 right-4 text-stone-600 hover:text-red-500 font-black opacity-0 group-hover:opacity-100 transition-opacity"
                 title="Supprimer le personnage"
@@ -176,7 +176,7 @@ export default function Dashboard() {
               </div>
               
               <div className="flex gap-2 mt-2">
-                <button 
+                <button data-testid="btn-page-7" 
                   onClick={() => handlePlay(char)}
                   className="flex-1 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-2 rounded-lg transition-all shadow-[0_0_10px_rgba(153,27,27,0.3)] uppercase text-xs tracking-widest"
                 >
@@ -184,7 +184,7 @@ export default function Dashboard() {
                 </button>
 
                 {char.campaign_id ? (
-                  <button 
+                  <button data-testid="btn-page-8" 
                     onClick={() => handleLeaveCampaign(char.id)}
                     className="flex-1 font-bold py-2 rounded-lg transition-all border text-[10px] uppercase tracking-tighter bg-amber-900/30 hover:bg-red-950/40 text-amber-400 hover:text-red-400 border-amber-800 hover:border-red-900"
                     title="Cliquer pour quitter la campagne"
@@ -192,7 +192,7 @@ export default function Dashboard() {
                     ✓ En Campagne
                   </button>
                 ) : (
-                  <button 
+                  <button data-testid="btn-page-9" 
                     onClick={() => handleJoinCampaign(char.id)}
                     className="flex-1 font-bold py-2 rounded-lg transition-all border text-[10px] uppercase tracking-tighter bg-stone-800 border-stone-700 hover:border-amber-700 text-stone-300"
                   >

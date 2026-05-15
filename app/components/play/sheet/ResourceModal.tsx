@@ -89,21 +89,21 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
           {resource.id === "ki" && (
             <div className="flex flex-col gap-3">
               <p className="text-sm font-bold mb-2">Quelle technique martiale voulez-vous utiliser ? (Coût : 1 Ki)</p>
-              <button 
+              <button data-testid="btn-resourcemodal-1" 
                 onClick={() => setActionChoice("flurry")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "flurry" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
                 <div className="font-bold">👊 Déluge de coups</div>
                 <div className="text-xs text-stone-400 mt-1">Immédiatement après l'action Attaquer, portez deux attaques à mains nues en action bonus.</div>
               </button>
-              <button 
+              <button data-testid="btn-resourcemodal-2" 
                 onClick={() => setActionChoice("patient_defense")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "patient_defense" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
                 <div className="font-bold">🛡️ Défense patiente</div>
                 <div className="text-xs text-stone-400 mt-1">Prenez l'action Esquive en action bonus à ce tour.</div>
               </button>
-              <button 
+              <button data-testid="btn-resourcemodal-3" 
                 onClick={() => setActionChoice("step_of_the_wind")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "step_of_the_wind" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
@@ -117,7 +117,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
             <div className="flex flex-col gap-4">
               <label className="text-sm font-bold">Points à dépenser pour soigner :</label>
               <div className="flex items-center gap-4">
-                <input 
+                <input data-testid="input-resourcemodal-14" 
                   type="range" 
                   min="1" 
                   max={resource.current} 
@@ -133,7 +133,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
                 <label className="text-sm font-bold block mb-2">Cible :</label>
                 <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto custom-scrollbar">
                   {players.map((p: any) => (
-                    <button 
+                    <button data-testid={`btn-p-${p.id}`}  
                       key={p.id}
                       onClick={() => setTargetId(p.id)}
                       className={`flex flex-col items-start p-2 rounded border transition-all ${targetId === p.id ? 'bg-amber-900/40 border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'bg-stone-800 border-stone-700 hover:border-amber-700'}`}
@@ -152,7 +152,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
               <p className="text-sm font-bold mb-2">À qui voulez-vous donner l'Inspiration Bardique ?</p>
               <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto custom-scrollbar">
                 {players.filter(p => p.id !== myId).map((p: any) => (
-                  <button 
+                  <button data-testid={`btn-p-${p.id}`}  
                     key={p.id}
                     onClick={() => setTargetId(p.id)}
                     className={`flex flex-col items-start p-2 rounded border transition-all ${targetId === p.id ? 'bg-amber-900/40 border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.2)]' : 'bg-stone-800 border-stone-700 hover:border-amber-700'}`}
@@ -168,14 +168,14 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
           {resource.id === "sorcery_points" && (
             <div className="flex flex-col gap-3">
               <p className="text-sm font-bold mb-2">Que voulez-vous faire ?</p>
-              <button 
+              <button data-testid="btn-resourcemodal-6" 
                 onClick={() => setActionChoice("create_slot")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "create_slot" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
                 <div className="font-bold">✨ Créer un emplacement de sort</div>
                 <div className="text-xs text-stone-400 mt-1">Convertir des points de sorcellerie en emplacement de sort.</div>
               </button>
-              <button 
+              <button data-testid="btn-resourcemodal-7" 
                 onClick={() => setActionChoice("metamagic")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "metamagic" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
@@ -186,7 +186,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
               {actionChoice === "create_slot" && (
                 <div className="mt-4 p-3 bg-stone-950 rounded border border-stone-800">
                   <label className="text-sm font-bold block mb-2">Niveau de l'emplacement (Coût en points) :</label>
-                  <select 
+                  <select data-testid="select-resourcemodal-16" 
                     value={pointsToSpend} 
                     onChange={(e) => setPointsToSpend(parseInt(e.target.value))}
                     className="w-full bg-stone-900 border border-stone-700 rounded p-2 text-amber-100"
@@ -205,7 +205,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
           <div className="flex flex-col gap-3">
             {/* Si déjà en forme sauvage → proposer de revenir */}
             {resource.isActive ? (
-              <button
+              <button data-testid="btn-resourcemodal-8"
                 onClick={() => setActionChoice("revert")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "revert" ? "bg-green-900/40 border-green-500" : "bg-stone-800 border-stone-700 hover:border-green-700"}`}
               >
@@ -215,7 +215,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
             ) : (
               <>
                 <p className="text-sm font-bold">Choisissez une forme animale :</p>
-                <input
+                <input data-testid="input-resourcemodal-15"
                   value={beastSearch}
                   onChange={e => setBeastSearch(e.target.value)}
                   placeholder="Rechercher..."
@@ -233,7 +233,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
                         const ac = b.data?.armor_class ?? b.data?.armor_class?.[0]?.value ?? '?';
                         const spd = b.data?.speed?.walk ?? '?';
                         return (
-                          <button
+                          <button data-testid={`btn-b-${b.id}`} 
                             key={b.id}
                             onClick={() => setSelectedBeast(b)}
                             className={`p-2.5 text-left rounded-lg border transition-all ${selectedBeast?.id === b.id ? "bg-green-900/40 border-green-500 text-green-100" : "bg-stone-800 border-stone-700 hover:border-green-700"}`}
@@ -272,7 +272,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
                 { id: "rally",             icon: "💪", label: "Ralliement",              desc: "Un allié gagne des PV temporaires (dé + mod. CHA).", needsTarget: false },
                 { id: "other",             icon: "🎲", label: "Autre manœuvre",          desc: "Utilisez le dé pour toute autre manœuvre.", needsTarget: false },
               ].map((m) => (
-                <button
+                <button data-testid={`btn-m-${m.id}`} 
                   key={m.id}
                   onClick={() => setActionChoice(m.id)}
                   className={`p-3 text-left rounded-lg border transition-all ${actionChoice === m.id ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
@@ -290,7 +290,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
                     {(campaign?.combat_state?.combatants || [])
                       .filter((c: any) => c.is_monster && (typeof c.hp === 'object' ? c.hp.current > 0 : c.hp > 0))
                       .map((c: any) => (
-                        <button
+                        <button data-testid={`btn-c-${c.id}`} 
                           key={c.id}
                           onClick={() => setTargetCombatantId(c.id)}
                           className={`p-2 text-left rounded border transition-all ${targetCombatantId === c.id ? "bg-red-900/40 border-red-500 text-red-100" : "bg-stone-800 border-stone-700 hover:border-red-700"}`}
@@ -309,13 +309,13 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
         </div>
 
         <footer className="bg-stone-950 p-4 border-t border-stone-800 flex justify-end gap-3">
-          <button 
+          <button data-testid="btn-resourcemodal-12" 
             onClick={onClose}
             className="px-4 py-2 rounded font-bold text-stone-400 hover:text-stone-200 transition-colors"
           >
             ANNULER
           </button>
-          <button 
+          <button data-testid="btn-resourcemodal-13" 
             onClick={() => {
               if (resource.id === "ki" && !actionChoice) return;
               if (resource.id === "sorcery_points" && !actionChoice) return;

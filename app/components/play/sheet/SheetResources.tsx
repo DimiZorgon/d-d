@@ -354,7 +354,7 @@ export default function SheetResources({
                 {/* Ligne principale */}
                 <div className="flex items-center gap-3 p-3">
                   {/* Icône + nom cliquable */}
-                  <button
+                  <button data-testid="btn-sheetresources-1"
                     onClick={() => setExpandedResource(isExpanded ? null : res.id)}
                     className="flex items-center gap-2 flex-1 text-left group"
                   >
@@ -382,7 +382,7 @@ export default function SheetResources({
                     <span className="text-amber-100 font-mono text-base min-w-[3rem] text-center">
                       {res.current}<span className="text-stone-500 text-xs">/{res.max}</span>
                     </span>
-                    <button
+                    <button data-testid="btn-sheetresources-2"
                       title={disabledReason || `Utiliser ${res.name}`}
                       onClick={() => {
                         if (isComplex) { 
@@ -437,7 +437,7 @@ export default function SheetResources({
         </div>
 
         <div className="flex gap-2 w-full">
-          <button
+          <button data-testid="btn-sheetresources-3"
             disabled={campaign?.in_combat || (hitDice?.current || 0) <= 0}
             onClick={async () => {
               if ((hitDice?.current || 0) > 0) {
@@ -452,7 +452,7 @@ export default function SheetResources({
             <span className="font-black text-sm">REPOS COURT</span>
             <span className="text-[10px] opacity-80">Dés : {hitDice?.current || 0}/{hitDice?.max || 1}</span>
           </button>
-          <button
+          <button data-testid="btn-sheetresources-4"
             disabled={campaign?.in_combat}
             onClick={async () => {
               longRest();

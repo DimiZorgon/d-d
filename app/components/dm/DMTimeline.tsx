@@ -29,12 +29,12 @@ export default function DMTimeline({
            <span className="text-3xl font-black text-amber-50 leading-none font-serif">{campaign.combat_state.round || 1}</span>
         </div>
         <span className="text-red-700 font-black text-lg uppercase tracking-[0.4em] font-serif opacity-90 drop-shadow-lg">Timeline</span>
-        <button onClick={nextTurn} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-2.5 px-8 rounded-xl text-xs shadow-2xl transition-all active:scale-95 uppercase tracking-[0.2em]">
+        <button data-testid="btn-dmtimeline-1" onClick={nextTurn} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-2.5 px-8 rounded-xl text-xs shadow-2xl transition-all active:scale-95 uppercase tracking-[0.2em]">
           Suivant ➔
         </button>
       </div>
       
-      <div className="flex gap-4 items-center overflow-x-auto custom-scrollbar pb-12 pt-2 px-2">
+      <div data-testid={`div-c-${c.id}`}  className="flex gap-4 items-center overflow-x-auto custom-scrollbar pb-12 pt-2 px-2">
         {campaign.combat_state.combatants.map((c: any, index: number) => {
           const isCurrentTurn = index === campaign.combat_state.turn_index;
           const isTargeted = c.id === dmTargetId;
@@ -59,7 +59,7 @@ export default function DMTimeline({
               onClick={() => setDmTargetId(c.id === dmTargetId ? null : c.id)}
               className={`relative flex flex-col gap-2 p-4 rounded-2xl min-w-[200px] shrink-0 border-2 transition-all cursor-pointer select-none hover:z-50 shadow-lg ${
                 isCurrentTurn ? 'bg-stone-900 border-red-700 shadow-[0_0_30px_rgba(153,27,27,0.3)] scale-105 z-10' : 'bg-stone-900/60 border-stone-800 hover:border-stone-700 hover:bg-stone-900'
-              } ${isTargeted ? 'ring-2 ring-amber-500 ring-offset-4 ring-offset-stone-950' : ''}`}
+              } ${isTargeted ? 'ring-2 ring-amber-500 ring-offset-4 ring-offset-stone-950' : ''}`} data-testid={`div-set-dm-target-id-${c.id || c.name || Math.random().toString(36).substring(7)}`}
             >
               <div className="flex justify-between items-start mb-2">
                 <span className={`font-black text-sm truncate pr-2 flex items-center gap-2 font-serif uppercase tracking-tight transition-colors ${c.is_monster ? 'text-red-600' : 'text-amber-600'}`}>
@@ -69,14 +69,14 @@ export default function DMTimeline({
                   {c.initiative}
                 </span>
                 <div className="flex gap-1 ml-2">
-                  <button 
+                  <button data-testid="btn-dmtimeline-2" 
                     onClick={(e) => { e.stopPropagation(); handleToggleAdvantage(c.id, 'avantage'); }}
                     className={`w-6 h-6 flex items-center justify-center rounded text-[8px] font-black border transition-all ${c.forced_condition === 'avantage' ? 'bg-green-600 border-green-400 text-white shadow-[0_0_10px_rgba(34,197,94,0.5)]' : 'bg-stone-900 border-stone-800 text-green-500 hover:border-green-700'}`}
                     title="Forcer Avantage"
                   >
                     AVT
                   </button>
-                  <button 
+                  <button data-testid="btn-dmtimeline-3" 
                     onClick={(e) => { e.stopPropagation(); handleToggleAdvantage(c.id, 'desavantage'); }}
                     className={`w-6 h-6 flex items-center justify-center rounded text-[8px] font-black border transition-all ${c.forced_condition === 'desavantage' ? 'bg-red-600 border-red-400 text-white shadow-[0_0_10px_rgba(220,38,38,0.5)]' : 'bg-stone-900 border-stone-800 text-red-500 hover:border-red-700'}`}
                     title="Forcer Désavantage"
@@ -86,13 +86,13 @@ export default function DMTimeline({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5 min-h-[22px]">
+              <div data-testid={`div-cond-${cond.id}`}  className="flex flex-wrap gap-1.5 min-h-[22px]">
                 {(Array.isArray(c.active_conditions) ? c.active_conditions : []).map((cond: any, i: number) => {
                   const def = CONDITIONS_DB[cond.id];
                   if (!def) return null;
                   const remaining = getRemainingRounds(cond, campaign.combat_state.round || 1);
                   return (
-                    <div key={i} onClick={(e) => e.stopPropagation()} className="group relative flex items-center justify-center w-6 h-6 bg-stone-950 border border-stone-800 rounded shadow-inner text-sm cursor-pointer hover:scale-110 transition-transform">
+                    <div key={i} onClick={(e) => e.stopPropagation()} className="group relative flex items-center justify-center w-6 h-6 bg-stone-950 border border-stone-800 rounded shadow-inner text-sm cursor-pointer hover:scale-110 transition-transform" data-testid={`div-stop-propagation-${c.id || c.name || Math.random().toString(36).substring(7)}`}>
                       {def.icon}
                       <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-64 p-4 bg-stone-900 border border-stone-800 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[100] pointer-events-none backdrop-blur-md">
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-stone-800"></div>
@@ -112,30 +112,30 @@ export default function DMTimeline({
               {c.is_monster ? (
                 <div className="flex items-center justify-between gap-1 mt-3 pt-3 border-t border-stone-800/50 transition-all">
                   <div className="flex gap-1.5">
-                    <button onClick={(e) => { e.stopPropagation(); openMonsterDetail(c); }} className="bg-stone-800 hover:bg-stone-700 text-stone-300 text-[9px] font-black px-2 py-1.5 rounded border border-stone-700 transition-all uppercase tracking-widest shadow-sm hover:border-amber-900/50" title="Inspecter">🔍</button>
-                    <button onClick={(e) => { e.stopPropagation(); toggleMonsterVisibility(c.id); }} className="bg-stone-800 hover:bg-stone-700 text-stone-300 text-[9px] font-black px-2 py-1.5 rounded border border-stone-700 transition-all shadow-sm hover:border-amber-900/50" title={c.is_hidden ? "Révéler" : "Cacher"}>{c.is_hidden ? '🙈' : '👁️'}</button>
+                    <button data-testid="btn-dmtimeline-4" onClick={(e) => { e.stopPropagation(); openMonsterDetail(c); }} className="bg-stone-800 hover:bg-stone-700 text-stone-300 text-[9px] font-black px-2 py-1.5 rounded border border-stone-700 transition-all uppercase tracking-widest shadow-sm hover:border-amber-900/50" title="Inspecter">🔍</button>
+                    <button data-testid="btn-dmtimeline-5" onClick={(e) => { e.stopPropagation(); toggleMonsterVisibility(c.id); }} className="bg-stone-800 hover:bg-stone-700 text-stone-300 text-[9px] font-black px-2 py-1.5 rounded border border-stone-700 transition-all shadow-sm hover:border-amber-900/50" title={c.is_hidden ? "Révéler" : "Cacher"}>{c.is_hidden ? '🙈' : '👁️'}</button>
                   </div>
                   <div className="flex items-center bg-stone-950 rounded-lg p-0.5 border border-stone-800 shadow-inner">
-                    <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, -1); }} className="text-red-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">-</button>
-                    <input type="number" value={displayHp} onChange={(e) => setCombatantHp(c.id, parseInt(e.target.value) || 0)} onClick={(e) => e.stopPropagation()} className={`w-10 text-center bg-transparent border-none outline-none font-mono font-black text-[11px] ${displayHp <= 0 ? 'text-red-700' : 'text-amber-100'} [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none transition-colors`} />
-                    <button onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, 1); }} className="text-green-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">+</button>
+                    <button data-testid="btn-dmtimeline-6" onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, -1); }} className="text-red-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">-</button>
+                    <input data-testid="input-dmtimeline-11" type="number" value={displayHp} onChange={(e) => setCombatantHp(c.id, parseInt(e.target.value) || 0)} onClick={(e) => e.stopPropagation()} className={`w-10 text-center bg-transparent border-none outline-none font-mono font-black text-[11px] ${displayHp <= 0 ? 'text-red-700' : 'text-amber-100'} [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none transition-colors`} />
+                    <button data-testid="btn-dmtimeline-7" onClick={(e) => { e.stopPropagation(); updateMonsterHp(c.id, 1); }} className="text-green-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">+</button>
                   </div>
-                  {displayHp <= 0 && <button onClick={(e) => { e.stopPropagation(); removeMonster(c.id); }} className="text-red-900 hover:text-red-600 transition-colors font-black p-1 hover:bg-red-900/10 rounded" title="Bannir">❌</button>}
+                  {displayHp <= 0 && <button data-testid="btn-dmtimeline-8" onClick={(e) => { e.stopPropagation(); removeMonster(c.id); }} className="text-red-900 hover:text-red-600 transition-colors font-black p-1 hover:bg-red-900/10 rounded" title="Bannir">❌</button>}
                 </div>
               ) : (
                 <div className="mt-3 pt-3 border-t border-stone-800/50 flex justify-between items-center text-[10px] text-stone-500 font-black font-serif uppercase tracking-tight">
                   <span>CA: {c.ac || 10}</span>
                   {/* --- NOUVEAU CONTRÔLE DE PV POUR LES JOUEURS --- */}
                   <div className="flex items-center bg-stone-950 rounded-lg p-0.5 border border-stone-800 shadow-inner">
-                    <button onClick={(e) => { e.stopPropagation(); setCombatantHp(c.id, displayHp - 1); }} className="text-red-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">-</button>
-                    <input 
+                    <button data-testid="btn-dmtimeline-9" onClick={(e) => { e.stopPropagation(); setCombatantHp(c.id, displayHp - 1); }} className="text-red-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">-</button>
+                    <input data-testid="input-dmtimeline-12" 
                        type="number" 
                        value={displayHp} 
                        onChange={(e) => setCombatantHp(c.id, parseInt(e.target.value) || 0)}
                        onClick={(e) => e.stopPropagation()}
                        className={`w-10 text-center bg-transparent border-none outline-none font-mono font-black text-[11px] ${displayHp <= 0 ? 'text-red-600' : 'text-amber-100'} [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none transition-colors`}
                     />
-                    <button onClick={(e) => { e.stopPropagation(); setCombatantHp(c.id, displayHp + 1); }} className="text-green-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">+</button>
+                    <button data-testid="btn-dmtimeline-10" onClick={(e) => { e.stopPropagation(); setCombatantHp(c.id, displayHp + 1); }} className="text-green-700 font-black w-6 h-6 flex items-center justify-center hover:bg-stone-800 rounded-md transition-colors font-sans">+</button>
                   </div>
                 </div>
               )}

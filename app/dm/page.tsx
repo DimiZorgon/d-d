@@ -115,14 +115,14 @@ export default function DMHome() {
         <header className="flex justify-between items-center mb-12 border-b border-stone-800 pb-4">
           <h1 className="text-4xl font-black font-serif text-red-700">Panneau de campagnes</h1>
           <div className="flex gap-4">
-            <button onClick={() => router.push("/dashboard")} className="bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 px-4 py-2 rounded transition-all font-bold shadow-md">Retour à l'Auberge</button>
-            <button onClick={handleLogout} className="text-stone-500 hover:text-red-400 font-bold transition-colors">Déconnexion</button>
+            <button data-testid="btn-back-dashboard" onClick={() => router.push("/dashboard")} className="bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 px-4 py-2 rounded transition-all font-bold shadow-md">Retour à l'Auberge</button>
+            <button data-testid="btn-logout" onClick={handleLogout} className="text-stone-500 hover:text-red-400 font-bold transition-colors">Déconnexion</button>
           </div>
         </header>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* BOUTON CREER */}
-          <button 
+          <button data-testid="btn-create-campaign" 
             onClick={handleCreateCampaign}
             className="h-48 border-2 border-dashed border-stone-800 hover:border-amber-700 bg-stone-900/50 hover:bg-stone-900 rounded-xl flex flex-col items-center justify-center text-amber-600 hover:text-amber-400 transition-all group shadow-inner"
           >
@@ -135,7 +135,7 @@ export default function DMHome() {
             <div key={camp.id} className="h-48 bg-stone-900/90 border border-stone-800 rounded-xl p-6 flex flex-col justify-between shadow-2xl hover:border-amber-700/50 transition-colors relative group backdrop-blur-md">
               
               {/* Bouton de suppression caché qui s'affiche au survol */}
-              <button 
+              <button data-testid={`btn-delete-campaign-${camp.id}`} 
                 onClick={() => handleDeleteCampaign(camp.id, camp.name)} 
                 className="absolute top-4 right-4 text-stone-600 hover:text-red-500 text-xl font-black opacity-0 group-hover:opacity-100 transition-opacity"
                 title="Supprimer la campagne"
@@ -150,7 +150,7 @@ export default function DMHome() {
                   <span className="text-amber-500 font-mono font-bold tracking-widest">{camp.join_code}</span>
                 </div>
               </div>
-              <button 
+              <button data-testid={`btn-launch-campaign-${camp.id}`} 
                 onClick={() => router.push(`/dm/${camp.id}`)}
                 className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-3 rounded-lg shadow-[0_0_15px_rgba(153,27,27,0.3)] transition-all mt-2 uppercase text-xs tracking-widest"
               >

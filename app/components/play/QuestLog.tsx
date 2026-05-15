@@ -70,7 +70,7 @@ export default function QuestLog({ campaign, isDM }: { campaign: any, isDM?: boo
           Journal de Quêtes
         </h3>
         {isDM && !showForm && (
-          <button
+          <button data-testid="btn-questlog-1"
             onClick={() => setShowForm(true)}
             className="bg-amber-900/40 hover:bg-amber-900/60 text-amber-500 border border-amber-900/50 px-2 py-1 rounded text-[10px] font-black uppercase transition-all shadow-sm"
           >
@@ -81,7 +81,7 @@ export default function QuestLog({ campaign, isDM }: { campaign: any, isDM?: boo
 
       {isDM && showForm && (
         <div className="bg-stone-950 border border-amber-900/50 p-3 rounded-xl mb-4 shrink-0 shadow-inner animate-in slide-in-from-top-2">
-          <input
+          <input data-testid="input-questlog-6"
             type="text"
             value={questForm.title}
             onChange={e => setQuestForm({ ...questForm, title: e.target.value })}
@@ -97,7 +97,7 @@ export default function QuestLog({ campaign, isDM }: { campaign: any, isDM?: boo
           />
 
           <div className="flex justify-between items-center mt-2">
-            <select
+            <select data-testid="select-questlog-7"
               value={questForm.status}
               onChange={e => setQuestForm({ ...questForm, status: e.target.value })}
               className="bg-stone-900 border border-stone-800 text-[10px] uppercase font-bold p-1.5 rounded text-stone-400 focus:outline-none"
@@ -108,8 +108,8 @@ export default function QuestLog({ campaign, isDM }: { campaign: any, isDM?: boo
             </select>
 
             <div className="flex gap-2">
-              <button onClick={resetForm} className="text-stone-500 hover:text-stone-300 text-[10px] font-bold px-2">Annuler</button>
-              <button onClick={handleSaveQuest} className="bg-amber-700 hover:bg-amber-600 text-stone-950 text-[10px] font-black px-3 py-1 rounded shadow-lg uppercase tracking-widest transition-colors">
+              <button data-testid="btn-questlog-2" onClick={resetForm} className="text-stone-500 hover:text-stone-300 text-[10px] font-bold px-2">Annuler</button>
+              <button data-testid="btn-questlog-3" onClick={handleSaveQuest} className="bg-amber-700 hover:bg-amber-600 text-stone-950 text-[10px] font-black px-3 py-1 rounded shadow-lg uppercase tracking-widest transition-colors">
                 Sauver
               </button>
             </div>
@@ -150,8 +150,8 @@ export default function QuestLog({ campaign, isDM }: { campaign: any, isDM?: boo
 
                   {isDM && (
                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                      <button onClick={() => openEditor(quest)} className="text-[10px] text-amber-500 hover:bg-stone-800 p-1 rounded" title="Modifier">✏️</button>
-                      <button onClick={() => handleDeleteQuest(quest.id)} className="text-[10px] text-red-500 hover:bg-stone-800 p-1 rounded" title="Supprimer">❌</button>
+                      <button data-testid="btn-questlog-4" onClick={() => openEditor(quest)} className="text-[10px] text-amber-500 hover:bg-stone-800 p-1 rounded" title="Modifier">✏️</button>
+                      <button data-testid="btn-questlog-5" onClick={() => handleDeleteQuest(quest.id)} className="text-[10px] text-red-500 hover:bg-stone-800 p-1 rounded" title="Supprimer">❌</button>
                     </div>
                   )}
                 </div>

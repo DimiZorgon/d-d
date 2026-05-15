@@ -94,10 +94,10 @@ export default function TabPlayer({
           </div>
 
           <div className="flex gap-2.5 mt-4">
-            <button onClick={() => togglePlayerAbsence(activeChar.id, activeChar.is_absent)} className="text-[10px] font-black uppercase tracking-widest bg-stone-800 hover:bg-stone-700 text-stone-300 px-4 py-2 rounded-lg border border-stone-700 transition-all active:scale-95 shadow-md">
+            <button data-testid="btn-tabplayer-1" onClick={() => togglePlayerAbsence(activeChar.id, activeChar.is_absent)} className="text-[10px] font-black uppercase tracking-widest bg-stone-800 hover:bg-stone-700 text-stone-300 px-4 py-2 rounded-lg border border-stone-700 transition-all active:scale-95 shadow-md">
               {activeChar.is_absent ? "🟢 Présent" : "💤 Absent"}
             </button>
-            <button onClick={() => removePlayer(activeChar.id)} className="text-[10px] font-black uppercase tracking-widest bg-red-950/40 hover:bg-red-900/50 text-red-700 px-4 py-2 rounded-lg border border-red-900/30 transition-all active:scale-95 shadow-md">
+            <button data-testid="btn-tabplayer-2" onClick={() => removePlayer(activeChar.id)} className="text-[10px] font-black uppercase tracking-widest bg-red-950/40 hover:bg-red-900/50 text-red-700 px-4 py-2 rounded-lg border border-red-900/30 transition-all active:scale-95 shadow-md">
               ❌ Expulser
             </button>
           </div>
@@ -109,7 +109,7 @@ export default function TabPlayer({
             <p className="text-[10px] text-stone-500 uppercase font-black mb-2 tracking-widest font-serif">Expérience</p>
             <div className="flex items-center justify-between lg:justify-end gap-4 mb-2">
               <span className="text-4xl font-black text-amber-500 font-serif tracking-tighter">{currentXp}</span>
-              <button
+              <button data-testid="btn-tabplayer-3"
                 onClick={() => {
                   const amountStr = prompt("Combien d'XP à ajouter/retirer ? (Ex: 50 ou -10)");
                   if (amountStr) {
@@ -145,7 +145,7 @@ export default function TabPlayer({
                 <div key={coin} className="flex flex-col items-center">
                   <span className={`text-[9px] font-black font-serif uppercase mb-1 ${coin === 'po' ? 'text-amber-500' : coin === 'pp' ? 'text-stone-300' : coin === 'pa' ? 'text-stone-400' : coin === 'pe' ? 'text-stone-600 opacity-60' : 'text-orange-900'}`}>{coin}</span>
                   <span className="font-serif font-black text-lg text-amber-50 mb-2 leading-none">{activeChar.currency?.[coin] || 0}</span>
-                  <button
+                  <button data-testid="btn-tabplayer-4"
                     onClick={() => {
                       const amountStr = prompt(`Combien de ${coin.toUpperCase()} à ajouter/retirer ?`);
                       if (amountStr) {
@@ -169,18 +169,18 @@ export default function TabPlayer({
           <div className="flex justify-between items-center bg-stone-900 border border-stone-800 p-5 rounded-2xl shadow-md">
             <span className="text-[10px] font-black text-red-700 font-serif uppercase tracking-widest">Vitalité Actuelle</span>
             <div className="flex items-center gap-3">
-              <button onClick={() => updateCharacterStat(activeChar.id, 'hp.current', Math.max(0, (activeChar.hp?.current || 0) - 1))} className="bg-stone-950 text-red-700 font-black w-8 h-8 rounded-lg hover:bg-stone-800 transition-colors border border-stone-800 shadow-inner font-sans">-</button>
+              <button data-testid="btn-tabplayer-5" onClick={() => updateCharacterStat(activeChar.id, 'hp.current', Math.max(0, (activeChar.hp?.current || 0) - 1))} className="bg-stone-950 text-red-700 font-black w-8 h-8 rounded-lg hover:bg-stone-800 transition-colors border border-stone-800 shadow-inner font-sans">-</button>
               <span className="text-3xl font-black text-amber-50 w-12 text-center font-serif">{activeChar.hp?.current || 0}</span>
-              <button onClick={() => updateCharacterStat(activeChar.id, 'hp.current', (activeChar.hp?.current || 0) + 1)} className="bg-stone-950 text-green-700 font-black w-8 h-8 rounded-lg hover:bg-stone-800 transition-colors border border-stone-800 shadow-inner font-sans">+</button>
+              <button data-testid="btn-tabplayer-6" onClick={() => updateCharacterStat(activeChar.id, 'hp.current', (activeChar.hp?.current || 0) + 1)} className="bg-stone-950 text-green-700 font-black w-8 h-8 rounded-lg hover:bg-stone-800 transition-colors border border-stone-800 shadow-inner font-sans">+</button>
             </div>
           </div>
 
           <div className="flex justify-between items-center bg-stone-900 border border-stone-800 p-5 rounded-2xl shadow-md">
             <span className="text-[10px] font-black text-stone-500 font-serif uppercase tracking-widest">Capacité Maximale</span>
             <div className="flex items-center gap-3">
-              <button onClick={() => updateCharacterStat(activeChar.id, 'hp.max', Math.max(1, (activeChar.hp?.max || 1) - 1))} className="bg-stone-950 text-red-700 font-black w-7 h-7 rounded hover:bg-stone-800 transition-colors border border-stone-800 font-sans">-</button>
+              <button data-testid="btn-tabplayer-7" onClick={() => updateCharacterStat(activeChar.id, 'hp.max', Math.max(1, (activeChar.hp?.max || 1) - 1))} className="bg-stone-950 text-red-700 font-black w-7 h-7 rounded hover:bg-stone-800 transition-colors border border-stone-800 font-sans">-</button>
               <span className="font-serif font-black text-stone-400 w-8 text-center text-xl">{activeChar.hp?.max || 1}</span>
-              <button onClick={() => updateCharacterStat(activeChar.id, 'hp.max', (activeChar.hp?.max || 1) + 1)} className="bg-stone-950 text-green-700 font-black w-7 h-7 rounded hover:bg-stone-800 transition-colors border border-stone-800 font-sans">+</button>
+              <button data-testid="btn-tabplayer-8" onClick={() => updateCharacterStat(activeChar.id, 'hp.max', (activeChar.hp?.max || 1) + 1)} className="bg-stone-950 text-green-700 font-black w-7 h-7 rounded hover:bg-stone-800 transition-colors border border-stone-800 font-sans">+</button>
             </div>
           </div>
         </div>
@@ -193,7 +193,7 @@ export default function TabPlayer({
                 <div key={idx} className="bg-stone-950/40 p-4 rounded-xl border border-stone-800 flex justify-between items-center shadow-inner">
                   <span className="text-sm font-bold text-amber-50 font-serif">{res.name}</span>
                   <div className="flex items-center gap-3">
-                    <button
+                    <button data-testid="btn-tabplayer-9"
                       onClick={async () => {
                         const newRes = activeChar.resources.map((r: any) => r.id === res.id ? { ...r, current: Math.max(0, r.current - 1) } : r);
                         await updateCharacterStat(activeChar.id, 'resources', newRes);
@@ -201,7 +201,7 @@ export default function TabPlayer({
                       className="w-7 h-7 bg-stone-800 hover:bg-stone-700 text-red-700 rounded-lg flex items-center justify-center font-black border border-stone-700 transition-colors font-sans"
                     >-</button>
                     <span className="font-serif text-amber-100 font-black text-lg">{res.current}/{res.max}</span>
-                    <button
+                    <button data-testid="btn-tabplayer-10"
                       onClick={async () => {
                         const newRes = activeChar.resources.map((r: any) => r.id === res.id ? { ...r, current: Math.min(r.max, r.current + 1) } : r);
                         await updateCharacterStat(activeChar.id, 'resources', newRes);
@@ -224,7 +224,7 @@ export default function TabPlayer({
                 {activeChar.inventory?.map((item: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-stone-950/40 px-4 py-2.5 rounded-xl text-xs text-stone-300 border border-stone-800/50 shadow-inner group transition-all">
                     <span className="truncate pr-2 font-serif font-bold group-hover:text-amber-50 transition-colors uppercase tracking-tight">{item.name}</span>
-                    <button onClick={() => removePlayerItem(activeChar.id, item.id)} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Confisquer">×</button>
+                    <button data-testid="btn-tabplayer-11" onClick={() => removePlayerItem(activeChar.id, item.id)} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Confisquer">×</button>
                   </div>
                 ))}
               </div>
@@ -236,7 +236,7 @@ export default function TabPlayer({
                 {activeChar.spells?.map((spell: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-stone-950/40 px-4 py-2.5 rounded-xl text-xs text-stone-300 border border-stone-800/50 shadow-inner group transition-all">
                     <span className="truncate pr-2 font-serif font-bold group-hover:text-amber-50 transition-colors uppercase tracking-tight">{spell.name}</span>
-                    <button onClick={() => removePlayerItem(activeChar.id, spell.id)} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Oublier">×</button>
+                    <button data-testid="btn-tabplayer-12" onClick={() => removePlayerItem(activeChar.id, spell.id)} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Oublier">×</button>
                   </div>
                 ))}
               </div>

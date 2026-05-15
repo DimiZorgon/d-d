@@ -85,9 +85,9 @@ export default function DMItemDetailModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-stone-950/80 z-50 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-sm" onClick={() => setSelectedDetail(null)}>
-      <div className={`bg-stone-900 border-2 rounded-2xl w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isMonster ? 'max-w-4xl border-red-900 shadow-[0_0_50px_rgba(153,27,27,0.2)]' : 'max-w-2xl border-amber-900 shadow-[0_0_50px_rgba(180,83,9,0.15)]'}`} onClick={e => e.stopPropagation()}>
-        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 text-stone-500 hover:text-amber-50 font-black text-2xl z-10 transition-colors">×</button>
+    <div data-testid="div-click-dmitemdetailmodal-19" className="fixed inset-0 bg-stone-950/80 z-50 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-sm" onClick={() => setSelectedDetail(null)}>
+      <div data-testid="div-click-dmitemdetailmodal-20" className={`bg-stone-900 border-2 rounded-2xl w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isMonster ? 'max-w-4xl border-red-900 shadow-[0_0_50px_rgba(153,27,27,0.2)]' : 'max-w-2xl border-amber-900 shadow-[0_0_50px_rgba(180,83,9,0.15)]'}`} onClick={e => e.stopPropagation()}>
+        <button data-testid="btn-dmitemdetailmodal-1" onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 text-stone-500 hover:text-amber-50 font-black text-2xl z-10 transition-colors">×</button>
         
         {isMonster ? (
           <>
@@ -99,7 +99,7 @@ export default function DMItemDetailModal({
                 
                 {inTimeline && handleMonsterDash && (
                    <div className="mb-6">
-                      <button 
+                      <button data-testid="btn-dmitemdetailmodal-2" 
                         onClick={() => handleMonsterDash(selectedDetail)} 
                         className="w-full bg-red-900 hover:bg-red-800 text-amber-50 font-black py-3 rounded-xl shadow-lg border border-red-950 transition-all active:scale-95 uppercase tracking-widest text-xs"
                       >
@@ -121,7 +121,7 @@ export default function DMItemDetailModal({
                     const val = selectedDetail.stats?.[stat.toLowerCase()] || data[fullStat] || 10;
                     const mod = Math.floor((val - 10) / 2);
                     return (
-                      <button 
+                      <button data-testid="btn-dmitemdetailmodal-3" 
                         key={stat} 
                         onClick={() => handleMonsterStatCheck && handleMonsterStatCheck(selectedDetail, stat)}
                         className="flex flex-col hover:bg-stone-800 rounded p-1 transition-colors"
@@ -172,9 +172,9 @@ export default function DMItemDetailModal({
                           <div className="flex justify-between items-start mb-2">
                             <strong className="text-amber-100 font-serif text-lg">{act.name || "Action"}</strong>
                             <div className="flex items-center gap-2">
-                              <button onClick={() => shareToChat(act.name, act.desc)} className="text-stone-400 hover:text-amber-50 bg-stone-900 hover:bg-stone-700 p-1.5 rounded transition-colors" title="Partager dans le chat">📢</button>
+                              <button data-testid="btn-dmitemdetailmodal-4" onClick={() => shareToChat(act.name, act.desc)} className="text-stone-400 hover:text-amber-50 bg-stone-900 hover:bg-stone-700 p-1.5 rounded transition-colors" title="Partager dans le chat">📢</button>
                               {inTimeline && handleMonsterAttack && (
-                                <button 
+                                <button data-testid="btn-dmitemdetailmodal-5" 
                                   onClick={() => handleMonsterAttack(selectedDetail, act)} 
                                   disabled={outOfRange}
                                   className={`text-[10px] px-3 py-1.5 rounded font-black shadow transition-all uppercase tracking-widest ${outOfRange ? 'bg-red-950 text-red-700 border border-red-900/50' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50'}`}
@@ -202,7 +202,7 @@ export default function DMItemDetailModal({
                         selectedDetail.active_conditions.map((cond: any, idx: number) => (
                           <div key={idx} className="flex items-center gap-2 bg-stone-950 border border-red-900/50 text-red-400 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-inner">
                             {cond.name}
-                            <button 
+                            <button data-testid="btn-dmitemdetailmodal-6" 
                               onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)}
                               className="hover:text-amber-50 ml-1 transition-colors"
                             >
@@ -214,13 +214,13 @@ export default function DMItemDetailModal({
                     </div>
 
                     <div className="flex gap-2">
-                      <select id="dmConditionSelect" className="flex-1 bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-2 focus:outline-none focus:border-red-900/50 shadow-inner">
+                      <select data-testid="select-dmitemdetailmodal-15" id="dmConditionSelect" className="flex-1 bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-2 focus:outline-none focus:border-red-900/50 shadow-inner">
                         <option value="">-- Infliger un état --</option>
                         {Object.values(CONDITIONS_DB).map((c: any) => (
                           <option key={c.id} value={c.id}>{c.name}</option>
                         ))}
                       </select>
-                      <button 
+                      <button data-testid="btn-dmitemdetailmodal-7" 
                         onClick={() => {
                           const select = document.getElementById('dmConditionSelect') as HTMLSelectElement;
                           if (select.value) {
@@ -256,7 +256,7 @@ export default function DMItemDetailModal({
             {!inTimeline && (
               <div className="border-t border-stone-800 pt-6 mt-6 shrink-0">
                  <label className="block text-[10px] font-black text-stone-500 font-serif uppercase tracking-[0.2em] mb-2">Carte cible :</label>
-                 <select
+                 <select data-testid="select-dmitemdetailmodal-16"
                    value={spawnTargetMapId}
                    onChange={e => setSpawnTargetMapId(e.target.value)}
                    className="w-full bg-stone-800 border border-stone-700 rounded p-3 mb-4 text-sm text-amber-50 focus:outline-none focus:border-red-900/50 shadow-md"
@@ -265,7 +265,7 @@ export default function DMItemDetailModal({
                      <option key={m.id} value={m.id}>🗺️ {m.name}{m.id === multiMap.active_map_id ? ' (Active)' : ''}</option>
                    ))}
                  </select>
-                 <button onClick={() => handleSpawnMonster(selectedDetail, spawnTargetMapId)} className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl shadow-2xl transition-all active:scale-95 uppercase tracking-widest text-xs">
+                 <button data-testid="btn-dmitemdetailmodal-8" onClick={() => handleSpawnMonster(selectedDetail, spawnTargetMapId)} className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl shadow-2xl transition-all active:scale-95 uppercase tracking-widest text-xs">
                    👹 AJOUTER SUR CETTE CARTE
                  </button>
               </div>
@@ -310,19 +310,19 @@ export default function DMItemDetailModal({
                       selectedDetail.active_conditions.map((cond: any, idx: number) => (
                         <div key={idx} className="flex items-center gap-2 bg-stone-950 border border-amber-900/50 text-amber-500 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-inner">
                           {cond.name}
-                          <button onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)} className="hover:text-amber-50 ml-1 transition-colors">×</button>
+                          <button data-testid="btn-dmitemdetailmodal-9" onClick={() => handleRemoveConditionFromCombatant(selectedDetail.id, idx)} className="hover:text-amber-50 ml-1 transition-colors">×</button>
                         </div>
                       ))
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <select id="dmPlayerConditionSelect" className="flex-1 bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-2 focus:outline-none focus:border-amber-900/50 shadow-inner">
+                    <select data-testid="select-dmitemdetailmodal-17" id="dmPlayerConditionSelect" className="flex-1 bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-2 focus:outline-none focus:border-amber-900/50 shadow-inner">
                       <option value="">-- Infliger un état --</option>
                       {Object.values(CONDITIONS_DB).map((c: any) => (
                         <option key={c.id} value={c.id}>{c.name}</option>
                       ))}
                     </select>
-                    <button 
+                    <button data-testid="btn-dmitemdetailmodal-10" 
                       onClick={() => {
                         const select = document.getElementById('dmPlayerConditionSelect') as HTMLSelectElement;
                         if (select.value) { handleAddConditionToCombatant(selectedDetail.id, select.value); select.value = ""; }
@@ -338,12 +338,12 @@ export default function DMItemDetailModal({
             {!inTimeline && (
               <div className="border-t border-stone-800 pt-6 shrink-0">
                   <div className="flex gap-2 mb-4 bg-stone-950 p-1.5 rounded-lg border border-stone-800 shadow-inner">
-                    <button onClick={() => setTransactionMode('give')} className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded transition-all ${transactionMode === 'give' ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-400'}`}>DONNER</button>
-                    <button onClick={() => setTransactionMode('sell')} className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded transition-all ${transactionMode === 'sell' ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-400'}`}>VENDRE</button>
+                    <button data-testid="btn-dmitemdetailmodal-11" onClick={() => setTransactionMode('give')} className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded transition-all ${transactionMode === 'give' ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-400'}`}>DONNER</button>
+                    <button data-testid="btn-dmitemdetailmodal-12" onClick={() => setTransactionMode('sell')} className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded transition-all ${transactionMode === 'sell' ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-400'}`}>VENDRE</button>
                   </div>
 
                   <label className="block text-[10px] font-black text-stone-500 font-serif uppercase tracking-[0.2em] mb-2">Destinataire :</label>
-                  <select value={targetPlayerId} onChange={e => setTargetPlayerId(e.target.value)} className="w-full bg-stone-800 border border-stone-700 rounded p-3 mb-4 text-sm text-amber-50 focus:outline-none focus:border-amber-900/50 shadow-md">
+                  <select data-testid="select-dmitemdetailmodal-18" value={targetPlayerId} onChange={e => setTargetPlayerId(e.target.value)} className="w-full bg-stone-800 border border-stone-700 rounded p-3 mb-4 text-sm text-amber-50 focus:outline-none focus:border-amber-900/50 shadow-md">
                     <option value="stash">📦 Coffre de Groupe</option>
                     {characters.map((c: any) => <option key={c.id} value={c.id}>👤 {c.name}</option>)}
                   </select>
@@ -351,11 +351,11 @@ export default function DMItemDetailModal({
                   {transactionMode === 'sell' && targetPlayerId !== 'stash' && (
                     <div className="mb-6 animate-in slide-in-from-top-2">
                       <label className="block text-[10px] font-black text-amber-600 font-serif uppercase tracking-[0.2em] mb-2">Prix de vente (po) :</label>
-                      <input type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-stone-950 border border-stone-800 rounded p-3 text-amber-100 font-mono focus:outline-none focus:border-amber-900/50 shadow-inner" />
+                      <input data-testid="input-dmitemdetailmodal-14" type="number" value={customPrice} onChange={e => setCustomPrice(Number(e.target.value))} className="w-full bg-stone-950 border border-stone-800 rounded p-3 text-amber-100 font-mono focus:outline-none focus:border-amber-900/50 shadow-inner" />
                     </div>
                   )}
 
-                  <button onClick={() => handleDistributeLoot(selectedDetail)} className={`w-full font-black py-4 rounded-xl transition-all text-amber-50 shadow-xl uppercase tracking-widest text-xs active:scale-95 ${transactionMode === 'sell' ? 'bg-amber-700 border border-amber-900 hover:bg-amber-600' : 'bg-red-900 border border-red-950 hover:bg-red-800'}`}>
+                  <button data-testid="btn-dmitemdetailmodal-13" onClick={() => handleDistributeLoot(selectedDetail)} className={`w-full font-black py-4 rounded-xl transition-all text-amber-50 shadow-xl uppercase tracking-widest text-xs active:scale-95 ${transactionMode === 'sell' ? 'bg-amber-700 border border-amber-900 hover:bg-amber-600' : 'bg-red-900 border border-red-950 hover:bg-red-800'}`}>
                     {transactionMode === 'sell' ? `🔨 VENDRE (${customPrice} po)` : '🎁 OFFRIR CET OBJET'}
                   </button>
               </div>

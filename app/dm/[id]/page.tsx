@@ -970,7 +970,7 @@ function DMDashboardContent() {
       {!isNavOpen && (
         <>
           <div className="fixed inset-y-0 left-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleNavMouseEnter} />
-          <button 
+          <button data-testid="btn-page-1" 
             onClick={() => setIsNavOpen(true)} 
             className="fixed top-4 left-4 z-40 bg-stone-800 border border-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold shadow-2xl transition-all hover:bg-stone-700 md:hidden"
           >
@@ -982,7 +982,7 @@ function DMDashboardContent() {
       {!logsOpen && (
         <>
           <div className="fixed inset-y-0 right-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
-          <button 
+          <button data-testid="btn-page-2" 
             onClick={() => setLogsOpen(true)} 
             className="fixed top-4 right-4 z-40 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-2xl uppercase text-xs tracking-widest md:hidden"
           >

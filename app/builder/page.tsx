@@ -273,24 +273,24 @@ export default function Builder() {
                 </div>
                 <div className="flex-1">
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-3 font-serif">Portrait du Héros</label>
-                  <input type="file" accept="image/*" onChange={handleAvatarChange} className="text-xs text-stone-500 file:mr-4 file:py-2 file:px-6 file:rounded-full file:border-0 file:text-[10px] file:font-black file:uppercase file:tracking-widest file:bg-red-950/40 file:text-red-700 hover:file:bg-red-900/30 file:transition-all cursor-pointer transition-colors" />
+                  <input data-testid="input-page-10" type="file" accept="image/*" onChange={handleAvatarChange} className="text-xs text-stone-500 file:mr-4 file:py-2 file:px-6 file:rounded-full file:border-0 file:text-[10px] file:font-black file:uppercase file:tracking-widest file:bg-red-950/40 file:text-red-700 hover:file:bg-red-900/30 file:transition-all cursor-pointer transition-colors" />
                 </div>
               </div>
 
               <div className="space-y-6">
                 <div>
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-2 font-serif ml-1">Nom du Personnage</label>
-                  <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Gimli, Legolas..." className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all placeholder:text-stone-800" />
+                  <input data-testid="input-page-11" type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Gimli, Legolas..." className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all placeholder:text-stone-800" />
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-2 font-serif ml-1">Race</label>
-                  <select value={race} onChange={e => setRace(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
+                  <select data-testid="select-page-12" value={race} onChange={e => setRace(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
                     {RACES.map(r => <option key={r} value={r} className="bg-stone-900">{r}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-2 font-serif ml-1">Classe</label>
-                  <select value={charClass} onChange={e => setCharClass(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
+                  <select data-testid="select-page-13" value={charClass} onChange={e => setCharClass(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
                     {CLASSES.map(c => <option key={c} value={c} className="bg-stone-900">{c}</option>)}
                   </select>
                 </div>
@@ -298,33 +298,33 @@ export default function Builder() {
               <div className="space-y-6">
                 <div>
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-2 font-serif ml-1">Historique</label>
-                  <select value={background} onChange={e => setBackground(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
+                  <select data-testid="select-page-14" value={background} onChange={e => setBackground(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
                     {BACKGROUNDS.map(b => <option key={b} value={b} className="bg-stone-900">{b}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-2 font-serif ml-1">Alignement</label>
-                  <select value={alignment} onChange={e => setAlignment(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
+                  <select data-testid="select-page-15" value={alignment} onChange={e => setAlignment(e.target.value)} className="w-full bg-stone-950 border border-stone-800 rounded-2xl px-5 py-3.5 text-amber-50 text-lg focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all cursor-pointer">
                     {ALIGNMENTS.map(a => <option key={a} value={a} className="bg-stone-900">{a}</option>)}
                   </select>
                 </div>
               </div>
             </div>
             <div className="mt-12 flex justify-end">
-              <button disabled={!name} onClick={() => setStep(2)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-10 py-4 rounded-xl font-black shadow-2xl transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed uppercase tracking-[0.2em] text-xs">Vers les Attributs ➔</button>
+              <button data-testid="btn-page-1" disabled={!name} onClick={() => setStep(2)} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-10 py-4 rounded-xl font-black shadow-2xl transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed uppercase tracking-[0.2em] text-xs">Vers les Attributs ➔</button>
             </div>
           </div>
 
           {/* ÉTAPE 2 */}
           <div className={`p-8 md:p-12 transition-all duration-500 ${step === 2 ? 'block opacity-100' : 'hidden opacity-0'}`}>
             <div className="flex items-center gap-6 mb-10">
-              <button onClick={() => setStep(1)} className="text-stone-500 hover:text-stone-300 font-black uppercase tracking-widest text-[10px] font-serif transition-colors">← Retour</button>
+              <button data-testid="btn-page-2" onClick={() => setStep(1)} className="text-stone-500 hover:text-stone-300 font-black uppercase tracking-widest text-[10px] font-serif transition-colors">← Retour</button>
               <h2 className="text-3xl font-black text-amber-100 font-serif">Attributs Héroïques</h2>
             </div>
             <div className="bg-stone-950/60 border border-stone-800 rounded-3xl p-6 md:p-10 mb-8 text-center shadow-inner backdrop-blur-sm">
               <p className="text-stone-500 text-sm italic font-serif mb-8 max-w-2xl mx-auto">Lancez les dés divins (4d6 en retirant le plus faible) et répartissez vos scores pour définir votre puissance.</p>
               {rolledScores.length === 0 ? (
-                <button onClick={handleRollStats} className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 px-10 py-5 rounded-2xl font-black text-xl shadow-[0_0_40px_rgba(217,119,6,0.2)] transition-all hover:scale-105 active:scale-95 uppercase tracking-widest font-serif">🎲 Lancer les Dés</button>
+                <button data-testid="btn-page-3" onClick={handleRollStats} className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 px-10 py-5 rounded-2xl font-black text-xl shadow-[0_0_40px_rgba(217,119,6,0.2)] transition-all hover:scale-105 active:scale-95 uppercase tracking-widest font-serif">🎲 Lancer les Dés</button>
               ) : (
                 <div className="animate-in zoom-in-95 duration-300">
                   <div className="flex flex-wrap justify-center gap-3 mb-8">
@@ -334,13 +334,13 @@ export default function Builder() {
                         <div key={idx} className={`w-16 h-16 md:w-20 md:h-20 flex items-center justify-center rounded-2xl text-2xl md:text-4xl font-black font-serif transition-all duration-500 ${isAssigned ? 'bg-stone-900 text-stone-700 border border-stone-800 scale-90' : 'bg-gradient-to-br from-red-700 to-amber-600 text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,0.4)] border-2 border-amber-400/30 ring-2 ring-amber-900/20'}`}>{score}</div>
                       );
                     })}
-                    <button onClick={handleRollStats} className="ml-6 text-[10px] font-black text-stone-600 hover:text-red-700 uppercase tracking-widest transition-colors font-serif self-end mb-4">Révoquer le Sort</button>
+                    <button data-testid="btn-page-4" onClick={handleRollStats} className="ml-6 text-[10px] font-black text-stone-600 hover:text-red-700 uppercase tracking-widest transition-colors font-serif self-end mb-4">Révoquer le Sort</button>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-left">
                     {STATS.map(stat => (
                       <div key={stat.key} className="bg-stone-950/40 p-5 rounded-2xl border border-stone-800 flex flex-col gap-3 shadow-inner">
                         <label className="text-[10px] font-black text-stone-500 uppercase tracking-widest font-serif ml-1">{stat.label}</label>
-                        <select value={assignments[stat.key] !== null ? assignments[stat.key]! : ""} onChange={(e) => handleAssign(stat.key, parseInt(e.target.value))} className="bg-stone-950 border border-stone-800 rounded-xl p-3 text-amber-50 focus:border-red-900 transition-all outline-none font-black text-lg">
+                        <select data-testid="select-page-16" value={assignments[stat.key] !== null ? assignments[stat.key]! : ""} onChange={(e) => handleAssign(stat.key, parseInt(e.target.value))} className="bg-stone-950 border border-stone-800 rounded-xl p-3 text-amber-50 focus:border-red-900 transition-all outline-none font-black text-lg">
                           <option value="" disabled className="bg-stone-900">-- Nulle --</option>
                           {rolledScores.map((score, idx) => {
                             const usedBy = Object.entries(assignments).find(([k, v]) => v === idx && k !== stat.key);
@@ -355,14 +355,14 @@ export default function Builder() {
               )}
             </div>
             <div className="mt-12 flex justify-end">
-              <button disabled={!allAssigned} onClick={handleGoToStep3} className={`px-10 py-4 rounded-xl font-black shadow-2xl transition-all uppercase tracking-[0.2em] text-xs active:scale-95 ${allAssigned ? 'bg-red-900 border border-red-950 text-amber-50 hover:bg-red-800' : 'bg-stone-800 text-stone-600 border border-stone-900 cursor-not-allowed opacity-30'}`}>Suivant ➔</button>
+              <button data-testid="btn-page-5" disabled={!allAssigned} onClick={handleGoToStep3} className={`px-10 py-4 rounded-xl font-black shadow-2xl transition-all uppercase tracking-[0.2em] text-xs active:scale-95 ${allAssigned ? 'bg-red-900 border border-red-950 text-amber-50 hover:bg-red-800' : 'bg-stone-800 text-stone-600 border border-stone-900 cursor-not-allowed opacity-30'}`}>Suivant ➔</button>
             </div>
           </div>
 
           {/* ÉTAPE 3 */}
           <div className={`p-8 md:p-12 transition-all duration-500 ${step === 3 ? 'block opacity-100' : 'hidden opacity-0'}`}>
             <div className="flex items-center gap-6 mb-10">
-              <button onClick={() => setStep(2)} className="text-stone-500 hover:text-stone-300 font-black uppercase tracking-widest text-[10px] font-serif transition-colors">← Retour</button>
+              <button data-testid="btn-page-6" onClick={() => setStep(2)} className="text-stone-500 hover:text-stone-300 font-black uppercase tracking-widest text-[10px] font-serif transition-colors">← Retour</button>
               <h2 className="text-3xl font-black text-amber-100 font-serif">Compétences de Légende</h2>
             </div>
 
@@ -386,7 +386,7 @@ export default function Builder() {
                     const isSelected = selectedSkills.includes(skill);
                     const isMaxReached = selectedSkills.length >= classChoiceData.choose && !isSelected;
                     return (
-                      <button
+                      <button data-testid="btn-page-7"
                         key={skill}
                         onClick={() => toggleSkill(skill)}
                         disabled={isMaxReached}
@@ -402,7 +402,7 @@ export default function Builder() {
 
             <div className="text-center mt-10">
               {errorMsg && <p className="text-red-500 font-black mb-6 bg-red-900/10 p-4 border border-red-900/30 rounded-2xl font-serif italic">{errorMsg}</p>}
-              <button
+              <button data-testid="btn-page-8"
                 onClick={handleSave}
                 disabled={isSaving || selectedSkills.length < classChoiceData.choose}
                 className={`w-full md:w-auto px-16 py-5 text-xl font-black rounded-2xl transition-all shadow-2xl active:scale-95 uppercase tracking-[0.4em] font-serif ${(selectedSkills.length === classChoiceData.choose) ? 'bg-red-900 border border-red-950 text-amber-50 hover:bg-red-800 hover:scale-105' : 'bg-stone-800 border border-stone-900 text-stone-700 cursor-not-allowed opacity-30 shadow-none'}`}
@@ -410,7 +410,7 @@ export default function Builder() {
                 {isSaving ? "Rituel en cours..." : "Entrer dans la Légende"}
               </button>
               <div className="mt-10">
-                <button onClick={() => router.push('/dashboard')} className="text-stone-600 hover:text-stone-400 text-[10px] uppercase font-black tracking-widest font-serif transition-colors">← Abandonner la Création</button>
+                <button data-testid="btn-page-9" onClick={() => router.push('/dashboard')} className="text-stone-600 hover:text-stone-400 text-[10px] uppercase font-black tracking-widest font-serif transition-colors">← Abandonner la Création</button>
               </div>
             </div>
           </div>

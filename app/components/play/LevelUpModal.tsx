@@ -52,7 +52,7 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
       <div className="bg-stone-900 border-2 border-red-900 rounded-2xl max-w-md w-full p-8 shadow-[0_0_50px_rgba(153,27,27,0.3)] text-center animate-in zoom-in-95 relative">
         
         {!rolled && (
-          <button onClick={onCancel} className="absolute top-4 right-4 text-stone-500 hover:text-amber-100 font-black text-xl">
+          <button data-testid="btn-levelupmodal-1" onClick={onCancel} className="absolute top-4 right-4 text-stone-500 hover:text-amber-100 font-black text-xl">
             ×
           </button>
         )}
@@ -69,7 +69,7 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
           
           {!rolled ? (
             <div className="flex flex-col gap-3">
-              <button 
+              <button data-testid="btn-levelupmodal-2" 
                 onClick={handleRoll}
                 className="w-full bg-red-900 border-2 border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl text-lg shadow-lg transition-transform active:scale-95 flex flex-col items-center justify-center"
               >
@@ -79,7 +79,7 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
               
               <div className="text-stone-500 font-bold text-xs">OU</div>
               
-              <button 
+              <button data-testid="btn-levelupmodal-3" 
                 onClick={handleTakeAverage}
                 className="w-full bg-stone-800 border border-stone-700 hover:border-amber-700 text-stone-300 font-black py-3 rounded-xl text-sm shadow transition-transform active:scale-95"
               >
@@ -95,7 +95,7 @@ export default function LevelUpModal({ char, onConfirm, onCancel }: any) {
         </div>
 
         {rolled && (
-          <button 
+          <button data-testid="btn-levelupmodal-4" 
             onClick={() => onConfirm(hpGain)}
             className="w-full bg-amber-700 border border-stone-800 hover:bg-amber-600 text-amber-50 font-black py-3 rounded-lg transition-colors shadow-lg"
           >

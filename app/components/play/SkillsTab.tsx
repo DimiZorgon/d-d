@@ -53,9 +53,9 @@ export default function SkillsTab({
       </header>
       
       <section className="mb-6 flex justify-center gap-2">
-        <button onClick={() => setRollCondition('desavantage')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'desavantage' ? 'bg-red-900 text-amber-50 shadow-lg border border-red-950' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Désavantage</button>
-        <button onClick={() => setRollCondition('normal')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'normal' ? 'bg-stone-700 text-amber-50 shadow-inner border border-stone-600' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Normal</button>
-        <button onClick={() => setRollCondition('avantage')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'avantage' ? 'bg-green-900 text-amber-50 shadow-lg border border-green-950' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Avantage</button>
+        <button data-testid="btn-skillstab-1" onClick={() => setRollCondition('desavantage')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'desavantage' ? 'bg-red-900 text-amber-50 shadow-lg border border-red-950' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Désavantage</button>
+        <button data-testid="btn-skillstab-2" onClick={() => setRollCondition('normal')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'normal' ? 'bg-stone-700 text-amber-50 shadow-inner border border-stone-600' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Normal</button>
+        <button data-testid="btn-skillstab-3" onClick={() => setRollCondition('avantage')} className={`px-4 py-1 rounded-lg font-bold text-sm transition-all ${rollCondition === 'avantage' ? 'bg-green-900 text-amber-50 shadow-lg border border-green-950' : 'bg-stone-800 text-stone-500 border border-stone-700'}`}>Avantage</button>
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
@@ -84,7 +84,7 @@ export default function SkillsTab({
                 <span className={`font-bold truncate font-serif block sm:inline ${isProficient ? 'text-amber-100' : 'text-stone-300'}`}>{skill.name}</span>
                 <span className="text-[10px] sm:text-xs text-stone-500 uppercase sm:ml-2 font-mono">({skill.stat})</span>
               </div>
-              <button 
+              <button data-testid="btn-skillstab-4" 
                 onClick={async () => {
                   let logDetail = "";
                   let baseRoll = 0;

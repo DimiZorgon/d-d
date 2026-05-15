@@ -510,7 +510,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
   };
 
   return (
-    <div
+    <div data-testid={`div-slot-${slot.id}`} 
       className="bg-stone-900 border border-stone-800 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative shadow-2xl"
       onMouseUp={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
       onMouseLeave={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
@@ -523,7 +523,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
               key={slot.id}
               onClick={() => { setSelectedMapId(slot.id); setIsExplorerOpen(false); setZoomLevel(100); }}
               className={`relative shrink-0 group rounded-xl overflow-hidden border-2 transition-all shadow-lg active:scale-95 cursor-pointer ${selectedMapId === slot.id ? 'border-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-500/30' : 'border-stone-800 hover:border-stone-600'}`}
-              style={{ width: 120 }}
+              style={{ width: 120 }} data-testid={`div-action-${slot.id || slot.name || Math.random().toString(36).substring(7)}`}
             >
               <div className="h-16 bg-stone-900 overflow-hidden">
                 {slot.imageUrl && <img src={slot.imageUrl} alt={slot.name} className="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity" />}
@@ -533,12 +533,12 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
                 {slot.id === multiMapState.active_map_id && <span className="text-[8px] font-black text-emerald-500 bg-emerald-950/50 border border-emerald-900/50 px-1.5 py-0.5 rounded-full uppercase tracking-wider shrink-0">Live</span>}
               </div>
               {slot.id !== multiMapState.active_map_id && selectedMapId === slot.id && (
-                <button onClick={(e) => { e.stopPropagation(); handleRemoveMapSlot(slot.id); }} className="absolute top-1 right-1 w-5 h-5 bg-stone-950/90 text-red-500 hover:text-red-400 rounded-full text-xs font-black flex items-center justify-center border border-stone-800 opacity-0 group-hover:opacity-100 transition-opacity" title="Retirer">×</button>
+                <button data-testid="btn-maptab-1" onClick={(e) => { e.stopPropagation(); handleRemoveMapSlot(slot.id); }} className="absolute top-1 right-1 w-5 h-5 bg-stone-950/90 text-red-500 hover:text-red-400 rounded-full text-xs font-black flex items-center justify-center border border-stone-800 opacity-0 group-hover:opacity-100 transition-opacity" title="Retirer">×</button>
               )}
             </div>
           ))}
           {multiMapState.maps.length < MAX_MAPS && (
-            <button onClick={() => setIsExplorerOpen(!isExplorerOpen)} className={`shrink-0 w-16 h-[84px] rounded-xl border-2 border-dashed flex flex-col items-center justify-center transition-all active:scale-95 ${isExplorerOpen ? 'border-amber-600 bg-amber-950/20 text-amber-500' : 'border-stone-700 hover:border-stone-500 text-stone-600 hover:text-stone-400'}`}>
+            <button data-testid="btn-maptab-2" onClick={() => setIsExplorerOpen(!isExplorerOpen)} className={`shrink-0 w-16 h-[84px] rounded-xl border-2 border-dashed flex flex-col items-center justify-center transition-all active:scale-95 ${isExplorerOpen ? 'border-amber-600 bg-amber-950/20 text-amber-500' : 'border-stone-700 hover:border-stone-500 text-stone-600 hover:text-stone-400'}`}>
               <span className="text-2xl">+</span>
               <span className="text-[8px] font-black uppercase tracking-widest">Carte</span>
             </button>
@@ -547,11 +547,11 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
           <label className="shrink-0 w-16 h-[84px] rounded-xl border-2 border-dashed border-stone-700 hover:border-red-900/50 flex flex-col items-center justify-center cursor-pointer text-stone-600 hover:text-red-500 transition-all active:scale-95">
             <span className="text-lg">{isUploading ? "⏳" : "📤"}</span>
             <span className="text-[8px] font-black uppercase tracking-widest">{isUploading ? "..." : "Upload"}</span>
-            <input type="file" accept="image/*" className="hidden" disabled={isUploading} onChange={handleMapUpload} />
+            <input data-testid="input-maptab-16" type="file" accept="image/*" className="hidden" disabled={isUploading} onChange={handleMapUpload} />
           </label>
           {/* Bouton Activer */}
           {selectedMapId && selectedMapId !== multiMapState.active_map_id && (
-            <button onClick={handleActivateMap} className="shrink-0 ml-auto bg-emerald-900 border border-emerald-800 hover:bg-emerald-800 text-emerald-100 font-black py-2 px-5 rounded-xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest animate-in fade-in whitespace-nowrap">
+            <button data-testid="btn-maptab-3" onClick={handleActivateMap} className="shrink-0 ml-auto bg-emerald-900 border border-emerald-800 hover:bg-emerald-800 text-emerald-100 font-black py-2 px-5 rounded-xl shadow-xl transition-all active:scale-95 text-[10px] uppercase tracking-widest animate-in fade-in whitespace-nowrap">
               🔴 Mettre en Scène
             </button>
           )}
@@ -565,26 +565,26 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
         {!isCampaignTab && (
           <div className="flex items-center gap-1.5 bg-stone-950 p-1 rounded-lg border border-stone-900 shadow-inner">
             <span className="text-[9px] font-black text-stone-600 uppercase px-1.5 hidden lg:block tracking-widest font-serif">Fog :</span>
-            <button onClick={() => setFogMode("off")} className={`text-[10px] font-black px-3 py-1.5 rounded-md transition-all active:scale-95 uppercase tracking-widest ${fogMode === "off" ? 'bg-stone-800 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-300'}`}>OFF</button>
-            <button onClick={() => setFogMode("paint")} className={`text-[10px] font-black px-3 py-1.5 rounded-md transition-all active:scale-95 uppercase tracking-widest ${fogMode === "paint" ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-red-700'}`}>🖌️</button>
-            <button onClick={() => setFogMode("erase")} className={`text-[10px] font-black px-3 py-1.5 rounded-md transition-all active:scale-95 uppercase tracking-widest ${fogMode === "erase" ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-amber-600'}`}>🧽</button>
-            <button onClick={fillAllFog} className="text-sm font-black px-2 py-1 text-stone-500 hover:text-red-700 transition-colors" title="Tout cacher">⬛</button>
-            <button onClick={clearAllFog} className="text-sm font-black px-2 py-1 text-stone-500 hover:text-amber-600 transition-colors" title="Tout révéler">🔲</button>
+            <button data-testid="btn-maptab-4" onClick={() => setFogMode("off")} className={`text-[10px] font-black px-3 py-1.5 rounded-md transition-all active:scale-95 uppercase tracking-widest ${fogMode === "off" ? 'bg-stone-800 text-amber-50 shadow-md' : 'text-stone-500 hover:text-stone-300'}`}>OFF</button>
+            <button data-testid="btn-maptab-5" onClick={() => setFogMode("paint")} className={`text-[10px] font-black px-3 py-1.5 rounded-md transition-all active:scale-95 uppercase tracking-widest ${fogMode === "paint" ? 'bg-red-900 text-amber-50 shadow-md' : 'text-stone-500 hover:text-red-700'}`}>🖌️</button>
+            <button data-testid="btn-maptab-6" onClick={() => setFogMode("erase")} className={`text-[10px] font-black px-3 py-1.5 rounded-md transition-all active:scale-95 uppercase tracking-widest ${fogMode === "erase" ? 'bg-amber-700 text-amber-50 shadow-md' : 'text-stone-500 hover:text-amber-600'}`}>🧽</button>
+            <button data-testid="btn-maptab-7" onClick={fillAllFog} className="text-sm font-black px-2 py-1 text-stone-500 hover:text-red-700 transition-colors" title="Tout cacher">⬛</button>
+            <button data-testid="btn-maptab-8" onClick={clearAllFog} className="text-sm font-black px-2 py-1 text-stone-500 hover:text-amber-600 transition-colors" title="Tout révéler">🔲</button>
           </div>
         )}
 
         <div className="flex items-center gap-2 shrink-0">
-          <button onClick={() => { setIsRulerMode(!isRulerMode); setRulerStart(null); setRulerHover(null); }} className={`font-black py-2 px-3 rounded-lg shadow-lg transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${isRulerMode ? 'bg-amber-950/40 text-amber-500 border-amber-900/50' : 'bg-stone-900 text-stone-400 border-stone-800'}`} title="Mesurer">
+          <button data-testid="btn-maptab-9" onClick={() => { setIsRulerMode(!isRulerMode); setRulerStart(null); setRulerHover(null); }} className={`font-black py-2 px-3 rounded-lg shadow-lg transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${isRulerMode ? 'bg-amber-950/40 text-amber-500 border-amber-900/50' : 'bg-stone-900 text-stone-400 border-stone-800'}`} title="Mesurer">
             📏
           </button>
-          <button onClick={() => setFreeMoveMode(!freeMoveMode)} className={`font-black py-2 px-3 rounded-lg shadow-lg transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${freeMoveMode ? 'bg-red-950/40 text-red-700 border-red-900/30' : 'bg-stone-900 text-stone-400 border-stone-800'}`}>
+          <button data-testid="btn-maptab-10" onClick={() => setFreeMoveMode(!freeMoveMode)} className={`font-black py-2 px-3 rounded-lg shadow-lg transition-all active:scale-95 text-[10px] uppercase tracking-widest border ${freeMoveMode ? 'bg-red-950/40 text-red-700 border-red-900/30' : 'bg-stone-900 text-stone-400 border-stone-800'}`}>
             {freeMoveMode ? '🔓' : '🔒'}
           </button>
-          <button onClick={handleClearTokens} className="bg-stone-900 hover:bg-red-900/20 text-stone-500 hover:text-red-700 border border-stone-800 font-black py-2 px-3 rounded-lg shadow-lg transition-all active:scale-95 text-sm" title="Vider la table">🧹</button>
+          <button data-testid="btn-maptab-11" onClick={handleClearTokens} className="bg-stone-900 hover:bg-red-900/20 text-stone-500 hover:text-red-700 border border-stone-800 font-black py-2 px-3 rounded-lg shadow-lg transition-all active:scale-95 text-sm" title="Vider la table">🧹</button>
         </div>
       </div>
 
-      <div className="flex-1 flex overflow-hidden relative">
+      <div data-testid={`div-ent-${ent.id}`}  className="flex-1 flex overflow-hidden relative">
         <div className="w-56 bg-stone-950/80 border-r border-stone-900 p-4 flex flex-col gap-2 overflow-y-auto shrink-0 z-10 shadow-2xl backdrop-blur-md custom-scrollbar">
           <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-3 border-b border-stone-900 pb-3 font-serif">Bestiaire & Héros</h3>
           {allEntities.map((ent: any) => {
@@ -595,7 +595,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
               <div key={ent.id} className="flex flex-col gap-1">
                 <div
                   onClick={() => setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id)}
-                  className={`p-2.5 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-3 border shadow-sm ${selectedTokenId === ent.id ? 'bg-stone-800 border-amber-900/40 text-amber-50 shadow-[0_0_15px_rgba(217,119,6,0.15)] ring-1 ring-amber-900/20' : 'bg-stone-900/60 border-stone-800 text-stone-500 hover:bg-stone-800'}`}
+                  className={`p-2.5 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-3 border shadow-sm ${selectedTokenId === ent.id ? 'bg-stone-800 border-amber-900/40 text-amber-50 shadow-[0_0_15px_rgba(217,119,6,0.15)] ring-1 ring-amber-900/20' : 'bg-stone-900/60 border-stone-800 text-stone-500 hover:bg-stone-800'}`} data-testid={`div-set-selected-token-id-${ent.id || ent.name || Math.random().toString(36).substring(7)}`}
                 >
                   <div className={`w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-950 border-2 ${ent.is_monster ? 'border-red-900/50' : ent.is_npc ? 'border-emerald-900/50' : 'border-amber-900/50'}`}>
                     {entityImage ? <img src={entityImage} className="w-full h-full object-cover grayscale-[0.2]" alt={ent.name} /> : <span className="text-xl">{ent.is_monster ? '👹' : ent.is_npc ? '🎭' : '👤'}</span>}
@@ -618,7 +618,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
                       const token = currentTokens.find((t: any) => t.id === ent.id);
                       const isActive = token?.aura?.color === aura.color;
                       return (
-                        <button
+                        <button data-testid="btn-maptab-12"
                           key={aura.label}
                           onClick={() => handleToggleAura(ent.id, { radius: aura.radius, color: aura.color, border: aura.border })}
                           className={`w-6 h-6 rounded-full border-2 transition-all active:scale-90 hover:scale-110 ${aura.bg} ${isActive ? 'ring-2 ring-white shadow-lg scale-110' : 'opacity-60 hover:opacity-100 border-transparent'}`}
@@ -831,11 +831,11 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
 
       {currentImageUrl && (
         <div className="absolute bottom-24 right-8 bg-stone-900/90 backdrop-blur border border-stone-800 rounded-xl shadow-2xl p-2 flex items-center gap-3 z-[100]">
-          <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-90">-</button>
+          <button data-testid="btn-maptab-13" onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-90">-</button>
           <span className="text-xs font-black text-stone-400 w-12 text-center font-mono">{zoomLevel}%</span>
-          <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-95">+</button>
+          <button data-testid="btn-maptab-14" onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-95">+</button>
           <div className="w-px h-6 bg-stone-800 mx-1"></div>
-          <button onClick={() => setZoomLevel(100)} className="px-3 py-1.5 text-[10px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest">Reset</button>
+          <button data-testid="btn-maptab-15" onClick={() => setZoomLevel(100)} className="px-3 py-1.5 text-[10px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest">Reset</button>
         </div>
       )}
     </div>

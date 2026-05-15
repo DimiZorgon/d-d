@@ -95,12 +95,12 @@ function ResetPasswordContent() {
           </p>
         </div>
 
-        <form onSubmit={handleReset} className="flex flex-col gap-5">
+        <form data-testid="form-page-4" onSubmit={handleReset} className="flex flex-col gap-5">
           <div className="space-y-2">
             <label className="block text-[10px] font-black text-stone-500 uppercase tracking-[0.2em] font-serif ml-1">
               Nouvelle Incantation (MDP)
             </label>
-            <input
+            <input data-testid="input-page-2"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -115,7 +115,7 @@ function ResetPasswordContent() {
             <label className="block text-[10px] font-black text-stone-500 uppercase tracking-[0.2em] font-serif ml-1">
               Confirmation du Sceau
             </label>
-            <input
+            <input data-testid="input-page-3"
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
@@ -126,7 +126,7 @@ function ResetPasswordContent() {
             />
           </div>
 
-          <button
+          <button data-testid="btn-page-1"
             type="submit"
             disabled={loading || !tokenHash}
             className="w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-2xl mt-6 transition-all shadow-[0_10px_40px_rgba(153,27,27,0.3)] uppercase tracking-[0.2em] text-xs active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"

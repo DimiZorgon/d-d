@@ -282,7 +282,7 @@ export default function SidebarLogs({
     <div className="w-full h-full flex flex-col bg-stone-900 text-stone-300">
       <div className="flex items-center justify-between mb-4 border-b border-stone-800 pb-2 shrink-0">
         <h2 className="text-xs font-black text-red-700 uppercase tracking-[0.2em] font-serif">Journal et Dés</h2>
-        <button onClick={() => setLogsOpen(false)} className="text-stone-400 hover:text-red-500 font-black text-xs uppercase tracking-widest transition-colors">
+        <button data-testid="btn-sidebarlogs-1" onClick={() => setLogsOpen(false)} className="text-stone-400 hover:text-red-500 font-black text-xs uppercase tracking-widest transition-colors">
           × Fermer
         </button>
       </div>
@@ -295,7 +295,7 @@ export default function SidebarLogs({
         </div>
         <div className="flex flex-wrap gap-2 justify-center">
           {[4, 6, 8, 10, 12, 20, 100].map((s) => (
-            <button
+            <button data-testid="btn-sidebarlogs-2"
               key={s}
               onClick={async () => {
                 const res = await roll3DDice(`1d${s}`);
@@ -313,7 +313,7 @@ export default function SidebarLogs({
       <div className="bg-stone-900/90 p-4 rounded-xl shadow-2xl border border-stone-800 flex-1 flex flex-col max-h-[600px] backdrop-blur-md">
         {campaign_id && (
           <div className="flex gap-2 mb-4 shrink-0 bg-stone-950 p-1 rounded-lg border border-stone-800">
-            <button
+            <button data-testid="btn-sidebarlogs-3"
               onClick={() => setTab("system")}
               className={`flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-md transition-all ${
                 tab === "system"
@@ -323,7 +323,7 @@ export default function SidebarLogs({
             >
               ⚔️ Combat
             </button>
-            <button
+            <button data-testid="btn-sidebarlogs-4"
               onClick={() => setTab("chat")}
               className={`flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-md transition-all ${
                 tab === "chat"
@@ -333,7 +333,7 @@ export default function SidebarLogs({
             >
               💬 Chat
             </button>
-            <button
+            <button data-testid="btn-sidebarlogs-5"
               onClick={() => setTab("quests")}
               className={`flex-1 py-1.5 text-[10px] font-black uppercase tracking-widest rounded-md transition-all ${
                 tab === "quests"
@@ -377,18 +377,18 @@ export default function SidebarLogs({
         </div>
 
         {campaign_id && tab !== "quests" && (
-          <form
+          <form data-testid="form-sidebarlogs-8"
             onSubmit={handleSendMessage}
             className="flex gap-2 pt-3 border-t border-stone-800"
           >
-            <input
+            <input data-testid="input-sidebarlogs-7"
               type="text"
               value={playerMessage}
               onChange={(e) => setPlayerMessage(e.target.value)}
               placeholder="Parler au groupe..."
               className="flex-1 bg-stone-950 border border-stone-800 rounded-lg p-2.5 text-xs text-stone-200 focus:outline-none focus:border-red-900/50 transition-all font-serif italic"
             />
-            <button
+            <button data-testid="btn-sidebarlogs-6"
               type="submit"
               className="bg-red-900 hover:bg-red-800 px-4 py-2 rounded-lg font-black text-[10px] uppercase tracking-widest text-amber-50 transition-all active:scale-95 border border-red-950"
             >

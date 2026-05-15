@@ -31,10 +31,10 @@ export default function StashTab({
             >
               <div className="flex items-center gap-3 truncate">
                  <span className="font-bold text-amber-400 truncate font-serif">{item.name}</span>
-                 <button onClick={() => setSelectedDetail(item)} className="text-[10px] shrink-0 bg-stone-800 border border-stone-700 hover:border-amber-700 px-2 py-1 rounded text-stone-300 transition-colors shadow">ℹ️ Détails</button>
+                 <button data-testid="btn-stashtab-1" onClick={() => setSelectedDetail(item)} className="text-[10px] shrink-0 bg-stone-800 border border-stone-700 hover:border-amber-700 px-2 py-1 rounded text-stone-300 transition-colors shadow">ℹ️ Détails</button>
               </div>
               
-              <button 
+              <button data-testid="btn-stashtab-2" 
                 onClick={() => handleTakeFromStash(item, idx)} 
                 className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 font-black text-xs px-3 py-1.5 rounded shadow-[0_0_10px_rgba(180,83,9,0.2)] shrink-0 ml-2 transition-all active:scale-95"
               >

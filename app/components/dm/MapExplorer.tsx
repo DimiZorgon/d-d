@@ -45,23 +45,23 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
       <div className="flex-1 flex flex-col border-r border-stone-800">
 
         <div className="bg-stone-950 p-5 border-b border-stone-900 flex items-center gap-3 overflow-x-auto whitespace-nowrap shadow-inner">
-          <button onClick={() => setCurrentPath([])} className="text-stone-500 hover:text-amber-500 font-black uppercase tracking-widest text-[10px] transition-colors font-serif">
+          <button data-testid="btn-mapexplorer-1" onClick={() => setCurrentPath([])} className="text-stone-500 hover:text-amber-500 font-black uppercase tracking-widest text-[10px] transition-colors font-serif">
             🏠 Atlas des Mondes
           </button>
           {currentPath.map((folder, index) => (
             <React.Fragment key={index}>
               <span className="text-stone-700 font-black">/</span>
-              <button onClick={() => setCurrentPath(currentPath.slice(0, index + 1))} className="text-stone-400 hover:text-white font-serif italic text-xs transition-colors">
+              <button data-testid="btn-mapexplorer-2" onClick={() => setCurrentPath(currentPath.slice(0, index + 1))} className="text-stone-400 hover:text-white font-serif italic text-xs transition-colors">
                 {folder}
               </button>
             </React.Fragment>
           ))}
         </div>
 
-        <div className="p-6 overflow-y-auto flex-1 bg-stone-900/30 relative custom-scrollbar">
+        <div data-testid="div-click-mapexplorer-6" className="p-6 overflow-y-auto flex-1 bg-stone-900/30 relative custom-scrollbar">
           {isLoading && (
             <div className="absolute inset-0 z-10 bg-stone-950/80 backdrop-blur-sm flex items-center justify-center">
-              <span className="animate-spin text-5xl">⏳</span>
+              <span data-testid="span-click-mapexplorer-8" className="animate-spin text-5xl">⏳</span>
             </div>
           )}
 
@@ -70,7 +70,7 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
               <div
                 key={folder.path}
                 onClick={() => setCurrentPath([...currentPath, folder.name])}
-                className="cursor-pointer group bg-stone-800 hover:bg-stone-700 border border-stone-700 hover:border-red-900/50 rounded-2xl p-5 flex flex-col items-center justify-center gap-3 transition-all active:scale-95 shadow-lg"
+                className="cursor-pointer group bg-stone-800 hover:bg-stone-700 border border-stone-700 hover:border-red-900/50 rounded-2xl p-5 flex flex-col items-center justify-center gap-3 transition-all active:scale-95 shadow-lg" data-testid={`div-set-current-path-${folder.id || folder.name || Math.random().toString(36).substring(7)}`}
               >
                 <span className="text-4xl group-hover:scale-110 group-hover:-rotate-3 transition-transform drop-shadow-md">📁</span>
                 <span className="text-[10px] font-black tracking-widest text-center text-stone-400 uppercase w-full font-serif">{folder.name}</span>
@@ -78,7 +78,7 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
             ))}
 
             {files.map(file => (
-              <div
+              <div data-testid={`div-file-${file.id}`} 
                 key={file.id}
                 onClick={() => setPreviewMap(file)}
                 onMouseEnter={() => setPreviewMap(file)}
@@ -117,13 +117,13 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
               </div>
             </div>
             <div className="p-6 bg-stone-900/50 border-t border-stone-950 flex flex-col gap-3">
-              <button
+              <button data-testid="btn-mapexplorer-3"
                 onClick={() => onSelectMap(previewMap)}
                 className="w-full py-4 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black rounded-2xl shadow-2xl active:scale-95 transition-all text-[11px] uppercase tracking-[0.3em]"
               >
                 Déployer cette Table
               </button>
-              <button onClick={onCancel} className="w-full py-2 text-stone-600 hover:text-stone-400 text-[10px] font-black uppercase tracking-widest font-serif transition-colors">
+              <button data-testid="btn-mapexplorer-4" onClick={onCancel} className="w-full py-2 text-stone-600 hover:text-stone-400 text-[10px] font-black uppercase tracking-widest font-serif transition-colors">
                 Fermer l'explorateur
               </button>
             </div>
@@ -132,7 +132,7 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-stone-600">
             <span className="text-7xl mb-6 opacity-10 grayscale scale-110">🗺️</span>
             <p className="font-serif italic text-lg leading-relaxed">Parcourez vos parchemins et déballez une carte pour préparer l'aventure.</p>
-            <button onClick={onCancel} className="mt-10 text-[10px] font-black uppercase tracking-widest hover:text-stone-300 transition-colors">Fermer</button>
+            <button data-testid="btn-mapexplorer-5" onClick={onCancel} className="mt-10 text-[10px] font-black uppercase tracking-widest hover:text-stone-300 transition-colors">Fermer</button>
           </div>
         )}
       </div>

@@ -455,7 +455,7 @@ export default function MapTab({
           🗺️ Plateau Tactique
         </h2>
         
-        <button 
+        <button data-testid="btn-maptab-1" 
           onClick={() => {
             setIsRulerMode(!isRulerMode);
             setRulerStart(null);
@@ -468,7 +468,7 @@ export default function MapTab({
         </button>
       </div>
 
-      <div className="flex-1 overflow-auto bg-stone-950 p-4 relative custom-scrollbar flex">
+      <div data-testid={`div-c-${c.id}`}  className="flex-1 overflow-auto bg-stone-950 p-4 relative custom-scrollbar flex">
           {currentImageUrl ? (
             <div 
               className="relative m-auto border-[6px] border-stone-800 rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.8)] shrink-0 transition-all duration-300 origin-top-left"
@@ -607,7 +607,7 @@ export default function MapTab({
                                 e.stopPropagation();
                                 handleNpcClick(combatantInfo);
                               }
-                            }}
+                            }} data-testid={`div-action-${_.id || _.name || Math.random().toString(36).substring(7)}`}
                           >
                             {combatantInfo.is_monster && combatantInfo.hp <= 0 ? (
                                <div className="w-full h-full flex items-center justify-center">💀</div>
@@ -676,16 +676,16 @@ export default function MapTab({
         </div>
         {currentImageUrl && (
             <div className="absolute bottom-24 right-8 bg-stone-900/90 backdrop-blur border border-stone-800 rounded-xl shadow-2xl p-2 flex items-center gap-3 z-[100]">
-              <button onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-90">-</button>
+              <button data-testid="btn-maptab-2" onClick={() => setZoomLevel(prev => Math.max(30, prev - 20))} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-90">-</button>
               <span className="text-xs font-black text-stone-400 w-12 text-center font-mono">{zoomLevel}%</span>
-              <button onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-95">+</button>
+              <button data-testid="btn-maptab-3" onClick={() => setZoomLevel(prev => prev + 20)} className="w-9 h-9 flex items-center justify-center bg-stone-800 hover:bg-stone-700 rounded-lg text-amber-500 font-black transition-all active:scale-95">+</button>
               <div className="w-px h-6 bg-stone-800 mx-1"></div>
-              <button onClick={() => setZoomLevel(100)} className="px-3 py-1.5 text-[10px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest">Reset</button>
+              <button data-testid="btn-maptab-4" onClick={() => setZoomLevel(100)} className="px-3 py-1.5 text-[10px] font-black text-stone-500 hover:text-amber-500 transition-colors uppercase tracking-widest">Reset</button>
             </div>
           )}
 
-        <div className="bg-stone-900 border-t border-stone-800 p-4 flex items-center gap-4 overflow-x-auto shrink-0 z-10 shadow-[0_-10px_30px_rgba(0,0,0,0.4)]">
-          <span className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] whitespace-nowrap hidden md:block font-serif ml-2">Les Héros vifs :</span>
+        <div data-testid={`div-ent-${ent.id}`}  className="bg-stone-900 border-t border-stone-800 p-4 flex items-center gap-4 overflow-x-auto shrink-0 z-10 shadow-[0_-10px_30px_rgba(0,0,0,0.4)]">
+          <span data-testid={`span-ent-${ent.id}`}  className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] whitespace-nowrap hidden md:block font-serif ml-2">Les Héros vifs :</span>
           {players.map((ent: any) => {
             const entityImage = ent.avatar_url || getTokenImage(ent.name, ent.id, ent.is_monster);
             const isMe = ent.id === playerId; 
@@ -696,10 +696,10 @@ export default function MapTab({
                 onClick={() => {
                   if (isMe) setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id);
                 }} 
-                className={`p-2.5 pr-4 rounded-xl text-xs font-black transition-all flex items-center gap-3 border uppercase tracking-tight ${isMe ? 'cursor-pointer hover:shadow-inner' : 'cursor-default opacity-60'} ${selectedTokenId === ent.id ? 'bg-red-900/40 border-red-900 text-amber-50 shadow-[0_0_15px_rgba(153,27,27,0.3)]' : 'bg-stone-950/50 border-stone-800 text-stone-500'}`}
+                className={`p-2.5 pr-4 rounded-xl text-xs font-black transition-all flex items-center gap-3 border uppercase tracking-tight ${isMe ? 'cursor-pointer hover:shadow-inner' : 'cursor-default opacity-60'} ${selectedTokenId === ent.id ? 'bg-red-900/40 border-red-900 text-amber-50 shadow-[0_0_15px_rgba(153,27,27,0.3)]' : 'bg-stone-950/50 border-stone-800 text-stone-500'}`} data-testid={`div-action-${ent.id || ent.name || Math.random().toString(36).substring(7)}`}
               >
-                <div className={`w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-900 border ${selectedTokenId === ent.id ? 'border-amber-400/50' : 'border-stone-800'}`}>
-                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover" alt={ent.name} /> : <span className="text-base">👤</span>}
+                <div data-testid={`div-ent-${ent.id}`}  className={`w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-stone-900 border ${selectedTokenId === ent.id ? 'border-amber-400/50' : 'border-stone-800'}`}>
+                  {entityImage ? <img src={entityImage} className="w-full h-full object-cover" alt={ent.name} /> : <span data-testid="span-click-maptab-12" className="text-base">👤</span>}
                 </div>
                 <span className="truncate whitespace-nowrap">{ent.name} {isMe && "(Vous)"}</span>
               </div>
@@ -708,9 +708,9 @@ export default function MapTab({
         </div>
 
         {inspectedEntity && (
-          <div className="fixed inset-0 bg-stone-950/90 z-[100] flex items-center justify-center p-4 animate-in fade-in backdrop-blur-md" onClick={() => setInspectedEntity(null)}>
-            <div className="bg-stone-900 border-2 border-red-900 rounded-[2rem] p-10 shadow-[0_0_80px_rgba(0,0,0,0.8)] relative flex flex-col items-center max-w-sm w-full transform transition-all scale-100 ring-4 ring-red-950/20" onClick={e => e.stopPropagation()}>
-              <button onClick={() => setInspectedEntity(null)} className="absolute top-6 right-6 text-stone-600 hover:text-amber-500 font-black text-2xl z-10 leading-none transition-colors">×</button>
+          <div className="fixed inset-0 bg-stone-950/90 z-[100] flex items-center justify-center p-4 animate-in fade-in backdrop-blur-md" onClick={() => setInspectedEntity(null)} data-testid="div-set-inspected-entity">
+            <div data-testid="div-click-maptab-10" className="bg-stone-900 border-2 border-red-900 rounded-[2rem] p-10 shadow-[0_0_80px_rgba(0,0,0,0.8)] relative flex flex-col items-center max-w-sm w-full transform transition-all scale-100 ring-4 ring-red-950/20" onClick={e => e.stopPropagation()}>
+              <button data-testid="btn-maptab-5" onClick={() => setInspectedEntity(null)} className="absolute top-6 right-6 text-stone-600 hover:text-amber-500 font-black text-2xl z-10 leading-none transition-colors">×</button>
               <h2 className="text-3xl font-black text-red-700 mb-8 text-center uppercase tracking-widest font-serif drop-shadow-md">{inspectedEntity.name}</h2>
               <div className="w-60 h-60 rounded-2xl bg-stone-950 border-4 border-red-950 flex items-center justify-center overflow-hidden shadow-2xl relative">
                 {(() => {
@@ -728,7 +728,7 @@ export default function MapTab({
                   </div>
                   
                   {inspectedEntity.is_monster && !inspectedEntity.is_looted && (
-                    <button 
+                    <button data-testid="btn-maptab-6" 
                       onClick={handleLootMonster}
                       className="bg-amber-700 hover:bg-amber-600 text-amber-50 font-black px-6 py-4 rounded-xl shadow-2xl transition-all active:scale-95 uppercase tracking-widest text-xs border border-amber-800"
                     >

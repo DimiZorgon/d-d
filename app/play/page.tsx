@@ -548,7 +548,7 @@ function PlayContent() {
       {!logsOpen && (
         <>
           <div className="fixed inset-y-0 right-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
-          <button 
+          <button data-testid="btn-logs" 
             onClick={() => setLogsOpen(true)} 
             className="fixed top-4 right-4 z-[60] bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-2xl uppercase text-xs tracking-widest md:hidden"
           >
@@ -570,17 +570,17 @@ function PlayContent() {
 
         {campaign_id && campaign?.in_combat && campaign?.combat_state?.combatants && (
           <div className="shrink-0">
-            <CombatTimeline campaign={campaign} id={id} targetId={targetId} setTargetId={setTargetId} isMyTurn={isMyTurn} handleEndTurn={handleEndTurn} />
+            <CombatTimeline campaign={campaign} id={id || ""} targetId={targetId} setTargetId={setTargetId} isMyTurn={isMyTurn} handleEndTurn={handleEndTurn} />
           </div>
         )}
 
         <nav className="shrink-0 flex gap-2 md:gap-3 bg-stone-900 p-2 md:p-3 rounded-xl shadow border border-stone-800 overflow-x-auto no-scrollbar-mobile">
-          <button onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'fiche' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📇 Fiche</button>
-          <button onClick={() => setActiveTab('inventaire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'inventaire' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🎒 Inventaire</button>
-          <button onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'competences' ? 'bg-green-900 text-amber-50 shadow-[0_0_10px_rgba(20,83,45,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>💪🏻 Compétences</button>
-          <button onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'compendium' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🛡️ Armurerie</button>
-          <button onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'grimoire' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📖 Grimoire</button>
-          {campaign_id && <button onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'stash' ? 'bg-amber-700 text-amber-50 shadow-[0_0_10px_rgba(180,83,9,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📦 Coffre</button>}
+          <button data-testid="btn-fiche" onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'fiche' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📇 Fiche</button>
+          <button data-testid="btn-inventaire" onClick={() => setActiveTab('inventaire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'inventaire' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🎒 Inventaire</button>
+          <button data-testid="btn-competences" onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'competences' ? 'bg-green-900 text-amber-50 shadow-[0_0_10px_rgba(20,83,45,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>💪🏻 Compétences</button>
+          <button data-testid="btn-compendium" onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'compendium' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🛡️ Armurerie</button>
+          <button data-testid="btn-grimoire" onClick={() => setActiveTab('grimoire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'grimoire' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📖 Grimoire</button>
+          {campaign_id && <button data-testid="btn-stash" onClick={() => setActiveTab('stash')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'stash' ? 'bg-amber-700 text-amber-50 shadow-[0_0_10px_rgba(180,83,9,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📦 Coffre</button>}
         </nav>
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">

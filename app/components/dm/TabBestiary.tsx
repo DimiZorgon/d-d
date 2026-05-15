@@ -27,15 +27,15 @@ export default function TabBestiary({
   return (
     <div className="max-w-4xl animate-in fade-in">
       <h1 className="text-4xl font-black mb-8 border-b-2 pb-4 text-red-700 border-red-900/40 font-serif uppercase tracking-tight">Le Bestiaire</h1>
-      <form onSubmit={handleSearch} className="flex gap-2 mb-10">
-        <input 
+      <form data-testid="form-tabbestiary-3" onSubmit={handleSearch} className="flex gap-2 mb-10">
+        <input data-testid="input-tabbestiary-2" 
           type="text" 
           placeholder="Rechercher par nom..." 
           value={searchTerm} 
           onChange={(e) => setSearchTerm(e.target.value)} 
           className="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-5 py-4 focus:outline-none focus:border-red-900/50 text-stone-300 placeholder-stone-700 shadow-inner font-serif" 
         />
-        <button type="submit" disabled={isSearching} className="px-8 py-4 rounded-xl font-black bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 uppercase tracking-[0.2em] text-xs transition-all shadow-xl active:scale-95 disabled:opacity-50">
+        <button data-testid="btn-tabbestiary-1" type="submit" disabled={isSearching} className="px-8 py-4 rounded-xl font-black bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 uppercase tracking-[0.2em] text-xs transition-all shadow-xl active:scale-95 disabled:opacity-50">
           Traquer
         </button>
       </form>
@@ -51,7 +51,7 @@ export default function TabBestiary({
             <div 
               key={res.id} 
               onClick={() => setSelectedDetail(res)} 
-              className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm"
+              className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm" data-testid={`div-set-selected-detail-${res.id || res.name || Math.random().toString(36).substring(7)}`}
             >
               <div className="flex items-center gap-5">
                 {/* Bulle d'aperçu du Token */}

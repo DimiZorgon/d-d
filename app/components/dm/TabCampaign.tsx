@@ -30,7 +30,7 @@ export default function TabCampaign({
           <div className="flex justify-between items-center mb-6 border-b border-stone-800 pb-4">
             <h3 className="text-xl font-black text-red-700 font-serif uppercase tracking-widest">Table de Maîtrise</h3>
 
-            <button
+            <button data-testid="btn-tabcampaign-1"
               onClick={toggleCombat}
               disabled={isActionPending}
               className={`px-6 py-2 rounded-lg font-black tracking-[0.2em] uppercase text-[11px] shadow-lg transition-all active:scale-95 border ${campaign?.in_combat ? 'bg-stone-800 border-red-900/50 text-red-700' : 'bg-red-900 border-red-950 hover:bg-red-800 text-amber-50'}`}
@@ -40,7 +40,7 @@ export default function TabCampaign({
           </div>
 
           {campaign?.in_combat && (
-            <div className="mb-8">
+            <div data-testid={`div-m-${m.id}`}  className="mb-8">
               <DMTimeline
                 campaign={campaign} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId}
                 nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster}
@@ -57,7 +57,7 @@ export default function TabCampaign({
 
           <div>
             <h3 className="text-lg font-black font-serif text-red-700 mb-2 flex items-center gap-2 uppercase tracking-widest">
-              <span>👹</span> <span>Bestiaire Mobilisé</span>
+              <span data-testid={`span-m-${m.id}`} >👹</span> <span>Bestiaire Mobilisé</span>
             </h3>
             <div className="flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
               {(() => {
@@ -70,16 +70,16 @@ export default function TabCampaign({
                 
                 return (
                   <div key={m.id} className="flex justify-between items-center bg-stone-950/40 p-2 rounded border border-stone-800/50 shadow-inner">
-                    <div className="flex items-center gap-2 cursor-pointer hover:underline" onClick={() => openMonsterDetail(m)}>
+                    <div className="flex items-center gap-2 cursor-pointer hover:underline" onClick={() => openMonsterDetail(m)} data-testid={`div-open-monster-detail-${m.id || m.name || Math.random().toString(36).substring(7)}`}>
                       <p className="font-bold text-amber-500 text-sm font-serif">{m.name}</p>
                       <p className="text-[10px] text-stone-500 font-mono">PV: {displayHp}/{maxHp} • CA: {m.ac}</p>
                     </div>
                     {!campaign?.in_combat && (
                       <div className="flex gap-3 items-center">
-                        <button onClick={() => toggleMonsterVisibility(m.id)} className="text-stone-400 hover:text-amber-50 text-lg transition-colors">
+                        <button data-testid="btn-tabcampaign-2" onClick={() => toggleMonsterVisibility(m.id)} className="text-stone-400 hover:text-amber-50 text-lg transition-colors">
                           {m.is_hidden ? '🙈' : '👁️'}
                         </button>
-                        <button onClick={() => removeMonster(m.id)} className="text-red-700 hover:text-red-500 font-black text-xl px-2 transition-colors">×</button>
+                        <button data-testid="btn-tabcampaign-3" onClick={() => removeMonster(m.id)} className="text-red-700 hover:text-red-500 font-black text-xl px-2 transition-colors">×</button>
                       </div>
                     )}
                   </div>

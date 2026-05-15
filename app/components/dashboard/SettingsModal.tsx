@@ -128,16 +128,16 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] bg-stone-950/80 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-md" onClick={onClose}>
-      <div className="bg-stone-900 border border-stone-800 rounded-2xl w-full max-w-3xl overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.8)] relative flex flex-col md:flex-row min-h-[500px]" onClick={e => e.stopPropagation()}>
+    <div data-testid="div-click-settingsmodal-18" className="fixed inset-0 z-[100] bg-stone-950/80 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-md" onClick={onClose}>
+      <div data-testid="div-click-settingsmodal-19" className="bg-stone-900 border border-stone-800 rounded-2xl w-full max-w-3xl overflow-hidden shadow-[0_0_80px_rgba(0,0,0,0.8)] relative flex flex-col md:flex-row min-h-[500px]" onClick={e => e.stopPropagation()}>
         
         {/* Navigation Gauche */}
         <div className="w-full md:w-1/3 bg-stone-950/50 p-8 border-r border-stone-800 flex flex-col gap-3">
           <h2 className="text-2xl font-black text-amber-500 mb-8 font-serif uppercase tracking-widest">Paramètres</h2>
-          <button onClick={() => setActiveTab('profil')} className={`text-left px-5 py-4 rounded-xl font-black transition-all uppercase tracking-widest text-[10px] border ${activeTab === 'profil' ? 'bg-red-900 border-red-800 text-amber-50 shadow-lg' : 'text-stone-500 border-transparent hover:bg-stone-900 hover:text-stone-300'}`}>👤 Mon Profil</button>
-          <button onClick={() => setActiveTab('securite')} className={`text-left px-5 py-4 rounded-xl font-black transition-all uppercase tracking-widest text-[10px] border ${activeTab === 'securite' ? 'bg-red-900 border-red-800 text-amber-50 shadow-lg' : 'text-stone-500 border-transparent hover:bg-stone-900 hover:text-stone-300'}`}>🛡️ Sécurité</button>
+          <button data-testid="btn-settingsmodal-1" onClick={() => setActiveTab('profil')} className={`text-left px-5 py-4 rounded-xl font-black transition-all uppercase tracking-widest text-[10px] border ${activeTab === 'profil' ? 'bg-red-900 border-red-800 text-amber-50 shadow-lg' : 'text-stone-500 border-transparent hover:bg-stone-900 hover:text-stone-300'}`}>👤 Mon Profil</button>
+          <button data-testid="btn-settingsmodal-2" onClick={() => setActiveTab('securite')} className={`text-left px-5 py-4 rounded-xl font-black transition-all uppercase tracking-widest text-[10px] border ${activeTab === 'securite' ? 'bg-red-900 border-red-800 text-amber-50 shadow-lg' : 'text-stone-500 border-transparent hover:bg-stone-900 hover:text-stone-300'}`}>🛡️ Sécurité</button>
           <div className="mt-auto pt-8">
-            <button onClick={onClose} className="w-full px-5 py-3 bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-amber-100 rounded-xl font-black transition-all uppercase tracking-widest text-[10px] border border-stone-700">Fermer</button>
+            <button data-testid="btn-settingsmodal-3" onClick={onClose} className="w-full px-5 py-3 bg-stone-800 hover:bg-stone-700 text-stone-400 hover:text-amber-100 rounded-xl font-black transition-all uppercase tracking-widest text-[10px] border border-stone-700">Fermer</button>
           </div>
         </div>
 
@@ -145,7 +145,7 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
         <div className="w-full md:w-2/3 p-8 max-h-[85vh] overflow-y-auto custom-scrollbar bg-stone-900/40">
           
           {activeTab === 'profil' && (
-            <form onSubmit={saveProfile} className="flex flex-col gap-6 animate-in slide-in-from-right-4">
+            <form data-testid="form-settingsmodal-16" onSubmit={saveProfile} className="flex flex-col gap-6 animate-in slide-in-from-right-4">
               
               {/* Upload et Aperçu de la Photo de Profil */}
               <div className="flex items-center gap-8 bg-stone-950/50 p-6 rounded-2xl border border-stone-800 mb-2 shadow-inner">
@@ -163,7 +163,7 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
                 </div>
                 <div className="flex-1">
                   <label className="block text-[10px] font-black text-amber-500 uppercase mb-3 tracking-widest font-serif">Sceau de l'Aventurier</label>
-                  <input
+                  <input data-testid="input-settingsmodal-7"
                     type="file"
                     id="avatar-upload"
                     accept="image/*"
@@ -184,13 +184,13 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
               
               <div>
                 <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Pseudo de voyageur</label>
-                <input type="text" value={profile.pseudo} onChange={e => setProfile({...profile, pseudo: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner font-serif italic" />
+                <input data-testid="input-settingsmodal-8" type="text" value={profile.pseudo} onChange={e => setProfile({...profile, pseudo: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner font-serif italic" />
                 <p className="text-[10px] text-stone-600 mt-2 italic">Ce nom sera clamé dans toutes les tavernes du royaume.</p>
               </div>
 
               <div>
                 <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Vocation principale</label>
-                <select value={profile.role_preference} onChange={e => setProfile({...profile, role_preference: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner font-serif italic">
+                <select data-testid="select-settingsmodal-15" value={profile.role_preference} onChange={e => setProfile({...profile, role_preference: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner font-serif italic">
                   <option value="joueur">⚔️ Pourfendeur de Monstres (Joueur)</option>
                   <option value="md">🏰 Conteur de Légendes (MD)</option>
                   <option value="les_deux">🎲 Maître des Destins (Les deux !)</option>
@@ -202,23 +202,23 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Prénom</label>
-                  <input type="text" value={profile.first_name} onChange={e => setProfile({...profile, first_name: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
+                  <input data-testid="input-settingsmodal-9" type="text" value={profile.first_name} onChange={e => setProfile({...profile, first_name: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Nom</label>
-                  <input type="text" value={profile.last_name} onChange={e => setProfile({...profile, last_name: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
+                  <input data-testid="input-settingsmodal-10" type="text" value={profile.last_name} onChange={e => setProfile({...profile, last_name: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Printemps (Âge)</label>
-                  <input type="number" value={profile.age} onChange={e => setProfile({...profile, age: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
+                  <input data-testid="input-settingsmodal-11" type="number" value={profile.age} onChange={e => setProfile({...profile, age: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Lignage (Sexe)</label>
-                  <input type="text" value={profile.sex} onChange={e => setProfile({...profile, sex: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
+                  <input data-testid="input-settingsmodal-12" type="text" value={profile.sex} onChange={e => setProfile({...profile, sex: e.target.value})} className="w-full bg-stone-950 border border-stone-800 rounded-xl p-4 text-amber-50 focus:border-red-900 outline-none transition-all shadow-inner" />
                 </div>
               </div>
 
-              <button type="submit" disabled={loading} className="w-full bg-red-900 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl mt-4 transition-all shadow-2xl uppercase tracking-widest text-xs border border-red-950 active:scale-95">
+              <button data-testid="btn-settingsmodal-4" type="submit" disabled={loading} className="w-full bg-red-900 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl mt-4 transition-all shadow-2xl uppercase tracking-widest text-xs border border-red-950 active:scale-95">
                 {loading ? "Sceau en cours..." : "Graver les modifications dans la pierre"}
               </button>
             </form>
@@ -226,17 +226,17 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
 
           {activeTab === 'securite' && (
             <div className="flex flex-col gap-8 animate-in slide-in-from-right-4">
-              <form onSubmit={handleUpdatePassword} className="flex flex-col gap-6 bg-stone-950/50 p-8 rounded-2xl border border-stone-800 shadow-inner">
+              <form data-testid="form-settingsmodal-17" onSubmit={handleUpdatePassword} className="flex flex-col gap-6 bg-stone-950/50 p-8 rounded-2xl border border-stone-800 shadow-inner">
                 <h3 className="text-xl font-black text-amber-100 mb-2 font-serif uppercase tracking-widest">Parchemin de Protection</h3>
                 <div>
                   <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Nouveau mot de passe</label>
-                  <input type="password" required minLength={6} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-stone-900 border border-stone-800 rounded-xl p-4 text-amber-100 focus:border-red-900 outline-none transition-all shadow-inner" />
+                  <input data-testid="input-settingsmodal-13" type="password" required minLength={6} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-stone-900 border border-stone-800 rounded-xl p-4 text-amber-100 focus:border-red-900 outline-none transition-all shadow-inner" />
                 </div>
                 <div>
                   <label className="block text-[10px] font-black text-stone-500 uppercase mb-2 tracking-widest">Confirmer le mot de passe</label>
-                  <input type="password" required minLength={6} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="w-full bg-stone-900 border border-stone-800 rounded-xl p-4 text-amber-100 focus:border-red-900 outline-none transition-all shadow-inner" />
+                  <input data-testid="input-settingsmodal-14" type="password" required minLength={6} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="w-full bg-stone-900 border border-stone-800 rounded-xl p-4 text-amber-100 focus:border-red-900 outline-none transition-all shadow-inner" />
                 </div>
-                <button type="submit" disabled={loading} className="w-full bg-stone-800 hover:bg-stone-700 text-stone-300 font-black py-4 rounded-xl transition-all border border-stone-700 mt-2 uppercase tracking-widest text-[10px]">
+                <button data-testid="btn-settingsmodal-5" type="submit" disabled={loading} className="w-full bg-stone-800 hover:bg-stone-700 text-stone-300 font-black py-4 rounded-xl transition-all border border-stone-700 mt-2 uppercase tracking-widest text-[10px]">
                   Renforcer la protection
                 </button>
               </form>
@@ -244,7 +244,7 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
               <div className="bg-red-950/20 p-8 rounded-2xl border border-red-900/30">
                 <h3 className="text-lg font-black text-red-600 mb-2 font-serif uppercase tracking-widest">Vortex de l'Oubli</h3>
                 <p className="text-xs text-stone-500 mb-6 font-serif italic italic leading-relaxed">Cette incantation bannira votre existence à jamais. Vos compagnons ne retrouveront plus votre trace et vos actes seront effacés de l'histoire.</p>
-                <button onClick={handleDeleteAccount} disabled={loading} className="bg-red-900 hover:bg-red-700 text-amber-50 font-black py-4 px-4 rounded-xl transition-all w-full uppercase tracking-[0.2em] text-[10px] border border-red-950 shadow-2xl shadow-red-950/40">
+                <button data-testid="btn-settingsmodal-6" onClick={handleDeleteAccount} disabled={loading} className="bg-red-900 hover:bg-red-700 text-amber-50 font-black py-4 px-4 rounded-xl transition-all w-full uppercase tracking-[0.2em] text-[10px] border border-red-950 shadow-2xl shadow-red-950/40">
                   BANNIR MON EXISTENCE DÉFINITIVEMENT
                 </button>
               </div>

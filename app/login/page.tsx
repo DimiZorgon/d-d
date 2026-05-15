@@ -84,7 +84,7 @@ export default function Login() {
                   <button 
                     type="button"
                     onClick={() => { setView("forgot_password"); setMessage(""); }}
-                    className="text-[10px] font-black text-red-900 hover:text-red-700 uppercase tracking-widest transition-colors font-serif"
+                    className="text-[10px] font-black text-red-900 hover:text-red-700 uppercase tracking-widest transition-colors font-serif" data-testid="btn-oubli"
                   >
                     Oublié ?
                   </button>
@@ -124,7 +124,7 @@ export default function Login() {
               setView(view === "login" ? "signup" : "login");
               setMessage("");
             }}
-            className="text-[10px] font-black text-stone-500 hover:text-amber-600 transition-colors uppercase tracking-[0.2em] font-serif"
+            className="text-[10px] font-black text-stone-500 hover:text-amber-600 transition-colors uppercase tracking-[0.2em] font-serif" data-testid="btn-action"
           >
             {view === "login" ? "Pas encore de héros ? Forger un compte" : "Retour à la Porte de Fer"}
           </button>

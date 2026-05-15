@@ -72,9 +72,9 @@ export default function ItemDetailModal({
   const descSource = data.desc || data.description || [];
 
   return (
-    <div className="fixed inset-0 bg-stone-950/80 z-50 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-sm" onClick={() => setSelectedDetail(null)}>
-      <div className={`bg-stone-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isSpell ? 'border-red-900 shadow-[0_0_30px_rgba(153,27,27,0.2)]' : 'border-amber-900 shadow-[0_0_30px_rgba(180,83,9,0.2)]'}`} onClick={e => e.stopPropagation()}>
-        <button onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-stone-800 text-stone-400 hover:text-amber-50 rounded-full hover:bg-red-900 transition-all shadow-md">×</button>
+    <div data-testid="div-click-itemdetailmodal-3" className="fixed inset-0 bg-stone-950/80 z-50 flex items-center justify-center p-4 animate-in fade-in backdrop-blur-sm" onClick={() => setSelectedDetail(null)}>
+      <div data-testid="div-click-itemdetailmodal-4" className={`bg-stone-900 border-2 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col max-h-[90vh] ${isSpell ? 'border-red-900 shadow-[0_0_30px_rgba(153,27,27,0.2)]' : 'border-amber-900 shadow-[0_0_30px_rgba(180,83,9,0.2)]'}`} onClick={e => e.stopPropagation()}>
+        <button data-testid="btn-itemdetailmodal-1" onClick={() => setSelectedDetail(null)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-stone-800 text-stone-400 hover:text-amber-50 rounded-full hover:bg-red-900 transition-all shadow-md">×</button>
         
         <div className="mb-4 pr-8 flex items-center gap-4">
           {/* GRANDE ICÔNE DÉCORATIVE */}
@@ -155,7 +155,7 @@ export default function ItemDetailModal({
           campaign_id ? (
             <p className="mt-6 text-center text-stone-400 text-sm font-black bg-stone-800/40 p-3 rounded-xl border border-stone-800 uppercase tracking-widest text-[10px]">🔒 Le Maître du Donjon doit vous donner cet objet.</p>
           ) : (
-            <button onClick={() => isSpell ? handleAddSpellFromGrimoire(selectedDetail) : handleAddItemFromCompendium(selectedDetail)} className="mt-6 w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl transition-all active:scale-95 shadow-[0_0_20px_rgba(153,27,27,0.4)] uppercase tracking-widest text-xs">
+            <button data-testid="btn-itemdetailmodal-2" onClick={() => isSpell ? handleAddSpellFromGrimoire(selectedDetail) : handleAddItemFromCompendium(selectedDetail)} className="mt-6 w-full bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-4 rounded-xl transition-all active:scale-95 shadow-[0_0_20px_rgba(153,27,27,0.4)] uppercase tracking-widest text-xs">
               {isSpell ? "📖 COPIER DANS LE GRIMOIRE" : "📥 AJOUTER À L'INVENTAIRE"}
             </button>
           )

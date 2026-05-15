@@ -112,7 +112,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
           <h2 className="text-3xl font-black font-serif text-amber-500 tracking-widest uppercase mb-1">Carnet de Contacts</h2>
           <p className="text-stone-400 text-sm">Gestion des Personnages Non Joueurs (PNJ)</p>
         </div>
-        <button
+        <button data-testid="btn-tabnpc-1"
           onClick={() => { resetForm(); setEditingId(null); setShowCreator(!showCreator); }}
           className="bg-amber-700 hover:bg-amber-600 border border-amber-900 text-stone-950 font-black px-6 py-3 rounded-lg shadow-lg uppercase text-xs tracking-widest transition-transform active:scale-95"
         >
@@ -131,27 +131,27 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
               <div className="flex gap-4">
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Prénom</label>
-                  <input type="text" value={npcForm.firstname} onChange={e => setNpcForm({ ...npcForm, firstname: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Bob" />
+                  <input data-testid="input-tabnpc-13" type="text" value={npcForm.firstname} onChange={e => setNpcForm({ ...npcForm, firstname: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Bob" />
                 </div>
                 <div className="flex-1">
                   <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Nom *</label>
-                  <input type="text" value={npcForm.name} onChange={e => setNpcForm({ ...npcForm, name: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: l'Aubergiste" required />
+                  <input data-testid="input-tabnpc-14" type="text" value={npcForm.name} onChange={e => setNpcForm({ ...npcForm, name: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: l'Aubergiste" required />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Type / Rôle</label>
-                <input type="text" value={npcForm.type} onChange={e => setNpcForm({ ...npcForm, type: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Marchand, Garde, Quêteur..." />
+                <input data-testid="input-tabnpc-15" type="text" value={npcForm.type} onChange={e => setNpcForm({ ...npcForm, type: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Marchand, Garde, Quêteur..." />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Origine / Race</label>
-                <input type="text" value={npcForm.origin} onChange={e => setNpcForm({ ...npcForm, origin: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Humain de Waterdeep" />
+                <input data-testid="input-tabnpc-16" type="text" value={npcForm.origin} onChange={e => setNpcForm({ ...npcForm, origin: e.target.value })} className="w-full bg-stone-950 border border-stone-800 text-amber-100 p-3 rounded focus:outline-none focus:border-amber-700 transition-colors" placeholder="Ex: Humain de Waterdeep" />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Assigner à une Carte</label>
-                <select
+                <select data-testid="select-tabnpc-17"
                   value={npcForm.map_id || ""}
                   onChange={e => {
                     const mapId = e.target.value;
@@ -193,7 +193,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                   ) : (
                     <div className="w-16 h-16 rounded-full border-2 border-dashed border-stone-700 bg-stone-950 flex items-center justify-center text-stone-600 text-2xl">?</div>
                   )}
-                  <button onClick={() => setShowTokenGallery(!showTokenGallery)} className="bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 px-4 py-2 rounded font-bold text-sm transition-colors">
+                  <button data-testid="btn-tabnpc-2" onClick={() => setShowTokenGallery(!showTokenGallery)} className="bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 px-4 py-2 rounded font-bold text-sm transition-colors">
                     {showTokenGallery ? "Fermer la Galerie" : "Choisir un Token R2"}
                   </button>
                 </div>
@@ -206,16 +206,16 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
               <div className="flex justify-between items-center mb-4">
                 <h4 className="text-sm font-bold text-amber-500">Galerie R2 Cloudflare</h4>
                 <div className="flex gap-2 items-center">
-                  <button disabled={galleryPage === 0} onClick={() => setGalleryPage(p => p - 1)} className="px-3 py-1 bg-stone-800 rounded disabled:opacity-50 text-xs font-bold">Précédent</button>
+                  <button data-testid="btn-tabnpc-3" disabled={galleryPage === 0} onClick={() => setGalleryPage(p => p - 1)} className="px-3 py-1 bg-stone-800 rounded disabled:opacity-50 text-xs font-bold">Précédent</button>
                   <span className="text-xs text-stone-400">Page {galleryPage + 1} / {totalPages}</span>
-                  <button disabled={galleryPage === totalPages - 1} onClick={() => setGalleryPage(p => p + 1)} className="px-3 py-1 bg-stone-800 rounded disabled:opacity-50 text-xs font-bold">Suivant</button>
+                  <button data-testid="btn-tabnpc-4" disabled={galleryPage === totalPages - 1} onClick={() => setGalleryPage(p => p + 1)} className="px-3 py-1 bg-stone-800 rounded disabled:opacity-50 text-xs font-bold">Suivant</button>
                 </div>
               </div>
               <div className="grid grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-2 max-h-64 overflow-y-auto p-2 bg-stone-950 rounded-lg border border-stone-800 shadow-inner">
                 {currentTokens.map((filename: string) => {
                   const url = `/api/r2?key=tokens/${filename}`;
                   return (
-                    <button
+                    <button data-testid="btn-tabnpc-5"
                       key={filename}
                       onClick={() => { setNpcForm({ ...npcForm, image_url: url }); setShowTokenGallery(false); }}
                       className={`relative aspect-square rounded-full border-2 transition-all hover:scale-110 overflow-hidden bg-stone-900 ${npcForm.image_url === url ? 'border-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]' : 'border-stone-800 hover:border-stone-500'}`}
@@ -230,8 +230,8 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
           )}
 
           <div className="mt-6 flex justify-end gap-4 border-t border-stone-800 pt-4">
-            <button onClick={() => { setShowCreator(false); resetForm(); setEditingId(null); }} className="text-stone-400 hover:text-stone-200 font-bold px-4 py-2">Annuler</button>
-            <button onClick={handleSaveNPC} className="bg-amber-700 hover:bg-amber-600 text-stone-950 font-black px-8 py-2 rounded-lg shadow-lg">Sauvegarder</button>
+            <button data-testid="btn-tabnpc-6" onClick={() => { setShowCreator(false); resetForm(); setEditingId(null); }} className="text-stone-400 hover:text-stone-200 font-bold px-4 py-2">Annuler</button>
+            <button data-testid="btn-tabnpc-7" onClick={handleSaveNPC} className="bg-amber-700 hover:bg-amber-600 text-stone-950 font-black px-8 py-2 rounded-lg shadow-lg">Sauvegarder</button>
           </div>
         </div>
       ) : (
@@ -247,8 +247,8 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                 <div key={npc.id} className="bg-stone-900 border border-stone-800 rounded-xl p-5 shadow-xl flex flex-col gap-4 hover:border-amber-900/50 transition-colors group relative">
 
                   <div className="absolute top-2 right-2 flex gap-2">
-                    <button onClick={() => openEditor(npc)} className="bg-stone-800 text-amber-500 p-2 rounded shadow hover:bg-stone-700 transition-colors" title="Modifier">✏️</button>
-                    <button onClick={() => handleDeleteNPC(npc.id)} className="bg-stone-800 text-red-500 font-black p-2 rounded shadow hover:bg-stone-700 transition-colors" title="Supprimer">❌</button>
+                    <button data-testid="btn-tabnpc-8" onClick={() => openEditor(npc)} className="bg-stone-800 text-amber-500 p-2 rounded shadow hover:bg-stone-700 transition-colors" title="Modifier">✏️</button>
+                    <button data-testid="btn-tabnpc-9" onClick={() => handleDeleteNPC(npc.id)} className="bg-stone-800 text-red-500 font-black p-2 rounded shadow hover:bg-stone-700 transition-colors" title="Supprimer">❌</button>
                   </div>
 
                   <div className="flex items-center gap-4">
@@ -310,12 +310,12 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                         />
                         <div className="flex justify-end gap-2 items-center">
                           <span className="text-[10px] text-stone-500 mr-auto italic">Entrée pour envoyer</span>
-                          <button onClick={() => { setSpeakingAs(null); setNpcMessage(""); }} className="text-xs text-stone-500 hover:text-stone-300 transition-colors">Annuler</button>
-                          <button onClick={() => handleSpeakAsNPC(npc)} className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 text-xs font-bold px-3 py-1.5 rounded transition-colors shadow-lg border border-emerald-800">Envoyer</button>
+                          <button data-testid="btn-tabnpc-10" onClick={() => { setSpeakingAs(null); setNpcMessage(""); }} className="text-xs text-stone-500 hover:text-stone-300 transition-colors">Annuler</button>
+                          <button data-testid="btn-tabnpc-11" onClick={() => handleSpeakAsNPC(npc)} className="bg-emerald-900 hover:bg-emerald-800 text-emerald-100 text-xs font-bold px-3 py-1.5 rounded transition-colors shadow-lg border border-emerald-800">Envoyer</button>
                         </div>
                       </div>
                     ) : (
-                      <button onClick={() => { setSpeakingAs(npc.id); setNpcMessage(""); }} className="w-full bg-stone-950 border border-stone-800 hover:border-emerald-900/50 hover:bg-emerald-950/20 text-stone-500 hover:text-emerald-500 text-xs font-bold py-2 rounded transition-all flex justify-center items-center gap-2 shadow-inner">
+                      <button data-testid="btn-tabnpc-12" onClick={() => { setSpeakingAs(npc.id); setNpcMessage(""); }} className="w-full bg-stone-950 border border-stone-800 hover:border-emerald-900/50 hover:bg-emerald-950/20 text-stone-500 hover:text-emerald-500 text-xs font-bold py-2 rounded transition-all flex justify-center items-center gap-2 shadow-inner">
                         <span>💬</span> Parler à travers ce PNJ
                       </button>
                     )}

@@ -49,7 +49,7 @@ export default function SheetHeader({
               <p className="text-sm font-bold text-green-200">{characterStore.details.beast_name}</p>
             </div>
           </div>
-          <button
+          <button data-testid="btn-sheetheader-1"
             onClick={async () => {
               await characterStore.revertWildShape();
             }}
@@ -68,22 +68,22 @@ export default function SheetHeader({
           )}
           <label className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity">
             <span className="text-xs font-bold text-white text-center">Changer<br />Avatar</span>
-            <input type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+            <input data-testid="input-sheetheader-5" type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
           </label>
         </div>
 
         <div className="flex flex-col">
           {isEditing ? (
             <div className="flex flex-col gap-2">
-              <input value={editName} onChange={e => setEditName(e.target.value)} className="bg-stone-950 text-amber-100 font-bold px-2 py-1 rounded border border-stone-800" />
-              <input value={editBg} onChange={e => setEditBg(e.target.value)} className="bg-stone-950 text-stone-400 px-2 py-1 rounded border border-stone-800 text-sm" placeholder="Historique..." />
-              <button onClick={handleSave} className="bg-green-600 text-white text-xs px-2 py-1 rounded font-bold w-fit">Sauvegarder</button>
+              <input data-testid="input-sheetheader-6" value={editName} onChange={e => setEditName(e.target.value)} className="bg-stone-950 text-amber-100 font-bold px-2 py-1 rounded border border-stone-800" />
+              <input data-testid="input-sheetheader-7" value={editBg} onChange={e => setEditBg(e.target.value)} className="bg-stone-950 text-stone-400 px-2 py-1 rounded border border-stone-800 text-sm" placeholder="Historique..." />
+              <button data-testid="btn-sheetheader-2" onClick={handleSave} className="bg-green-600 text-white text-xs px-2 py-1 rounded font-bold w-fit">Sauvegarder</button>
             </div>
           ) : (
             <>
               <div className="flex items-center gap-2">
                 <h1 className="text-3xl font-bold font-serif text-red-500">{name}</h1>
-                <button onClick={() => setIsEditing(true)} className="text-stone-500 hover:text-amber-100 text-sm" title="Modifier le profil">✏️</button>
+                <button data-testid="btn-sheetheader-3" onClick={() => setIsEditing(true)} className="text-stone-500 hover:text-amber-100 text-sm" title="Modifier le profil">✏️</button>
               </div>
               <div className="flex items-center gap-6 mt-1">
                 <p className="text-stone-400 font-bold">{characterStore.details?.background || 'Aventurier'} • {characterStore.class} - Niv {level}</p>
@@ -96,7 +96,7 @@ export default function SheetHeader({
                     ></div>
                   </div>
                   {canLevelUp && (
-                    <button onClick={triggerLevelUpModal} className="w-full mt-1 bg-amber-500 hover:bg-amber-400 text-stone-950 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors">⭐ Niveau {level + 1} !</button>
+                    <button data-testid="btn-sheetheader-4" onClick={triggerLevelUpModal} className="w-full mt-1 bg-amber-500 hover:bg-amber-400 text-stone-950 text-[10px] font-black py-1.5 rounded shadow animate-pulse uppercase tracking-widest transition-colors">⭐ Niveau {level + 1} !</button>
                   )}
                 </div>
               </div>

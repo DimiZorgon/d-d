@@ -73,7 +73,7 @@ export default function SheetDeath({
         ) : deathSaves.failures >= 3 ? (
           <div className="bg-red-950 text-red-500 font-black px-12 py-6 rounded-lg border border-red-700 text-3xl">MORT</div>
         ) : (
-          <button
+          <button data-testid="btn-sheetdeath-1"
             onClick={handleDeathSaveClick}
             disabled={campaign?.in_combat && (!isMyTurn || hasAttacked)}
             className={`font-black px-8 py-4 rounded-xl text-xl transition-all ${campaign?.in_combat && hasAttacked ? 'bg-stone-800 text-stone-600 cursor-not-allowed' : 'bg-red-700 hover:bg-red-600 text-white shadow-xl active:scale-95'}`}

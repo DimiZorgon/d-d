@@ -219,7 +219,7 @@ export default function SheetSpellbook({
                   </span>
                   <span
                     onClick={() => setSelectedDetail(spell)}
-                    className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-stone-500' : 'text-stone-300'}`}
+                    className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-stone-500' : 'text-stone-300'}`} data-testid={`span-set-selected-detail-${spell.id || spell.name || Math.random().toString(36).substring(7)}`}
                   >
                     {spell.name}
                   </span>
@@ -238,7 +238,7 @@ export default function SheetSpellbook({
                   )}
                   <button
                     onClick={() => shareToChat(spell.name, spell.isBeastAction ? "🐾" : "✨", spellDescText)}
-                    className="text-stone-400 hover:text-amber-100 bg-stone-800 p-1 rounded"
+                    className="text-stone-400 hover:text-amber-100 bg-stone-800 p-1 rounded" data-testid={`btn-action-${spell.id || spell.name || Math.random().toString(36).substring(7)}`}
                   >
                     📢
                   </button>
@@ -264,7 +264,7 @@ export default function SheetSpellbook({
                         : spellOutOfRange
                           ? 'bg-red-950/50 text-red-500'
                           : 'bg-red-900 border-red-950 text-amber-50 animate-pulse'
-                    }`}
+                    }`} data-testid={`btn-execute-automated-spell-${spell.id || spell.name || Math.random().toString(36).substring(7)}`}
                   >
                     {spellOutOfRange ? `TROP LOIN (${spellMaxRange}c)` : (spell.isBeastAction ? 'ATTAQUER' : 'INCANTER')}
                   </button>

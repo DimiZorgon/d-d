@@ -41,11 +41,11 @@ export default function SheetConditions({
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-3 border-b border-stone-800 pb-2">
         <h2 className="text-xl font-bold font-serif text-amber-400">États & Conditions</h2>
         <div className="flex gap-2">
-          <select id="conditionSelect" className="bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-1">
+          <select data-testid="select-sheetconditions-3" id="conditionSelect" className="bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-1">
             <option value="">-- Ajouter --</option>
             {Object.values(CONDITIONS_DB).map((c: any) => (<option key={c.id} value={c.id}>{c.icon} {c.name}</option>))}
           </select>
-          <button
+          <button data-testid="btn-sheetconditions-1"
             onClick={() => { const s = document.getElementById('conditionSelect') as HTMLSelectElement; handleAddCondition(s.value); s.value = ""; }}
             className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 text-[10px] font-black px-2 py-1 rounded"
           >
@@ -55,8 +55,8 @@ export default function SheetConditions({
       </div>
 
       {activeConditions.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {!condFlags.canAct && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">⛔ Actions bloquées</span>}
+        <div data-testid={`div-cond-${cond.id}`}  className="flex flex-wrap gap-1.5 mb-3">
+          {!condFlags.canAct && <span data-testid={`span-cond-${cond.id}`}  className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">⛔ Actions bloquées</span>}
           {!condFlags.canMove && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">🚫 Mouvement impossible</span>}
         </div>
       )}
@@ -73,12 +73,12 @@ export default function SheetConditions({
               <div
                 key={idx}
                 onClick={() => setSelectedCondDesc(selectedCondDesc === cond.id ? null : cond.id)}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm border cursor-help transition-all ${selectedCondDesc === cond.id ? 'bg-amber-900/50 border-amber-600 text-amber-100' : 'bg-stone-900 border-amber-900/50 text-amber-400 hover:border-amber-500'}`}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm border cursor-help transition-all ${selectedCondDesc === cond.id ? 'bg-amber-900/50 border-amber-600 text-amber-100' : 'bg-stone-900 border-amber-900/50 text-amber-400 hover:border-amber-500'}`} data-testid={`div-set-selected-cond-desc-${cond.id || cond.name || Math.random().toString(36).substring(7)}`}
               >
                 <span>{def.icon}</span>
                 <span className="font-bold">{cond.name}</span>
                 {remaining !== null && <span className="text-[9px] font-mono font-black px-1 py-0.5 rounded bg-stone-950 text-stone-500">{remaining}R</span>}
-                <button onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }} className="text-stone-500 hover:text-red-500 ml-1 font-black">×</button>
+                <button data-testid="btn-sheetconditions-2" onClick={(e) => { e.stopPropagation(); handleRemoveCondition(idx); }} className="text-stone-500 hover:text-red-500 ml-1 font-black">×</button>
               </div>
             );
           })

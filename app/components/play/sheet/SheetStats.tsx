@@ -39,7 +39,7 @@ export default function SheetStats({
                   {finalCond === 'avantage' ? '▲ AVT' : '▼ DES'}
                 </p>
               )}
-              <button
+              <button data-testid="btn-sheetstats-1"
                 onClick={async () => {
                   let baseRoll = 0;
                   if (finalCond === 'normal') {

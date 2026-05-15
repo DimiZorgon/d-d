@@ -116,12 +116,12 @@ export default function CharacterSheetTab(props: CharacterSheetProps) {
 
       {/* ACTION DASH */}
       {campaign?.in_combat && isMyTurn && !hasAttacked && condFlags.canAct && (
-        <button onClick={handleDash} className="w-full bg-red-900 border-2 border-red-950 hover:bg-red-800 text-amber-50 font-black py-3 rounded-lg shadow-lg mb-6 transition-all active:scale-95 flex items-center justify-center gap-2">
+        <button data-testid="btn-charactersheettab-1" onClick={handleDash} className="w-full bg-red-900 border-2 border-red-950 hover:bg-red-800 text-amber-50 font-black py-3 rounded-lg shadow-lg mb-6 transition-all active:scale-95 flex items-center justify-center gap-2">
           <span className="text-xl">💨</span> SE PRÉCIPITER (DASH)
         </button>
       )}
       {campaign?.in_combat && isMyTurn && isProne && handleStandUp && (
-        <button
+        <button data-testid="btn-charactersheettab-2"
           onClick={handleStandUp}
           className="w-full bg-stone-800 border-2 border-stone-700 hover:bg-stone-700 text-amber-50 font-black py-3 rounded-lg shadow-lg mb-6 transition-all active:scale-95 flex items-center justify-center gap-2"
         >
