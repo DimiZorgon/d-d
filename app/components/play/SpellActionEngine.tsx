@@ -44,6 +44,7 @@ interface SpellActionParams {
   extractRangeInCases: (text: string) => number;
   getScaledDamage: (spell: any, level: number, slot: number) => string | null;
   onSelfHeal?: (amount: number) => void;
+  chosenSlot?: number; // ✅ Passé en paramètre au lieu de lecture DOM
 }
 
 /**
@@ -55,14 +56,13 @@ export const executeAutomatedSpell = async ({
   roll3DDice, roll3DDiceDetailed, requestAoETargets, rollCondition,
   setRollCondition, setHasAttacked, addDiceLog, castSpell,
   activeConditions, extractRangeInCases, getScaledDamage,
-  onSelfHeal
+  onSelfHeal, chosenSlot: passedSlot
 }: SpellActionParams) => {
   const spellData = spell.data || spell;
   const spellKey = spellData.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
   
-  // 1. Choix du slot
-  const selectEl = document.getElementById(`slot-select-${spell.id}`) as HTMLSelectElement;
-  const chosenSlot = selectEl ? parseInt(selectEl.value) : spellData.level;
+  // 1. Détermination du slot utilisé
+  const chosenSlot = passedSlot !== undefined ? passedSlot : spellData.level;
 
   const descVal = spellData.desc || spell.description || [];
   const spellText = (Array.isArray(descVal) ? descVal.join(" ") : String(descVal)).toLowerCase();

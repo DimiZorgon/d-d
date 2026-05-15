@@ -503,6 +503,8 @@ export function getConditionFlags(conditions: ActiveCondition[]): ConditionFlags
       const lvl = cond.level || 1;
       if (lvl >= 2) flags.speedMultiplier *= 0.5;
       if (lvl >= 5) flags.speedMultiplier = 0;
+      // Note: Le niveau 3 (désavantage JS/Attaques) est géré dans checkAdvantage
+      // Note: Le niveau 4 (PV Max / 2) devrait être géré au moment de l'application des dégâts ou du calcul des PV Max
     }
   });
 

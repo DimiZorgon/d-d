@@ -4,6 +4,8 @@
  */
 import { NextResponse } from 'next/server';
 import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { createServerClient } from '@supabase/ssr';
+import { cookies } from 'next/headers';
 
 // Initialisation du client S3 pour Cloudflare R2
 const s3 = new S3Client({
@@ -19,6 +21,25 @@ const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'dnd-assets';
 
 
 export async function GET(request: Request) {
+  const cookieStore = await cookies();
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) {
+          return cookieStore.get(name)?.value;
+        },
+      },
+    }
+  );
+
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const folderParam = searchParams.get('folder') || '';

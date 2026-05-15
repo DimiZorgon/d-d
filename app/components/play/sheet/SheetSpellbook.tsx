@@ -101,6 +101,8 @@ export default function SheetSpellbook({
 
   // Cible sélectionnée pour les attaques de bête
   const [selectedTargetId, setSelectedTargetId] = useState<string>("");
+  // État local pour les slots de sorts sélectionnés par l'utilisateur
+  const [chosenSlots, setChosenSlots] = useState<Record<string, number>>({});
 
   // Synchroniser avec la cible de la map si elle existe
   useEffect(() => {
@@ -225,9 +227,9 @@ export default function SheetSpellbook({
                 <div className="flex items-center gap-2">
                   {!spell.isBeastAction && spellData.level > 0 && availableSlots.length > 0 && !isBlocked && (
                     <select
-                      id={`slot-select-${spell.id}`}
+                      value={chosenSlots[spell.id] || availableSlots[0]}
+                      onChange={(e) => setChosenSlots({ ...chosenSlots, [spell.id]: parseInt(e.target.value) })}
                       className="bg-stone-950 border border-red-900/50 text-[10px] rounded px-1 outline-none font-bold"
-                      defaultValue={availableSlots[0]}
                     >
                       {availableSlots.map((lvl: any) => (
                         <option key={lvl} value={lvl}>Slot {lvl}</option>
@@ -252,7 +254,8 @@ export default function SheetSpellbook({
                       setHasAttacked, addDiceLog, castSpell,
                       activeConditions: characterStore.conditions || [],
                       extractRangeInCases, getScaledDamage,
-                      onSelfHeal: (amount: number) => characterStore.heal(amount)
+                      onSelfHeal: (amount: number) => characterStore.heal(amount),
+                      chosenSlot: chosenSlots[spell.id] || availableSlots[0]
                     })}
                     disabled={!canCast || isBlocked || spellOutOfRange}
                     className={`text-[10px] font-black px-2 py-1 rounded ${

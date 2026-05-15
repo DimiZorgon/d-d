@@ -21,7 +21,33 @@ import SheetStats from "./sheet/SheetStats";
 import SheetDeath from "./sheet/SheetDeath";
 import MapTab from "./MapTab";
 
-export default function CharacterSheetTab(props: any) {
+interface CharacterSheetProps {
+  campaign_id: string;
+  campaign: any;
+  id: string;
+  setSelectedDetail: (val: any) => void;
+  targetId: string;
+  isMyTurn: boolean;
+  hasAttacked: boolean;
+  setHasAttacked: (val: boolean) => void;
+  rollCondition: 'normal' | 'avantage' | 'desavantage';
+  setRollCondition: (cond: any) => void;
+  handleWeaponAttack: (weapon: any) => void;
+  triggerLevelUpModal: () => void;
+  requestAoETargets: (type: string, size: number, source: any, range: number, color: string) => Promise<any[]>;
+  aoeRequest: any;
+  setAoeRequest: (val: any) => void;
+  handleEndTurn: () => void;
+  forcedCond: string;
+  movementUsed: number;
+  setMovementUsed: (val: number | ((prev: number) => number)) => void;
+}
+
+/**
+ * Composant racine de la fiche de personnage, orchestrant les sous-composants 
+ * de santé, d'inventaire, de statistiques et de grimoire.
+ */
+export default function CharacterSheetTab(props: CharacterSheetProps) {
   const { campaign_id, campaign, id, setSelectedDetail, targetId, isMyTurn,
   hasAttacked, setHasAttacked, rollCondition, setRollCondition,
   handleWeaponAttack, triggerLevelUpModal, requestAoETargets,

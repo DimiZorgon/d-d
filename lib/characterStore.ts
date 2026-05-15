@@ -5,29 +5,13 @@
 import { create } from 'zustand';
 import { calculateModifier, calculateMaxSpellSlots, calculateProficiencyBonus } from './dndMath';
 import { supabase } from './supabaseClient'; 
-import { calculateCharacterResources, ClassResource } from '../app/components/play/resourceCalculator';
+import { calculateCharacterResources } from '../app/components/play/resourceCalculator';
 import { ActiveCondition } from './conditionEngine';
+import { InventoryItem, Spell, Currency, ClassResource } from '../type/types';
 
-export interface SRDEntity {
-  id: string; type: string; name: string; data: any;
-}
-
-export interface InventoryItem {
-  id: string; name: string; weight: number; isEquipped: boolean;
-  data?: any; 
-  equipmentCategory?: string; armorCategory?: string; description?: string[];
-  armorClass?: { base: number; dex_bonus: boolean; max_bonus: number | null; };
-  damage?: any; properties?: any;
-}
-
-export interface Spell {
-  id: string; name: string; level: number; 
-  data?: any; 
-  description?: string[]; range?: string; casting_time?: string; damage?: any; properties?: any;
-}
-
-export interface Currency { pc: number; pa: number; pe: number; po: number; pp: number; }
-
+/**
+ * Interface représentant l'état global du personnage dans le store Zustand.
+ */
 interface CharacterState {
   id?: string; campaign_id?: string;
   name: string; level: number; race: string; class: string; xp: number; currency: Currency; avatarUrl?: string;
@@ -40,33 +24,61 @@ interface CharacterState {
   conditions: ActiveCondition[];
   details: { background?: string; alignment?: string; speed?: number; languages?: string[]; proficiencies?: string[]; savingThrows?: string[]; [key: string]: any; };
 
+  /** Calcule les statistiques de sorts (DD et bonus d'attaque). */
   getSpellStats: () => { dc: number; attack: number; attr: string };
+  /** Charge les données d'un personnage depuis Supabase. */
   loadCharacter: (data: Partial<CharacterState>) => void;
+  /** Utilise une ressource de classe. */
   useResource: (id: string, amount?: number) => Promise<void>;
+  /** Effectue un jet de sauvegarde contre la mort. */
   rollDeathSave: (preRolledD20?: number) => Promise<number>;
+  /** Change le nom du personnage. */
   setName: (name: string) => void; 
+  /** Change le niveau et recalcule les slots de sorts. */
   setLevel: (level: number) => Promise<void>; 
+  /** Change la classe et recalcule les slots. */
   setClass: (c: string) => Promise<void>;
+  /** Met à jour l'expérience. */
   setXP: (xp: number) => void; 
+  /** Met à jour une monnaie spécifique. */
   updateCurrency: (coinType: keyof Currency, amount: number) => void;
+  /** Inflige des dégâts. */
   takeDamage: (amount: number) => void; 
+  /** Soigne des PV. */
   heal: (amount: number) => void;
+  /** Met à jour une caractéristique. */
   setStat: (stat: keyof CharacterState['stats'], value: number) => void; 
+  /** Ajoute une entrée dans le journal des dés. */
   addDiceLog: (log: string) => Promise<void>; 
+  /** Simule un repos court. */
   shortRest: (healedAmount: number) => Promise<void>; 
+  /** Simule un repos long (PV et slots restaurés). */
   longRest: () => Promise<void>;
+  /** Lance un sort et consomme un slot. */
   castSpell: (spell: Spell, slotLevel?: number) => Promise<void>;
+  /** Ajoute un objet à l'inventaire. */
   addItem: (item: InventoryItem) => Promise<void>; 
+  /** Retire un objet de l'inventaire. */
   removeItem: (id: string) => Promise<void>; 
+  /** Équipe ou déséquipe un objet. */
   toggleEquip: (id: string) => Promise<void>;
+  /** Apprend un nouveau sort. */
   addSpell: (spell: Spell) => Promise<void>; 
+  /** Oublie un sort. */
   removeSpell: (id: string) => Promise<void>;
+  /** Recalcule les slots de sorts maximum. */
   recalculateSpellSlots: () => Promise<void>;
+  /** Gère le passage de niveau. */
   applyLevelUp: (newLevel: number, hpIncrease: number) => Promise<void>;
+  /** Consomme manuellement un slot de sort. */
   consumeSpellSlot: (spellLevel: number) => Promise<boolean>;
+  /** Met à jour les informations de profil. */
   updateProfile: (updates: { name?: string; background?: string; avatarUrl?: string }) => Promise<void>;
+  /** Met à jour l'état partiel. */
   setState: (updates: Partial<CharacterState>) => void;
+  /** Active la Forme Sauvage du druide. */
   wildShape: (beast: any, beastTokenUrl: string | null) => Promise<void>;
+  /** Retourne à la forme normale. */
   revertWildShape: () => Promise<void>;
   [key: string]: any; 
 }
@@ -109,7 +121,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const normalizeId = (id: string) => id.replace(/-/g, '_').toLowerCase();
 
     const mergedFromCalc = calculatedResources.map(calcRes => {
-    const saved = savedResources.find((r: any) => normalizeId(r.id) === calcRes.id);
+      const saved = savedResources.find((r: any) => normalizeId(r.id) === calcRes.id);
       return saved ? { ...calcRes, current: saved.current } : calcRes;
     });
     // Inclure les ressources sauvegardées non couvertes par la classe actuelle (ex: perso multi-classe)
@@ -179,11 +191,10 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const newFail = Math.min(3, failures);
 
     if (newSucc === 3) {
-      logMsg += " Vous vous accrochez à la vie et reprenez connaissance avec 1 PV !";
-      const newHp = { ...state.hp, current: 1 };
+      logMsg += " Vous vous accrochez à la vie et êtes désormais stabilisé (0 PV).";
       const newDs = { successes: 0, failures: 0 };
-      set({ hp: newHp, deathSaves: newDs });
-      if (state.id) await supabase.from('characters').update({ hp: newHp, death_saves: newDs }).eq('id', state.id);
+      set({ deathSaves: newDs });
+      if (state.id) await supabase.from('characters').update({ death_saves: newDs }).eq('id', state.id);
       get().addDiceLog(logMsg);
       return roll;
     }
@@ -255,13 +266,23 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const state = get();
     const restoredSlots = { ...state.spellSlots };
     Object.keys(restoredSlots).forEach((lvl) => restoredSlots[Number(lvl)].current = restoredSlots[Number(lvl)].max);
+    
     const newHp = state.hp ? { ...state.hp, current: state.hp.max } : { current: 10, max: 10 };
-    const newHitDice = state.hitDice ? { ...state.hitDice, current: state.hitDice.max } : { current: 1, max: 1, type: 8 };
+    
+    // ⚠️ CORRECTION D&D 5e : On ne récupère que la moitié de ses dés de vie au repos long (minimum 1)
+    let newHitDice = state.hitDice;
+    if (state.hitDice) {
+      const regained = Math.max(1, Math.floor(state.hitDice.max / 2));
+      newHitDice = { ...state.hitDice, current: Math.min(state.hitDice.max, state.hitDice.current + regained) };
+    } else {
+      newHitDice = { current: 1, max: 1, type: 8 };
+    }
+
     const newResources = state.resources.map(r => ({ ...r, current: r.max }));
     set({ hp: newHp, hitDice: newHitDice, spellSlots: restoredSlots, deathSaves: { successes: 0, failures: 0 }, resources: newResources });
     if (state.id) await supabase.from('characters').update({ hp: newHp, hit_dice: newHitDice, spell_slots: restoredSlots, death_saves: { successes: 0, failures: 0 }, resources: newResources }).eq('id', state.id);
     if (state.campaign_id) {
-      await supabase.from('campaign_logs').insert({ campaign_id: state.campaign_id, message: `🌙 **${state.name}** prend un repos long : PV restaurés à **${newHp.current}/${newHp.max}**.` });
+      await supabase.from('campaign_logs').insert({ campaign_id: state.campaign_id, message: `🌙 **${state.name}** prend un repos long : PV restaurés, emplacements de sorts et capacités rechargés, dés de vie partiellement récupérés.` });
     }
   },
 

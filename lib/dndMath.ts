@@ -133,9 +133,16 @@ export function isAoEAttack(text: string): boolean {
   return /(sphere|cone|cube|line|radius|each creature|chaque créature|sphère|cône|ligne|rayon)/i.test(text);
 }
 
+/**
+ * Calcule la distance entre deux jetons sur une grille (méthode de Chebyshev : 1 case = 1.5m).
+ * @param tokenA - Premier jeton.
+ * @param tokenB - Second jeton.
+ * @returns Distance en cases, ou null si l'un des jetons est manquant.
+ */
 export function calculateDistance(tokenA: { x: number, y: number } | null | undefined, tokenB: { x: number, y: number } | null | undefined): number | null {
   if (!tokenA || !tokenB) return null;
-  return Math.abs(tokenA.x - tokenB.x) + Math.abs(tokenA.y - tokenB.y);
+  // Utilisation de la distance de Chebyshev pour coller au système de cases D&D
+  return Math.max(Math.abs(tokenA.x - tokenB.x), Math.abs(tokenA.y - tokenB.y));
 }
 
 export function getScaledDamage(spell: any, charLevel: number, slotLevel: number): string | null {
