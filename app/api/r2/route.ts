@@ -21,7 +21,7 @@ const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'dnd-assets';
 
 export async function GET(request: Request) {
   const cookieStore = await cookies();
-  
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -33,12 +33,6 @@ export async function GET(request: Request) {
       },
     }
   );
-
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
 
   const { searchParams } = new URL(request.url);
   const key = searchParams.get('key');
@@ -66,7 +60,7 @@ export async function GET(request: Request) {
 
     const contentType = response.ContentType || 'application/octet-stream';
     const body = response.Body;
-    
+
     if (!body) return NextResponse.json({ error: 'Empty file' }, { status: 404 });
 
     // Conversion du stream (Géré par Next.js / AWS SDK)
