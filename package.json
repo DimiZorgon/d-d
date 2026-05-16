@@ -20,7 +20,7 @@
     "next": "^16.2.4",
     "node-fetch": "^3.3.2",
     "pdf-parse": "^2.4.5",
-    "pixi-viewport": "^6.0.3",
+    "pixi-viewport": "^5.0.2",
     "pixi.js": "^7.4.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
