@@ -55,8 +55,8 @@ export default function SheetConditions({
       </div>
 
       {activeConditions.length > 0 && (
-        <div data-testid={`div-cond-${cond.id}`}  className="flex flex-wrap gap-1.5 mb-3">
-          {!condFlags.canAct && <span data-testid={`span-cond-${cond.id}`}  className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">⛔ Actions bloquées</span>}
+        <div data-testid="div-sheetconditions-flags"  className="flex flex-wrap gap-1.5 mb-3">
+          {!condFlags.canAct && <span data-testid="span-sheetconditions-no-action"  className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">⛔ Actions bloquées</span>}
           {!condFlags.canMove && <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-red-950 border border-red-700 text-red-300">🚫 Mouvement impossible</span>}
         </div>
       )}

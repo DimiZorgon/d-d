@@ -34,7 +34,7 @@ export default function DMTimeline({
         </button>
       </div>
       
-      <div data-testid={`div-c-${c.id}`}  className="flex gap-4 items-center overflow-x-auto custom-scrollbar pb-12 pt-2 px-2">
+      <div data-testid="div-dmtimeline-combatants"  className="flex gap-4 items-center overflow-x-auto custom-scrollbar pb-12 pt-2 px-2">
         {campaign.combat_state.combatants.map((c: any, index: number) => {
           const isCurrentTurn = index === campaign.combat_state.turn_index;
           const isTargeted = c.id === dmTargetId;
@@ -86,7 +86,7 @@ export default function DMTimeline({
                 </div>
               </div>
 
-              <div data-testid={`div-cond-${cond.id}`}  className="flex flex-wrap gap-1.5 min-h-[22px]">
+              <div data-testid="div-dmtimeline-conditions"  className="flex flex-wrap gap-1.5 min-h-[22px]">
                 {(Array.isArray(c.active_conditions) ? c.active_conditions : []).map((cond: any, i: number) => {
                   const def = CONDITIONS_DB[cond.id];
                   if (!def) return null;

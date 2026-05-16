@@ -30,7 +30,7 @@ export default function CombatTimeline({
   const currentActorIsHidden = currentActor?.is_hidden;
 
   return (
-    <div data-testid={`div-c-${c.id}`}  className="w-full flex-col gap-4 animate-in fade-in">
+    <div data-testid="div-combattimeline-root"  className="w-full flex-col gap-4 animate-in fade-in">
       {currentActorIsHidden && (
         <div className="text-center text-red-400 text-xs font-black uppercase tracking-widest animate-pulse pb-1">
           🙈 Une présence inconnue agit dans l&apos;ombre...
@@ -39,7 +39,7 @@ export default function CombatTimeline({
 
       <div className="bg-stone-950 border border-red-900/40 p-4 rounded-xl shadow-[0_0_20px_rgba(0,0,0,0.5)] flex items-center justify-between gap-4 overflow-x-auto custom-scrollbar backdrop-blur-md">
         <div className="flex items-center gap-4">
-          <span data-testid={`span-c-${c.id}`}  className="text-red-500 font-black shrink-0 animate-pulse uppercase tracking-widest text-sm">⚔️ Ciblez :</span>
+          <span data-testid="span-combattimeline-target-label"  className="text-red-500 font-black shrink-0 animate-pulse uppercase tracking-widest text-sm">⚔️ Ciblez :</span>
           <div className="flex gap-3">
             {visibleCombatants.map((c: Combatant) => {
               const isMe = c.id === id;
