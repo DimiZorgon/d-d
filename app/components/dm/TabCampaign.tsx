@@ -40,7 +40,7 @@ export default function TabCampaign({
           </div>
 
           {campaign?.in_combat && (
-            <div data-testid={`div-m-${m.id}`}  className="mb-8">
+            <div data-testid="div-combat-timeline" className="mb-8">
               <DMTimeline
                 campaign={campaign} dmTargetId={dmTargetId} setDmTargetId={setDmTargetId}
                 nextTurn={nextTurn} updateMonsterHp={updateMonsterHp} setCombatantHp={setCombatantHp} removeMonster={removeMonster}
@@ -57,7 +57,7 @@ export default function TabCampaign({
 
           <div>
             <h3 className="text-lg font-black font-serif text-red-700 mb-2 flex items-center gap-2 uppercase tracking-widest">
-              <span data-testid={`span-m-${m.id}`} >👹</span> <span>Bestiaire Mobilisé</span>
+              <span data-testid="span-monster-header">👹</span> <span>Bestiaire Mobilisé</span>
             </h3>
             <div className="flex flex-col gap-2 max-h-48 overflow-y-auto custom-scrollbar pr-2">
               {(() => {

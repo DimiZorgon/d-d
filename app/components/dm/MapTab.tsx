@@ -510,7 +510,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
   };
 
   return (
-    <div data-testid={`div-slot-${slot.id}`} 
+    <div data-testid="div-maptab-root" 
       className="bg-stone-900 border border-stone-800 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative shadow-2xl"
       onMouseUp={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
       onMouseLeave={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
@@ -584,7 +584,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
         </div>
       </div>
 
-      <div data-testid={`div-ent-${ent.id}`}  className="flex-1 flex overflow-hidden relative">
+      <div data-testid="div-maptab-entities"  className="flex-1 flex overflow-hidden relative">
         <div className="w-56 bg-stone-950/80 border-r border-stone-900 p-4 flex flex-col gap-2 overflow-y-auto shrink-0 z-10 shadow-2xl backdrop-blur-md custom-scrollbar">
           <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-3 border-b border-stone-900 pb-3 font-serif">Bestiaire & Héros</h3>
           {allEntities.map((ent: any) => {
