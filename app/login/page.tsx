@@ -12,12 +12,25 @@ export default function Login() {
   const [view, setView] = useState<AuthView>("login");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [isError, setIsError] = useState(false);
+  const [honeypot, setHoneypot] = useState("");
   const router = useRouter();
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (honeypot) return; // Bot detected
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setMessage("Adresse email invalide.");
+      setIsError(true);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setMessage("");
+    setIsError(false);
 
     try {
       if (view === "signup") {
@@ -29,7 +42,7 @@ export default function Login() {
           }
         });
         if (error) throw error;
-        setMessage(`✅ Inscription réussie ! Merci de valider le mail reçu sur ${email}.`);
+        setMessage(`Inscription réussie ! Merci de valider le mail reçu sur ${email}.`);
       } else if (view === "login") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -39,10 +52,11 @@ export default function Login() {
           redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw error;
-        setMessage("📜 Une missive de récupération a été envoyée à votre adresse.");
+        setMessage("Un email de récupération a été envoyé à votre adresse.");
       }
     } catch (error: any) {
-      setMessage(`❌ Erreur : ${error.message}`);
+      setMessage(`Erreur : ${error.message}`);
+      setIsError(true);
     } finally {
       setLoading(false);
     }
@@ -50,10 +64,8 @@ export default function Login() {
 
   return (
     <main className="min-h-screen bg-stone-950 flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-stone-900 via-stone-950 to-black pointer-events-none z-0"></div>
-      <div className="fixed top-[-10%] right-[-10%] w-[500px] h-[500px] bg-red-900/10 blur-[100px] rounded-full pointer-events-none z-0"></div>
       
-      <div className="bg-stone-900/40 border border-stone-800 p-10 rounded-[2.5rem] shadow-2xl w-full max-w-md relative z-10 backdrop-blur-xl">
+      <div className="bg-stone-900/40 border border-stone-800 p-10 rounded-lg shadow-lg w-full max-w-md relative z-10">
         
         <div className="text-center mb-10">
           <h1 className="text-4xl font-black text-red-700 font-serif mb-3 uppercase tracking-[0.2em] drop-shadow-sm">Compagnon D&D</h1>
@@ -65,6 +77,17 @@ export default function Login() {
         </div>
 
         <form onSubmit={handleAuth} className="flex flex-col gap-4">
+          {/* Honeypot anti-spam */}
+          <input
+            type="text"
+            name="website"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            className="absolute opacity-0 h-0 w-0 overflow-hidden"
+            aria-hidden="true"
+          />
           <div className="space-y-1.5">
             <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">Sceau Email</label>
             <input
@@ -113,7 +136,7 @@ export default function Login() {
         </form>
 
         {message && (
-          <div className={`mt-4 p-3 rounded text-sm text-center ${message.includes('❌') ? 'bg-red-900/50 text-red-200' : 'bg-green-900/50 text-green-200'}`}>
+          <div className={`mt-4 p-3 rounded text-sm text-center ${isError ? 'bg-red-900/50 text-red-200' : 'bg-green-900/50 text-green-200'}`}>
             {message}
           </div>
         )}

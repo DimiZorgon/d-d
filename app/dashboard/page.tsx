@@ -93,7 +93,7 @@ export default function Dashboard() {
   };
 
   const handleDeleteCharacter = async (charId: string, charName: string) => {
-    if (confirm(`⚠️ Voulez-vous vraiment supprimer définitivement ${charName} ?`)) {
+    if (confirm(`Voulez-vous vraiment supprimer définitivement ${charName} ?`)) {
       await supabase.from('characters').delete().eq('id', charId);
       fetchCharacters();
     }
@@ -105,7 +105,20 @@ export default function Dashboard() {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-stone-950 flex items-center justify-center text-amber-600 font-black font-serif text-2xl uppercase tracking-widest animate-pulse">Chargement de l'auberge...</div>;
+    return (
+      <div className="min-h-screen bg-stone-950 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-6">
+          <div className="space-y-4 w-80">
+            <div className="h-8 bg-stone-800 rounded-lg animate-pulse" />
+            <div className="h-4 bg-stone-800/60 rounded w-3/4 animate-pulse" />
+            <div className="grid grid-cols-2 gap-4 mt-8">
+              <div className="h-40 bg-stone-800/40 rounded-lg animate-pulse" />
+              <div className="h-40 bg-stone-800/40 rounded-lg animate-pulse" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -128,13 +141,13 @@ export default function Dashboard() {
             onClick={() => setIsSettingsOpen(true)}
             className="bg-stone-800 hover:bg-stone-700 text-stone-300 font-bold px-4 py-2 rounded-lg transition-colors flex items-center gap-2 border border-stone-700 shadow-md"
           >
-            ⚙️ Paramètres
+            Paramètres
           </button>
-          <button data-testid="btn-page-2" onClick={() => router.push("/builder")} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-6 py-2 rounded-lg shadow-[0_0_15px_rgba(153,27,27,0.4)] transition-all uppercase tracking-widest text-xs">
+          <button data-testid="btn-page-2" onClick={() => router.push("/builder")} className="bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black px-6 py-2 rounded-lg shadow-md transition-all uppercase tracking-widest text-xs">
             + NOUVEAU HÉROS
           </button>
           <button data-testid="btn-page-3" onClick={() => router.push("/dm")} className="bg-amber-700 border border-amber-900 hover:bg-amber-600 text-amber-50 font-black px-6 py-2 rounded-lg shadow-lg transition-all uppercase tracking-widest text-xs">
-            👑 Campagnes (MD)
+            Campagnes (MD)
           </button>
           <button data-testid="btn-page-4" onClick={handleLogout} className="bg-stone-900 hover:bg-red-950/50 hover:text-red-400 border border-stone-800 text-stone-500 font-bold px-4 py-2 rounded-lg transition-colors">
             Quitter
@@ -144,13 +157,13 @@ export default function Dashboard() {
 
       <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
         {characters.length === 0 ? (
-          <div className="col-span-full text-center py-24 bg-stone-900/50 border border-stone-800 rounded-2xl shadow-inner backdrop-blur-sm">
+          <div className="col-span-full text-center py-24 bg-stone-900/50 border border-stone-800 rounded-2xl shadow-inner">
             <p className="text-stone-400 text-lg mb-4 font-serif italic">Aucun héros n'est attablé pour le moment.</p>
             <button data-testid="btn-page-5" onClick={() => router.push("/builder")} className="text-amber-500 font-black hover:underline uppercase tracking-widest text-sm">Créer mon premier personnage</button>
           </div>
         ) : (
           characters.map((char) => (
-            <div key={char.id} className="bg-stone-900/90 border border-stone-800 rounded-2xl p-6 shadow-2xl hover:border-amber-700/50 transition-all flex flex-col group relative backdrop-blur-md">
+            <div key={char.id} className="bg-stone-900/90 border border-stone-800 rounded-2xl p-6 shadow-md hover:border-amber-700/50 transition-all flex flex-col group relative">
               
               <button data-testid="btn-page-6" 
                 onClick={() => handleDeleteCharacter(char.id, char.name)}
@@ -165,7 +178,7 @@ export default function Dashboard() {
                   {char.avatar_url ? (
                     <img src={char.avatar_url} alt={char.name} className="w-full h-full object-cover" />
                   ) : (
-                    <span className="text-2xl">👤</span>
+                    <span className="text-lg font-bold text-stone-500">?</span>
                   )}
                 </div>
                 <div>
@@ -178,7 +191,7 @@ export default function Dashboard() {
               <div className="flex gap-2 mt-2">
                 <button data-testid="btn-page-7" 
                   onClick={() => handlePlay(char)}
-                  className="flex-1 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-2 rounded-lg transition-all shadow-[0_0_10px_rgba(153,27,27,0.3)] uppercase text-xs tracking-widest"
+                  className="flex-1 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 font-black py-2 rounded-lg transition-all shadow-sm uppercase text-xs tracking-widest"
                 >
                   Jouer
                 </button>

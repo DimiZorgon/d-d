@@ -9,42 +9,37 @@ export default function LandingPage() {
     <main className="min-h-screen bg-stone-950 text-stone-300 font-serif selection:bg-red-900/50 overflow-x-hidden">
       
       {/* EFFETS DE FOND GLOBAUX */}
-      <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-stone-900 via-stone-950 to-black pointer-events-none z-0"></div>
-      <div className="fixed top-[-20%] left-[-10%] w-[800px] h-[800px] bg-red-900/10 blur-[120px] rounded-full pointer-events-none z-0"></div>
-      <div className="fixed bottom-[-20%] right-[-10%] w-[600px] h-[600px] bg-amber-700/10 blur-[120px] rounded-full pointer-events-none z-0"></div>
 
       {/*  SECTION 1 : ACCROCHE (HERO)  */}
       <section className="relative z-10 flex flex-col items-center text-center max-w-6xl mx-auto px-6 pt-20 pb-20 md:pt-32 md:pb-24">
         
-        <div className="mb-6 px-5 py-1.5 rounded-full border border-amber-700/50 bg-amber-900/30 text-amber-400 text-xs font-bold uppercase tracking-[0.2em] shadow-[0_0_15px_rgba(217,119,6,0.2)]">
-          🎲 100% Gratuit pour tous
+        <div className="mb-6 px-5 py-1.5 rounded-full border border-amber-700/50 bg-amber-900/30 text-amber-400 text-xs font-bold uppercase tracking-[0.2em]">
+          100 % gratuit — open source
         </div>
 
         <div className="relative mb-8">
-          <div className="absolute inset-0 blur-3xl bg-red-700/20 rounded-full scale-150 animate-pulse pointer-events-none"></div>
           {/*Logo (brcover) */}
           <img
             src="/dnd-logo.png"
             alt="D&D 5e Logo"
-            className="relative w-112 md:w-160 object-contain drop-shadow-[0_10px_30px_rgba(185,28,28,0.5)]"
+            className="relative w-112 md:w-160 object-contain"
           />
         </div>
 
-        <h1 className="text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-100 to-amber-600 tracking-tight mb-6 drop-shadow-lg">
+        <h1 className="text-5xl md:text-7xl font-black text-amber-100 tracking-tight mb-6">
           D&D <span className="text-red-700 drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)]">Compagnon</span>
         </h1>
         
         <p className="text-xl md:text-2xl text-stone-400 mb-12 max-w-3xl leading-relaxed">
-          Le Virtual Tabletop (VTT) <span className="text-amber-200 font-bold italic">conçu pour les joueurs</span> qui redonne vie à vos soirées de jeu de rôle.
+          Table virtuelle pour Donjons & Dragons 5e. Fiches de personnage, cartes tactiques et gestion de combat — dans votre navigateur.
         </p>
 
         <Link 
           href="/login"
-          className="group relative inline-flex items-center justify-center px-10 py-5 font-black text-amber-50 transition-all duration-300 bg-red-900 border-2 border-red-950 rounded-lg hover:bg-red-800 hover:border-amber-600 hover:scale-105 active:scale-95 shadow-[0_0_40px_rgba(153,27,27,0.4)]"
+          className="group relative inline-flex items-center justify-center px-10 py-5 font-black text-amber-50 transition-all duration-300 bg-red-900 border-2 border-red-950 rounded-lg hover:bg-red-800 hover:border-amber-600 hover:scale-105 active:scale-95 shadow-lg"
         >
-          <div className="absolute -inset-1 rounded-lg blur-md opacity-40 group-hover:opacity-80 transition duration-300 bg-gradient-to-r from-red-600 to-amber-600 pointer-events-none"></div>
           <span className="relative flex items-center gap-3 text-lg tracking-widest uppercase text-shadow-sm">
-            Entrer dans la Taverne 
+            Commencer gratuitement 
             <span className="group-hover:translate-x-2 transition-transform duration-300">➔</span>
           </span>
         </Link>
@@ -52,37 +47,37 @@ export default function LandingPage() {
 
       {/* GRILLE DÉMO (4x2)  */}
       <section className="relative z-10 max-w-6xl mx-auto px-6 mb-24">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-stone-900/50 p-6 rounded-[2.5rem] border border-stone-800 backdrop-blur-md shadow-2xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-stone-900/50 p-6 rounded-xl border border-stone-800 shadow-lg">
           
           {/* LIGNES 1 & 2 : LES GIFS ANIMÉS */}
           <div className="space-y-6 flex flex-col items-center">
-            <img src="/gif tab md.gif" alt="Interface MD" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p>Tabs du Maitre du jeu</p>
-            <img src="/gif joueur brouillard.gif" alt="Brouillard de Guerre" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p>Brouillard de guerre dynamique</p>
+            <img src="/gif tab md.gif" alt="Interface MD" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
+            <p className="text-sm text-stone-400 mt-2 text-center">Tabs du Maitre du jeu</p>
+            <img src="/gif joueur brouillard.gif" alt="Brouillard de Guerre" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
+            <p className="text-sm text-stone-400 mt-2 text-center">Brouillard de guerre dynamique</p>
           </div>
           <div className="space-y-6 flex flex-col items-center">
-            <img src="/gif chat & maputils.gif" alt="Outils de Carte" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p>Outils de carte et journal de combat / chat / quêtes</p>
-            <img src="/gif attaque dragon.gif" alt="Combat Tactique" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p>Combat tactique avec gestion des tours</p>
+            <img src="/gif chat & maputils.gif" alt="Outils de Carte" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
+            <p className="text-sm text-stone-400 mt-2 text-center">Outils de carte et journal de combat / chat / quêtes</p>
+            <img src="/gif attaque dragon.gif" alt="Combat Tactique" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
+            <p className="text-sm text-stone-400 mt-2 text-center">Combat tactique avec gestion des tours</p>
           </div>
 
           {/* LIGNES 3 & 4 : LES PHOTOS FIXES */}
           <div className="space-y-6 flex flex-col items-center">
-            <img src="/fiche joueur.png" alt="Fiche Personnage" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p>Fiche de personnage</p>
-            <img src="/auberge.png" alt="Environnement Auberge" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p>L'auberge</p>
+            <img src="/fiche joueur.png" alt="Fiche Personnage" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
+            <p className="text-sm text-stone-400 mt-2 text-center">Fiche de personnage</p>
+            <img src="/auberge.png" alt="Environnement Auberge" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
+            <p className="text-sm text-stone-400 mt-2 text-center">L'auberge</p>
           </div>
           <div className="space-y-6 flex flex-col items-center">
-            <img src="/compétences joueur.png" alt="Grille de Compétences" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p>Grille de compétences</p>
+            <img src="/compétences joueur.png" alt="Grille de Compétences" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
+            <p className="text-sm text-stone-400 mt-2 text-center">Grille de compétences</p>
           </div>
 
         </div>
         <div className="mt-6 text-center">
-           <p className="text-amber-200/50 text-sm italic">Quelques vues de l'interface, capturées en pleine session.</p>
+           <p className="text-stone-400 text-sm italic">Quelques vues de l'interface, capturées en pleine session.</p>
         </div>
       </section>
 
@@ -91,8 +86,10 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12">
           
           {/* Côté Joueurs */}
-          <div className="flex flex-col p-8 rounded-2xl bg-stone-950/50 border border-stone-800 hover:border-amber-900/50 transition-colors">
-            <div className="w-16 h-16 bg-stone-900 rounded-xl flex items-center justify-center text-4xl mb-6 border border-stone-700 shadow-inner">⚔️</div>
+          <div className="flex flex-col p-8 rounded-lg bg-stone-950/50 border border-stone-800">
+            <div className="w-16 h-16 bg-stone-900 rounded-xl flex items-center justify-center mb-6 border border-stone-700 shadow-inner">
+              <span className="text-lg font-black text-amber-600">JR</span>
+            </div>
             <h2 className="text-3xl font-black text-amber-100 mb-4 uppercase tracking-tighter">Côté Aventurier</h2>
             <ul className="space-y-4 text-stone-400">
               <li className="flex gap-3 items-start"><span className="text-amber-600 mt-1">✦</span> <span>Création guidée de personnage niveau 1 à 20.</span></li>
@@ -103,8 +100,10 @@ export default function LandingPage() {
           </div>
 
           {/* Côté MD */}
-          <div className="flex flex-col p-8 rounded-2xl bg-stone-950/50 border border-stone-800 hover:border-red-900/50 transition-colors">
-            <div className="w-16 h-16 bg-stone-900 rounded-xl flex items-center justify-center text-4xl mb-6 border border-stone-700 shadow-inner">🐉</div>
+          <div className="flex flex-col p-8 rounded-lg bg-stone-950/50 border border-stone-800">
+            <div className="w-16 h-16 bg-stone-900 rounded-xl flex items-center justify-center mb-6 border border-stone-700 shadow-inner">
+              <span className="text-lg font-black text-red-600">MD</span>
+            </div>
             <h2 className="text-3xl font-black text-red-200 mb-4 uppercase tracking-tighter">Côté Maître du Donjon</h2>
             <ul className="space-y-4 text-stone-400">
               <li className="flex gap-3 items-start"><span className="text-red-700 mt-1">✦</span> <span>Explorateur de cartes avec prévisualisation.</span></li>
@@ -123,7 +122,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             
             {/* Explication D&D */}
-            <div className="p-8 bg-stone-900/80 rounded-3xl border border-stone-800 shadow-2xl relative overflow-hidden group text-left">
+            <div className="p-8 bg-stone-900/80 rounded-lg border border-stone-800 shadow-md relative overflow-hidden group text-left">
               <div className="absolute top-0 left-0 w-full h-1 bg-amber-600/50"></div>
               <h3 className="text-amber-100 font-bold text-2xl mb-4">C'est quoi D&D ?</h3>
               <p className="text-stone-400 text-sm leading-relaxed mb-3">
@@ -135,7 +134,7 @@ export default function LandingPage() {
             </div>
 
             {/* Utilité VTT */}
-            <div className="p-8 bg-stone-900/80 rounded-3xl border border-stone-800 shadow-2xl relative overflow-hidden group hover:bg-stone-800/80 transition-colors text-left">
+            <div className="p-8 bg-stone-900/80 rounded-lg border border-stone-800 shadow-md relative overflow-hidden text-left">
               <div className="absolute top-0 left-0 w-full h-1 bg-red-700/50"></div>
               <h3 className="text-red-400 font-bold text-2xl mb-4">Pourquoi un VTT ?</h3>
               <p className="text-stone-400 text-sm leading-relaxed mb-4">
@@ -155,18 +154,18 @@ export default function LandingPage() {
       {/* --- SECTION 5 : APPEL À L'ACTION FINAL --- */}
       <section className="relative z-10 py-32 text-center bg-gradient-to-b from-transparent to-stone-900/80 border-t border-stone-800/50">
         <div className="max-w-3xl mx-auto px-6">
-          <h2 className="text-4xl md:text-5xl font-black text-amber-50 mb-6 font-serif tracking-tighter drop-shadow-lg">
-            Votre table vous attend
+          <h2 className="text-4xl md:text-5xl font-black text-amber-50 mb-6 font-serif tracking-tighter">
+            Prêt à jouer ?
           </h2>
           <p className="text-stone-400 text-lg mb-10 italic font-serif">
-            L'auberge est ouverte, la bière est fraîche et les gobelins rôdent. Il ne manque plus que vous.
+            Créez un compte et lancez votre première session en quelques minutes.
           </p>
           <Link 
             href="/login"
-            className="group relative inline-flex items-center justify-center px-12 py-5 font-black text-amber-50 transition-all duration-300 bg-red-900 border-2 border-red-950 rounded-xl hover:bg-red-800 hover:border-amber-600 hover:scale-105 active:scale-95 shadow-[0_0_40px_rgba(153,27,27,0.3)]"
+            className="group relative inline-flex items-center justify-center px-12 py-5 font-black text-amber-50 transition-all duration-300 bg-red-900 border-2 border-red-950 rounded-lg hover:bg-red-800 hover:border-amber-600 hover:scale-105 active:scale-95 shadow-lg"
           >
             <span className="relative flex items-center gap-3 text-lg tracking-widest uppercase">
-              Créer un Compte Gratuit
+              Créer un compte
               <span className="group-hover:translate-x-2 transition-transform duration-300">➔</span>
             </span>
           </Link>
@@ -174,12 +173,17 @@ export default function LandingPage() {
       </section>
 
       {/*  FOOTER  */}
-      <footer className="relative z-10 border-t border-stone-800 bg-stone-950 pt-16 pb-8 px-6 shadow-[0_-20px_50px_rgba(0,0,0,0.5)]">
+      <footer className="relative z-10 border-t border-stone-800 bg-stone-950 pt-16 pb-8 px-6">
         <div className="max-w-6xl mx-auto flex flex-col items-center gap-8">
           
           <div className="flex flex-col items-center gap-3">
             <img src="/dnd-logo.png" alt="Logo" className="w-32 opacity-40 mix-blend-luminosity" />
-            <p className="text-amber-700 text-xs uppercase tracking-[0.3em] font-black">Fait par des joueurs, pour des joueurs</p>
+            <p className="text-amber-700 text-xs uppercase tracking-[0.3em] font-black">Projet open source</p>
+          </div>
+
+          <div className="flex gap-6 text-stone-500 text-xs">
+            <a href="/cgu" className="hover:text-stone-300 transition-colors">Conditions d'utilisation</a>
+            <a href="/confidentialite" className="hover:text-stone-300 transition-colors">Confidentialité</a>
           </div>
 
           <p className="text-stone-600 text-xs mt-8 font-sans">
