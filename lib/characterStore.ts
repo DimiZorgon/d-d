@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { calculateModifier, calculateMaxSpellSlots, calculateProficiencyBonus } from './dndMath';
 import { supabase } from './supabaseClient'; 
-import { calculateCharacterResources } from '../app/components/play/resourceCalculator';
+import { calculateCharacterResources } from '../features/play/components/resourceCalculator';
 import { Character, InventoryItem, Spell, Currency, ClassResource, ActiveCondition, Combatant } from '../types';
 
 /**

@@ -12,16 +12,16 @@ import {
 } from "../../../lib/conditionEngine";
 import { migrateMapState, isMultiMapState, getActiveMap } from "../../../lib/mapStateUtils";
 
-import DMSidebarNav from "../../components/dm/DMSidebarNav";
-import DMSidebarLogs from "../../components/dm/DMSidebarLogs";
-import DMItemDetailModal from "../../components/dm/DMItemDetailModal";
-import TabCampaign from "../../components/dm/TabCampaign";
-import TabBestiary from "../../components/dm/TabBestiary";
-import TabStash from "../../components/dm/TabStash";
-import TabGrimoireCompendium from "../../components/dm/TabGrimoireCompendium";
-import TabPlayer from "../../components/dm/TabPlayer";
-import MapTab from "../../components/dm/MapTab";
-import TabNPC from "../../components/dm/TabNPC";
+import DMSidebarNav from "../../../features/dm/components/DMSidebarNav";
+import DMSidebarLogs from "../../../features/dm/components/DMSidebarLogs";
+import DMItemDetailModal from "../../../features/dm/components/DMItemDetailModal";
+import TabCampaign from "../../../features/dm/components/TabCampaign";
+import TabBestiary from "../../../features/dm/components/TabBestiary";
+import TabStash from "../../../features/dm/components/TabStash";
+import TabGrimoireCompendium from "../../../features/dm/components/TabGrimoireCompendium";
+import TabPlayer from "../../../features/dm/components/TabPlayer";
+import MapTab from "../../../features/dm/components/MapTab";
+import TabNPC from "../../../features/dm/components/TabNPC";
 import { DiceProvider, useDiceRoller } from "../../components/DiceProvider";
 
 import { calculateArmorClass, extractRangeInCases, isAoEAttack } from "../../../lib/dndMath";

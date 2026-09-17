@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import CookieConsent from "./components/CookieConsent";
+import Providers from "./providers";
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://dnd-vtt.noullez.com'),
@@ -48,8 +49,10 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body className="bg-stone-950 text-stone-300 antialiased">
-        {children}
-        <CookieConsent />
+        <Providers>
+          {children}
+          <CookieConsent />
+        </Providers>
       </body>
     </html>
   );

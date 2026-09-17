@@ -130,7 +130,7 @@ export interface CampaignState {
 
 export interface Character {
   id?: string;
-  campaign_id?: string;
+  campaign_id?: string | null;
   name: string;
   level: number;
   race: string;
