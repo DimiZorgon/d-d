@@ -5,11 +5,10 @@
  */
 import React from "react";
 import { useCharacterStore } from "../../../lib/characterStore";
-import { calculateArmorClass, calculateModifier, calculateDistance, getScaledDamage, extractRangeInCases, calculateEffectiveSpeed, ftToMeters } from "../../../lib/dndMath";
+import { calculateArmorClass, calculateModifier, getScaledDamage, extractRangeInCases, calculateEffectiveSpeed, ftToMeters } from "../../../lib/dndMath";
 import { useDiceRoller } from "../../../app/components/DiceProvider";
 import { supabase } from "../../../lib/supabaseClient";
 import { filterActiveConditions, getConditionFlags } from "../../../lib/conditionEngine";
-import { getActiveMap } from "../../../lib/mapStateUtils";
 
 // Sous-composants
 import SheetHeader from "./sheet/SheetHeader";
@@ -19,7 +18,6 @@ import SheetInventory from "./sheet/SheetInventory";
 import SheetSpellbook from "./sheet/SheetSpellbook";
 import SheetStats from "./sheet/SheetStats";
 import SheetDeath from "./sheet/SheetDeath";
-import MapTab from "./MapTab";
 
 interface CharacterSheetProps {
   campaign_id: string;
@@ -34,7 +32,15 @@ interface CharacterSheetProps {
   setRollCondition: (cond: any) => void;
   handleWeaponAttack: (weapon: any) => void;
   triggerLevelUpModal: () => void;
-  requestAoETargets: (type: string, size: number, source: any, range: number, color: string) => Promise<any[]>;
+  requestAoETargets: (
+    type: string,
+    size: number,
+    source?: any,
+    range?: number,
+    color?: string,
+    normalRangeCases?: number,
+    label?: string
+  ) => Promise<any[]>;
   aoeRequest: any;
   setAoeRequest: (val: any) => void;
   handleEndTurn: () => void;
@@ -66,12 +72,6 @@ export default function CharacterSheetTab(props: CharacterSheetProps) {
   const effectiveSpeedFt = calculateEffectiveSpeed(baseSpeedFt, condFlags.speedMultiplier);
   const remainingMovementFt = Math.max(0, effectiveSpeedFt - movementUsed);
   const isProne = activeConditions.some((c: any) => c.id === 'prone');
-
-  // Calcul de la distance avec la cible
-  const activeMapForDistance = getActiveMap(campaign?.map_state);
-  const myToken = (activeMapForDistance?.tokens || []).find((t:any) => t.id === id);
-  const targetToken = (activeMapForDistance?.tokens || []).find((t:any) => t.id === targetId);
-  const distanceToTarget = calculateDistance(myToken, targetToken);
 
   const handleDash = async () => {
     setHasAttacked(true);
@@ -108,7 +108,7 @@ export default function CharacterSheetTab(props: CharacterSheetProps) {
   }
 
   return (
-    <div className="bg-stone-900/90 p-6 rounded-xl shadow-xl border border-stone-800 h-fit animate-in fade-in backdrop-blur-md">
+    <div className="w-full min-w-0 bg-stone-900/90 p-4 sm:p-6 rounded-xl shadow-xl border border-stone-800 h-fit animate-in fade-in backdrop-blur-md">
       <SheetHeader 
         characterStore={characterStore} 
         triggerLevelUpModal={triggerLevelUpModal} 
@@ -130,25 +130,25 @@ export default function CharacterSheetTab(props: CharacterSheetProps) {
         </button>
       )}
 
-      <div className="grid grid-cols-3 gap-4 mb-8">
-        <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 text-center shadow-inner">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
+        <div className="min-w-0 bg-stone-950 border border-stone-800 rounded-xl p-2 sm:p-4 text-center shadow-inner">
           <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">CA</span>
-          <p className="text-3xl font-black text-amber-100 mt-1">
+          <p className="text-2xl sm:text-3xl font-black text-amber-100 mt-1">
             {characterStore.details?.beast_data
               ? (characterStore.details.beast_data.armor_class?.[0]?.value ?? characterStore.details.beast_data.armor_class ?? '?')
               : calculateArmorClass(stats?.dex || 10, inventory.filter((i: any) => i.isEquipped))
             }
           </p>
         </div>
-        <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 text-center shadow-inner">
+        <div className="min-w-0 bg-stone-950 border border-stone-800 rounded-xl p-2 sm:p-4 text-center shadow-inner">
           <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">Initiative</span>
-          <p className="text-3xl font-black text-amber-100 mt-1">
+          <p className="text-2xl sm:text-3xl font-black text-amber-100 mt-1">
             {calculateModifier(stats?.dex || 10) >= 0 ? `+${calculateModifier(stats?.dex || 10)}` : calculateModifier(stats?.dex || 10)}
           </p>
         </div>
-        <div className="bg-stone-950 border border-stone-800 rounded-xl p-4 text-center shadow-inner">
+        <div className="min-w-0 bg-stone-950 border border-stone-800 rounded-xl p-2 sm:p-4 text-center shadow-inner">
           <span className="text-[10px] text-stone-400 font-bold uppercase tracking-widest">Vitesse</span>
-          <p className={`text-3xl font-black mt-1 ${condFlags.speedMultiplier === 0 ? 'text-red-500' : condFlags.speedMultiplier > 1 ? 'text-green-400' : 'text-amber-100'}`}>
+          <p className={`text-2xl sm:text-3xl font-black mt-1 ${condFlags.speedMultiplier === 0 ? 'text-red-500' : condFlags.speedMultiplier > 1 ? 'text-green-400' : 'text-amber-100'}`}>
             {ftToMeters(effectiveSpeedFt)}
           </p>
           {campaign?.in_combat && isMyTurn && (
@@ -189,7 +189,6 @@ export default function CharacterSheetTab(props: CharacterSheetProps) {
           isMyTurn={isMyTurn}
           hasAttacked={hasAttacked}
           condFlags={condFlags}
-          distanceToTarget={distanceToTarget}
           handleWeaponAttack={handleWeaponAttack}
           setSelectedDetail={setSelectedDetail}
           addDiceLog={characterStore.addDiceLog}
@@ -202,7 +201,6 @@ export default function CharacterSheetTab(props: CharacterSheetProps) {
           isMyTurn={isMyTurn}
           hasAttacked={hasAttacked}
           condFlags={condFlags}
-          distanceToTarget={distanceToTarget}
           rollCondition={rollCondition}
           setRollCondition={setRollCondition}
           setHasAttacked={setHasAttacked}
@@ -218,20 +216,6 @@ export default function CharacterSheetTab(props: CharacterSheetProps) {
           targetId={targetId}
         />
       </div>
-
-      {campaign?.id && (
-        <div className="h-[500px] md:h-[600px] mb-8 relative rounded-xl overflow-hidden border border-stone-800 shadow-xl">
-          <MapTab 
-            campaign={campaign} 
-            playerId={id || ""} 
-            aoeRequest={aoeRequest} 
-            setAoeRequest={setAoeRequest} 
-            movementUsed={movementUsed} 
-            setMovementUsed={setMovementUsed}
-            isMyTurn={isMyTurn}
-          />
-        </div>
-      )}
 
       <SheetStats 
         characterStore={characterStore}

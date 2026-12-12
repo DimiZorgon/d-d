@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { useCharacterStore } from "../../lib/characterStore";
@@ -23,6 +23,10 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+const subscribeToHydration = () => () => {};
+const getClientHydrationSnapshot = () => true;
+const getServerHydrationSnapshot = () => false;
 
 function DashboardContent() {
   const router = useRouter();
@@ -143,6 +147,11 @@ function DashboardContent() {
 
 export default function Dashboard() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const isHydrated = useSyncExternalStore(
+    subscribeToHydration,
+    getClientHydrationSnapshot,
+    getServerHydrationSnapshot
+  );
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -188,7 +197,7 @@ export default function Dashboard() {
 
       <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
         <Suspense fallback={<div className="col-span-full"><DashboardSkeleton /></div>}>
-          <DashboardContent />
+          {isHydrated ? <DashboardContent /> : <DashboardSkeleton />}
         </Suspense>
       </div>
     </main>

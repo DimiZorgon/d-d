@@ -16,7 +16,7 @@ export default function TabCampaign({
   return (
     <div className="animate-in fade-in relative">
       <header className="mb-8">
-        <h1 className="text-5xl font-black text-amber-50 font-serif mb-2 uppercase tracking-tighter">{campaign?.name}</h1>
+        <h1 className="text-3xl sm:text-4xl xl:text-5xl font-black text-amber-50 font-serif mb-2 uppercase tracking-tighter break-words">{campaign?.name}</h1>
         <div className="flex items-center gap-6">
           <span className="text-red-800 font-serif font-black text-xl tracking-tighter">CODE: {campaign?.join_code}</span>
           <div className={`flex items-center gap-2 px-3 py-1 rounded-full border shadow-sm ${campaign?.in_combat ? 'bg-red-900/10 border-red-900 text-red-700' : 'bg-green-900/10 border-green-900 text-green-700'}`}>

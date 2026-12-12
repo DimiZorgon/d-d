@@ -37,11 +37,11 @@ export default function SheetConditions({
   };
 
   return (
-    <section className="bg-stone-950/80 p-4 rounded-lg border border-stone-800 mb-8 relative backdrop-blur-md shadow-inner">
+    <section className="min-w-0 bg-stone-950/80 p-4 rounded-lg border border-stone-800 mb-8 relative backdrop-blur-md shadow-inner">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-3 border-b border-stone-800 pb-2">
-        <h2 className="text-xl font-bold font-serif text-amber-400">États & Conditions</h2>
-        <div className="flex gap-2">
-          <select data-testid="select-sheetconditions-3" id="conditionSelect" className="bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-1">
+        <h2 className="text-lg sm:text-xl font-bold font-serif text-amber-400">États & Conditions</h2>
+        <div className="flex min-w-0 w-full md:w-auto gap-2">
+          <select data-testid="select-sheetconditions-3" id="conditionSelect" className="min-w-0 flex-1 bg-stone-950 border border-stone-800 text-stone-300 text-xs rounded p-1">
             <option value="">-- Ajouter --</option>
             {Object.values(CONDITIONS_DB).map((c: any) => (<option key={c.id} value={c.id}>{c.icon} {c.name}</option>))}
           </select>

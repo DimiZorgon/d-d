@@ -224,7 +224,7 @@ export default function TabPlayer({
                 {activeChar.inventory?.map((item: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-stone-950/40 px-4 py-2.5 rounded-xl text-xs text-stone-300 border border-stone-800/50 shadow-inner group transition-all">
                     <span className="truncate pr-2 font-serif font-bold group-hover:text-amber-50 transition-colors uppercase tracking-tight">{item.name}</span>
-                    <button data-testid="btn-tabplayer-11" onClick={() => removePlayerItem(activeChar.id, item.id)} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Confisquer">×</button>
+                    <button data-testid="btn-tabplayer-11" onClick={() => removePlayerItem(activeChar.id, item.id, "inventory")} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Confisquer">×</button>
                   </div>
                 ))}
               </div>
@@ -236,7 +236,7 @@ export default function TabPlayer({
                 {activeChar.spells?.map((spell: any, idx: number) => (
                   <div key={idx} className="flex justify-between items-center bg-stone-950/40 px-4 py-2.5 rounded-xl text-xs text-stone-300 border border-stone-800/50 shadow-inner group transition-all">
                     <span className="truncate pr-2 font-serif font-bold group-hover:text-amber-50 transition-colors uppercase tracking-tight">{spell.name}</span>
-                    <button data-testid="btn-tabplayer-12" onClick={() => removePlayerItem(activeChar.id, spell.id)} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Oublier">×</button>
+                    <button data-testid="btn-tabplayer-12" onClick={() => removePlayerItem(activeChar.id, spell.id, "spells")} className="text-red-900 hover:text-red-600 font-black px-2 text-xl leading-none transition-colors" title="Oublier">×</button>
                   </div>
                 ))}
               </div>

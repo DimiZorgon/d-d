@@ -7,9 +7,9 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getTokenImage } from "../../../lib/tokenUtils";
-import { generateLoot } from "../../../lib/lootEngine";
+import { generateLoot, isLootTargetInRange } from "../../../lib/lootEngine";
 import { getConditionFlags } from "../../../lib/conditionEngine";
-import { calculateEffectiveSpeed } from "../../../lib/dndMath";
+import { calculateDistance, calculateEffectiveSpeed } from "../../../lib/dndMath";
 import { getActiveMap } from "../../../lib/mapStateUtils";
 
 /**
@@ -41,8 +41,8 @@ const isTileInAoE = (startX: number, startY: number, x: number, y: number, req: 
     
     if (req.type === 'single') {
         if (req.maxRange && source) {
-            const dist = Math.abs(startX - source.x) + Math.abs(startY - source.y);
-            if (dist > req.maxRange) return false; 
+            const dist = calculateDistance({ x: startX, y: startY }, source);
+            if (dist !== null && dist > req.maxRange) return false;
         }
         return x === startX && y === startY;
     }                
@@ -232,7 +232,7 @@ export default function MapTab({
 
   const handleMapClick = async (x: number, y: number) => {
     if (currentImageUrl && fog.includes(`${x}-${y}`)) return;
-    
+
     if (!selectedTokenId) {
       const tokenHere = currentTokens.find((t: any) => t.x === x && t.y === y);
       if (tokenHere) {
@@ -336,12 +336,14 @@ export default function MapTab({
     const myToken = (activeMapForLoot?.tokens || []).find((t:any) => t.id === playerId);
     const monsterToken = (activeMapForLoot?.tokens || []).find((t:any) => t.id === inspectedEntity.id);
     
-    if (myToken && monsterToken) {
-      const dist = Math.abs(myToken.x - monsterToken.x) + Math.abs(myToken.y - monsterToken.y);
-      if (dist > 1) {
-        // alert("❌ Vous êtes trop loin pour fouiller ce cadavre ! Rapprochez-vous (1 case max).");
-        return;
-      }
+    if (!myToken || !monsterToken) {
+      alert("Impossible de vérifier la proximité : votre pion ou le monstre manque sur la carte.");
+      return;
+    }
+
+    if (!isLootTargetInRange(myToken, monsterToken)) {
+      alert("Vous devez être à une case du monstre pour fouiller son cadavre.");
+      return;
     }
 
     // --- LE  MOTEUR DE BUTIN ---
@@ -450,10 +452,35 @@ export default function MapTab({
 
   return (
     <div className="bg-stone-900/40 border border-stone-800 rounded-2xl flex flex-col h-full overflow-hidden animate-in fade-in relative backdrop-blur-md shadow-2xl">
-      <div className="p-4 bg-stone-900/50 border-b border-stone-800 flex justify-between items-center shadow-md z-10 shrink-0">
+      <div className="p-3 sm:p-4 bg-stone-900/50 border-b border-stone-800 flex flex-wrap justify-between items-center gap-3 shadow-md z-10 shrink-0">
         <h2 className="text-sm font-black text-amber-500 uppercase tracking-[0.2em] flex items-center gap-2 font-serif">
-          🗺️ Plateau Tactique
+          Plateau tactique
         </h2>
+
+        {aoeRequest && (
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg border border-red-900/60 bg-red-950/30 px-3 py-2" role="status" aria-live="polite">
+            <p className="min-w-0 text-xs text-stone-200">
+              <span className="font-bold text-red-300">{aoeRequest.label || (aoeRequest.type === 'single' ? 'Choisissez une cible dans la zone rouge.' : 'Choisissez une zone sur la carte.')}</span>
+              {aoeRequest.type === 'single' && aoeRequest.maxRange && (
+                <span className="ml-2 text-stone-400">
+                  {aoeRequest.normalRangeCases && aoeRequest.normalRangeCases < aoeRequest.maxRange
+                    ? `${aoeRequest.normalRangeCases} cases normales, ${aoeRequest.maxRange} max. (désavantage au-delà)`
+                    : `Portée : ${aoeRequest.maxRange} cases`}
+                </span>
+              )}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                aoeRequest.resolve([]);
+                setAoeRequest(null);
+              }}
+              className="shrink-0 rounded-md border border-stone-700 px-3 py-1.5 text-xs font-bold text-stone-300 hover:bg-stone-800"
+            >
+              Annuler
+            </button>
+          </div>
+        )}
         
         <button data-testid="btn-maptab-1" 
           onClick={() => {
@@ -508,9 +535,10 @@ export default function MapTab({
                     }
 
                     let isWithinRangeLimit = false;
+                    let distanceFromSource: number | null = null;
                     if (aoeRequest && aoeRequest.maxRange && aoeRequest.source && !isFogged) {
-                      const distToSrc = Math.abs(x - aoeRequest.source.x) + Math.abs(y - aoeRequest.source.y);
-                      if (distToSrc <= aoeRequest.maxRange) {
+                      distanceFromSource = calculateDistance({ x, y }, aoeRequest.source);
+                      if (distanceFromSource !== null && distanceFromSource <= aoeRequest.maxRange && (aoeRequest.type !== 'single' || distanceFromSource > 0)) {
                         isWithinRangeLimit = true;
                       }
                     }
@@ -527,9 +555,13 @@ export default function MapTab({
                       tileZ = "z-50"; 
                     } else if (aoeRequest && isWithinAoE) {
                       const aoeColor = aoeRequest.color || 'rgba(239, 68, 68, 0.5)';
-                      tileBg += ` border-white animate-pulse cursor-crosshair`;
+                      tileBg += ` border-red-200 cursor-crosshair`;
                       tileStyle = { backgroundColor: aoeColor };
                       tileZ = "z-40";
+                    } else if (aoeRequest?.type === 'single' && isWithinRangeLimit) {
+                      tileBg += distanceFromSource !== null && aoeRequest.normalRangeCases && distanceFromSource > aoeRequest.normalRangeCases
+                        ? " bg-red-950/25 border-amber-500/40 cursor-crosshair"
+                        : " bg-red-900/30 border-red-500/40 cursor-crosshair";
                     } else if (aoeRequest && isWithinRangeLimit) {
                       tileBg += " bg-yellow-500/10 border-yellow-500/30 cursor-crosshair"; 
                     } else if (isSelf && !aoeRequest) {
@@ -556,9 +588,21 @@ export default function MapTab({
                             return;
                           }
 
-                          if (aoeRequest) { 
-                            const hitTokens = currentTokens.filter((t: any) => isTileInAoE(x, y, t.x, t.y, aoeRequest));
-                            aoeRequest.resolve(hitTokens); 
+                          if (aoeRequest) {
+                            const distanceFromSource = aoeRequest.source
+                              ? calculateDistance({ x, y }, aoeRequest.source)
+                              : null;
+                            if (aoeRequest.maxRange && distanceFromSource !== null && distanceFromSource > aoeRequest.maxRange) return;
+
+                            if (aoeRequest.type === 'single') {
+                              const selectedToken = currentTokens.find((token: any) => token.x === x && token.y === y);
+                              const selectedCombatant = campaign?.combat_state?.combatants?.find((combatant: any) => combatant.id === selectedToken?.id);
+                              if (!selectedToken || !selectedCombatant || selectedCombatant.is_hidden) return;
+                              aoeRequest.resolve([selectedToken]);
+                            } else {
+                              const hitTokens = currentTokens.filter((token: any) => isTileInAoE(x, y, token.x, token.y, aoeRequest));
+                              aoeRequest.resolve(hitTokens);
+                            }
                             setAoeRequest(null);
                             return;
                           }

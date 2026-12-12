@@ -20,6 +20,7 @@ import TabBestiary from "../../../features/dm/components/TabBestiary";
 import TabStash from "../../../features/dm/components/TabStash";
 import TabGrimoireCompendium from "../../../features/dm/components/TabGrimoireCompendium";
 import TabPlayer from "../../../features/dm/components/TabPlayer";
+import PlayerLoadoutPanel from "../../../features/dm/components/PlayerLoadoutPanel";
 import MapTab from "../../../features/dm/components/MapTab";
 import TabNPC from "../../../features/dm/components/TabNPC";
 import { DiceProvider, useDiceRoller } from "../../components/DiceProvider";
@@ -53,6 +54,7 @@ function DMDashboardContent() {
   const [campaign, setCampaign] = useState<any>(null);
   const [characters, setCharacters] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<DMTab>("campaign");
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [isNavOpen, setIsNavOpen] = useState(false);
@@ -108,6 +110,12 @@ function DMDashboardContent() {
   attackType: "single", aoeSize: 20, range: "", armorClass: 0, 
   description: "", isConsumable: false 
 });
+
+  const handleTabChange = (tab: string) => {
+    if (characters.some((character) => character.id === tab)) setSelectedPlayerId(tab);
+    setActiveTab(tab);
+  };
+
   useEffect(() => {
     if (!id) return;
     const fetchAll = async () => {
@@ -904,9 +912,23 @@ function DMDashboardContent() {
       await supabase.from("characters").update({ [field]: value }).eq("id", charId);
     }
   };
-  const removePlayerItem = async (charId: string, itemId: string) => {
+  const removePlayerItem = async (charId: string, itemId: string, collection: "inventory" | "spells") => {
     const char = characters.find(c => c.id === charId);
-    if (char?.inventory) await supabase.from("characters").update({ inventory: char.inventory.filter((i: any) => i.id !== itemId) }).eq("id", charId);
+    if (!char) return;
+    const items: { id: string }[] = char[collection] || [];
+    if (!items.some(item => item.id === itemId)) return;
+
+    const updatedItems = items.filter(item => item.id !== itemId);
+    const { error } = await supabase.from("characters").update({ [collection]: updatedItems }).eq("id", charId);
+    if (error) {
+      console.error(`Erreur lors du retrait de l'élément du ${collection} :`, error);
+      alert("Impossible de retirer cet élément. Veuillez réessayer.");
+      return;
+    }
+
+    setCharacters(prev => prev.map(character =>
+      character.id === charId ? { ...character, [collection]: updatedItems } : character
+    ));
   };
 
   const handleCreateCustomItem = async (e: React.FormEvent) => {
@@ -958,21 +980,21 @@ function DMDashboardContent() {
   const activeChar = characters.find(c => c.id === activeTab);
 
   return (
-    <main className="min-h-screen bg-stone-950 text-stone-300 flex overflow-hidden font-sans selection:bg-red-900/40 relative">
+    <main className="h-screen min-h-0 bg-stone-950 text-stone-300 flex overflow-hidden font-sans selection:bg-red-900/40 relative">
       <div 
         className={`fixed inset-y-0 left-0 z-50 h-full w-64 bg-stone-900 shadow-2xl border-r border-stone-800 transform transition-transform duration-300 ease-in-out ${isNavOpen ? "translate-x-0" : "-translate-x-full"}`}
         onMouseEnter={handleNavMouseEnter}
         onMouseLeave={handleNavMouseLeave}
       >
-        <DMSidebarNav campaign={campaign} activeTab={activeTab} setActiveTab={setActiveTab} setSearchResults={setSearchResults} characters={characters} isNavOpen={isNavOpen} setIsNavOpen={setIsNavOpen} />
+        <DMSidebarNav campaign={campaign} activeTab={activeTab} setActiveTab={handleTabChange} setSearchResults={setSearchResults} characters={characters} isNavOpen={isNavOpen} setIsNavOpen={setIsNavOpen} />
       </div>
 
       {!isNavOpen && (
         <>
-          <div className="fixed inset-y-0 left-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleNavMouseEnter} />
+          <div className="fixed inset-y-0 left-0 w-6 z-40 hidden lg:block cursor-ew-resize" onMouseEnter={handleNavMouseEnter} />
           <button data-testid="btn-page-1" 
             onClick={() => setIsNavOpen(true)} 
-            className="fixed top-4 left-4 z-40 bg-stone-800 border border-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold shadow-2xl transition-all hover:bg-stone-700 md:hidden"
+            className="fixed top-4 left-4 z-40 bg-stone-800 border border-stone-700 text-stone-300 px-4 py-2 rounded-lg font-bold shadow-2xl transition-all hover:bg-stone-700 lg:hidden"
           >
             ☰ Menu
           </button>
@@ -981,17 +1003,17 @@ function DMDashboardContent() {
 
       {!logsOpen && (
         <>
-          <div className="fixed inset-y-0 right-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
+          <div className="fixed inset-y-0 right-0 w-6 z-40 hidden lg:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
           <button data-testid="btn-page-2" 
             onClick={() => setLogsOpen(true)} 
-            className="fixed top-4 right-4 z-40 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-2xl uppercase text-xs tracking-widest md:hidden"
+            className="fixed top-4 right-4 z-40 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-2xl uppercase text-xs tracking-widest lg:hidden"
           >
             📜 Journal
           </button>
         </>
       )}
 
-      <section className={`flex-1 p-4 md:p-8 overflow-y-auto flex flex-col h-full w-full transition-all duration-300 ${isNavOpen ? "md:ml-64" : ""} ${logsOpen ? "md:mr-80" : ""}`}>
+      <section className={`min-h-0 flex-1 p-4 pt-20 md:p-8 overflow-y-auto flex flex-col h-full w-full transition-all duration-300 ${isNavOpen ? "md:ml-64" : ""} ${logsOpen ? "md:mr-80" : ""}`}>
 
         {activeTab === "campaign" && (
           <TabCampaign 
@@ -1016,7 +1038,18 @@ function DMDashboardContent() {
         {activeTab === "monsters" && <TabBestiary searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, "monsters")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} />}
         {activeTab === "stash" && <TabStash campaign={campaign} campaign_id={id} setCampaign={setCampaign} characters={characters} />}
         {activeTab === "npc" && <TabNPC campaign={campaign} setCampaign={setCampaign} id={id} />}
-        {(activeTab === "compendium" || activeTab === "grimoire") && <TabGrimoireCompendium activeTab={activeTab} searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, activeTab === "grimoire" ? "spells" : "items")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} spellClassFilter={spellClassFilter} setSpellClassFilter={setSpellClassFilter} showItemCreator={showItemCreator} setShowItemCreator={setShowItemCreator} handleCreateCustomItem={handleCreateCustomItem} newItem={newItem} setNewItem={setNewItem} />}
+        {(activeTab === "compendium" || activeTab === "grimoire") && (
+          <div className="flex min-w-0 flex-col gap-6 lg:flex-row">
+            <div className="min-w-0 flex-1">
+              <TabGrimoireCompendium activeTab={activeTab} searchTerm={searchTerm} setSearchTerm={setSearchTerm} handleSearch={(e: any) => handleSearch(e, activeTab === "grimoire" ? "spells" : "items")} isSearching={isSearching} searchResults={searchResults} setSelectedDetail={setSelectedDetail} spellLevelFilter={spellLevelFilter} setSpellLevelFilter={setSpellLevelFilter} spellClassFilter={spellClassFilter} setSpellClassFilter={setSpellClassFilter} showItemCreator={showItemCreator} setShowItemCreator={setShowItemCreator} handleCreateCustomItem={handleCreateCustomItem} newItem={newItem} setNewItem={setNewItem} />
+            </div>
+            <PlayerLoadoutPanel
+              characters={characters}
+              selectedPlayerId={selectedPlayerId}
+              onSelectPlayer={setSelectedPlayerId}
+            />
+          </div>
+        )}
         {activeChar && <TabPlayer activeChar={activeChar} togglePlayerAbsence={togglePlayerAbsence} removePlayer={removePlayer} handleAddXP={handleAddXP} handleAddCurrency={handleAddCurrency} updateCharacterStat={updateCharacterStat} removePlayerItem={removePlayerItem} />}
         {activeTab === "map" && <MapTab campaign={campaign} id={id} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} />}
       </section>

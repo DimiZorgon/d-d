@@ -19,7 +19,22 @@ const s3 = new S3Client({
 
 const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'dnd-assets';
 
+function getR2ConfigError(): string | null {
+  if (!process.env.R2_ENDPOINT) return 'R2_ENDPOINT est absent';
+  if (!process.env.R2_ACCESS_KEY_ID) return 'R2_ACCESS_KEY_ID est absent';
+  if (!process.env.R2_SECRET_ACCESS_KEY) return 'R2_SECRET_ACCESS_KEY est absent';
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return 'NEXT_PUBLIC_SUPABASE_URL est absent';
+  if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return 'NEXT_PUBLIC_SUPABASE_ANON_KEY est absent';
+  return null;
+}
+
 export async function GET(request: Request) {
+  const configError = getR2ConfigError();
+  if (configError) {
+    console.error(`Configuration R2 invalide: ${configError}`);
+    return NextResponse.json({ error: 'Configuration serveur R2 invalide' }, { status: 500 });
+  }
+
   const cookieStore = await cookies();
 
   const supabase = createServerClient(

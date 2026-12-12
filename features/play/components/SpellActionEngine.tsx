@@ -34,7 +34,15 @@ interface SpellActionParams {
   spellStats: any;
   roll3DDice: (formula: string) => Promise<number>;
   roll3DDiceDetailed: (formula: string) => Promise<any>;
-  requestAoETargets: (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number, color?: string) => Promise<any[]>;
+  requestAoETargets: (
+    type: string,
+    sizeCases: number,
+    sourceToken?: any,
+    maxRangeCases?: number,
+    color?: string,
+    normalRangeCases?: number,
+    label?: string
+  ) => Promise<any[]>;
   rollCondition: 'normal' | 'avantage' | 'desavantage';
   setRollCondition: (cond: any) => void;
   setHasAttacked: (val: boolean) => void;

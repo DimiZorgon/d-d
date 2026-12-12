@@ -511,7 +511,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
 
   return (
     <div data-testid="div-maptab-root" 
-      className="bg-stone-900 border border-stone-800 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative shadow-2xl"
+      className="min-h-0 min-w-0 bg-stone-900 border border-stone-800 rounded-xl flex flex-col h-full overflow-hidden animate-in fade-in relative shadow-2xl"
       onMouseUp={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
       onMouseLeave={() => { if (isDrawing.current) { isDrawing.current = false; saveFogToDB(); } }}
     >
@@ -584,15 +584,15 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
         </div>
       </div>
 
-      <div data-testid="div-maptab-entities"  className="flex-1 flex overflow-hidden relative">
-        <div className="w-56 bg-stone-950/80 border-r border-stone-900 p-4 flex flex-col gap-2 overflow-y-auto shrink-0 z-10 shadow-2xl backdrop-blur-md custom-scrollbar">
-          <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-3 border-b border-stone-900 pb-3 font-serif">Bestiaire & Héros</h3>
+      <div data-testid="div-maptab-entities" className="min-h-0 min-w-0 flex-1 flex flex-col md:flex-row overflow-hidden relative">
+        <div className="w-full md:w-56 max-h-32 md:max-h-none bg-stone-950/80 border-b md:border-b-0 md:border-r border-stone-900 p-2 md:p-4 flex flex-row md:flex-col gap-2 overflow-x-auto md:overflow-y-auto shrink-0 z-10 shadow-2xl backdrop-blur-md custom-scrollbar">
+          <h3 className="w-20 md:w-auto shrink-0 text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] md:mb-3 md:border-b md:border-stone-900 md:pb-3 font-serif flex items-center">Bestiaire & Héros</h3>
           {allEntities.map((ent: any) => {
             const entityImage = ent.avatar_url || getTokenImage(ent.name, ent.id, ent.is_monster);
             const isHiddenMonster = ent.is_monster && campaign?.combat_state?.combatants?.find((c: any) => c.id === ent.id)?.is_hidden;
 
             return (
-              <div key={ent.id} className="flex flex-col gap-1">
+              <div key={ent.id} className="w-40 md:w-auto shrink-0 flex flex-col gap-1">
                 <div
                   onClick={() => setSelectedTokenId(selectedTokenId === ent.id ? null : ent.id)}
                   className={`p-2.5 rounded-xl text-xs font-black cursor-pointer transition-all flex items-center gap-3 border shadow-sm ${selectedTokenId === ent.id ? 'bg-stone-800 border-amber-900/40 text-amber-50 shadow-[0_0_15px_rgba(217,119,6,0.15)] ring-1 ring-amber-900/20' : 'bg-stone-900/60 border-stone-800 text-stone-500 hover:bg-stone-800'}`} data-testid={`div-set-selected-token-id-${ent.id || ent.name || Math.random().toString(36).substring(7)}`}
@@ -639,7 +639,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
             <MapExplorer onSelectMap={handleSelectMapFromExplorer} onCancel={() => setIsExplorerOpen(false)} />
           </div>
         ) : (
-          <div className={`flex-1 overflow-auto bg-stone-950 p-8 relative custom-scrollbar flex ${fogMode !== "off" ? "cursor-crosshair" : ""}`}>
+          <div className={`min-h-0 min-w-0 flex-1 overflow-auto bg-stone-950 p-8 relative custom-scrollbar flex ${fogMode !== "off" ? "cursor-crosshair" : ""}`}>
             {currentImageUrl ? (
               <div
                 className="relative m-auto border-4 border-stone-900 rounded-2xl shadow-[0_0_100px_rgba(0,0,0,0.8)] shrink-0 transition-all duration-300 origin-top-left ring-2 ring-stone-800"

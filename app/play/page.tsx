@@ -6,7 +6,7 @@
 
 import { useEffect, useState, Suspense, useRef } from "react";
 import { useCharacterStore } from "../../lib/characterStore";
-import { calculateModifier, RollCondition, rollD20Condition, calculateProficiencyBonus, extractRangeInCases, isAoEAttack } from "../../lib/dndMath";
+import { calculateDistance, calculateModifier, RollCondition, rollD20Condition, calculateProficiencyBonus, extractRangeInCases, getWeaponAttackAbility, getWeaponAttackProfile, isAoEAttack } from "../../lib/dndMath";
 import { supabase } from "../../lib/supabaseClient";
 
 import { Tab, XP_THRESHOLDS } from "../../features/play/components/constants";
@@ -19,6 +19,7 @@ import StashTab from "../../features/play/components/StashTab";
 import SheetInventory from "../../features/play/components/sheet/SheetInventory";
 import SidebarLogs from "../../features/play/components/SidebarLogs";
 import LevelUpModal from "../../features/play/components/LevelUpModal";
+import MapTab from "../../features/play/components/MapTab";
 import { checkAdvantage, getDamageBonus, filterActiveConditions, rollAutomaticSaves, combineRollConditions, getConditionFlags } from "../../lib/conditionEngine";
 import { useSearchParams } from "next/navigation";
 import { DiceProvider, useDiceRoller } from "../components/DiceProvider";
@@ -81,9 +82,27 @@ function PlayContent() {
   const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
   const [aoeRequest, setAoeRequest] = useState<any>(null);
 
-  const requestAoETargets = (type: string, sizeCases: number, sourceToken?: any, maxRangeCases?: number, color?: string) => {
+  const requestAoETargets = (
+    type: string,
+    sizeCases: number,
+    sourceToken?: any,
+    maxRangeCases?: number,
+    color?: string,
+    normalRangeCases?: number,
+    label?: string
+  ) => {
+    setActiveTab('map');
     return new Promise<any[]>((resolve) => {
-      setAoeRequest({ type, sizeCases, resolve, source: sourceToken, maxRange: maxRangeCases, color });
+      setAoeRequest({
+        type,
+        sizeCases,
+        resolve,
+        source: sourceToken,
+        maxRange: maxRangeCases,
+        normalRangeCases,
+        color,
+        label,
+      });
     });
   };
 
@@ -294,10 +313,12 @@ function PlayContent() {
     const activeMap = getActiveMap(campaign?.map_state);
     const currentTokens = activeMap?.tokens || [];
     const myToken = currentTokens.find((t: any) => t.id === id);
+    if (!myToken) return alert("Votre pion doit être placé sur la carte pour attaquer.");
 
-    const descText = (weapon.data?.desc || []).join(" ") + " " + (weapon.desc || "");
-    const normalRange = weapon.data?.range?.normal;
-    const maxRange = normalRange ? Math.max(1, Math.ceil(normalRange / 5)) : extractRangeInCases(descText);
+    const rawDescription = weapon.data?.desc || weapon.desc || [];
+    const descText = (Array.isArray(rawDescription) ? rawDescription.join(" ") : String(rawDescription)) + " " + (weapon.description || "");
+    const weaponProfile = getWeaponAttackProfile(weapon);
+    const maxRange = weaponProfile.longRangeCases;
 
     let targetsToHit: any[] = [];
 
@@ -319,7 +340,15 @@ function PlayContent() {
       const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange);
       targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
     } else {
-      const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange);
+      const caughtTokens = await requestAoETargets(
+        'single',
+        1,
+        myToken,
+        maxRange,
+        undefined,
+        weaponProfile.normalRangeCases,
+        `${weapon.name} — sélectionnez une cible.`
+      );
       targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t: any) => t.id === c.id));
     }
 
@@ -327,27 +356,27 @@ function PlayContent() {
 
     if (targetsToHit.length === 0) return;
 
-    const propertiesArray = weapon.data?.properties || weapon.properties || [];
-    const propsString = JSON.stringify(propertiesArray).toLowerCase();
-    const isFinesse = propsString.includes("finesse");
-    const isRanged = propsString.includes("range") || weapon.data?.weapon_range === "Ranged" || weapon.weapon_range === "Ranged";
+    const ability = getWeaponAttackAbility(weaponProfile, stats.str, stats.dex);
+    const statToUse = ability === 'dex' ? stats.dex : stats.str;
+    const statName = ability;
 
-    let statToUse = stats.str; let statName = "str";
-    if (isRanged && !isFinesse) { statToUse = stats.dex; statName = "dex"; }
-    else if (isFinesse && stats.dex > stats.str) { statToUse = stats.dex; statName = "dex"; }
-
-    const attackType = isRanged ? `attack.ranged.${statName}` : `attack.melee.${statName}`;
-    const damageType = isRanged ? `ranged.${statName}` : `melee.${statName}`;
+    const attackType = weaponProfile.isRangedAttack ? `attack.ranged.${statName}` : `attack.melee.${statName}`;
+    const damageType = weaponProfile.isRangedAttack ? `ranged.${statName}` : `melee.${statName}`;
     const currentRound = campaign?.combat_state?.round || 1;
     const activeConds = filterActiveConditions(useCharacterStore.getState().conditions || [], currentRound);
 
     const myCombatant = campaign?.combat_state?.combatants?.find((c: any) => c.id === id);
     const forcedCond = myCombatant?.forced_condition || 'normal';
     const engineCondition = checkAdvantage(activeConds, attackType);
+    const targetToken = currentTokens.find((token: any) => token.id === targetsToHit[0].id);
+    const targetDistance = calculateDistance(myToken, targetToken);
     
     let finalRollCondition = rollCondition;
     if (rollCondition === 'normal') {
       finalRollCondition = combineRollConditions(engineCondition, forcedCond);
+    }
+    if (weaponProfile.isRangedAttack && targetDistance !== null && targetDistance > weaponProfile.normalRangeCases) {
+      finalRollCondition = combineRollConditions(finalRollCondition, 'desavantage');
     }
 
     const mod = calculateModifier(statToUse);
@@ -542,19 +571,20 @@ function PlayContent() {
     <main className="min-h-screen bg-stone-950 text-stone-300 flex flex-col md:flex-row h-screen overflow-hidden relative font-sans">
       <div className="md:hidden shrink-0 flex items-center justify-between p-4 bg-stone-900 border-b border-amber-900/30 gap-2">
         <a href="/dashboard" className="bg-stone-800 border border-stone-700 hover:bg-stone-700 text-stone-400 px-3 py-1.5 rounded text-sm font-bold shadow transition-colors">🏠</a>
-        <h1 className="text-xl font-black font-serif text-amber-100 truncate flex-1 text-center">{name}</h1>
+        <h1 className="min-w-0 text-xl font-black font-serif text-amber-100 truncate flex-1 text-center">{name}</h1>
+        <button
+          type="button"
+          onClick={() => setLogsOpen(true)}
+          aria-label="Ouvrir le journal"
+          aria-expanded={logsOpen}
+          className="shrink-0 bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-3 py-2 rounded-lg font-black shadow uppercase text-xs tracking-widest"
+        >
+          Journal
+        </button>
       </div>
 
       {!logsOpen && (
-        <>
-          <div className="fixed inset-y-0 right-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
-          <button data-testid="btn-logs" 
-            onClick={() => setLogsOpen(true)} 
-            className="fixed top-4 right-4 z-[60] bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 px-4 py-2 rounded-lg font-black shadow-2xl uppercase text-xs tracking-widest md:hidden"
-          >
-            📜 Journal & Dés
-          </button>
-        </>
+        <div className="fixed inset-y-0 right-0 w-6 z-40 hidden md:block cursor-ew-resize" onMouseEnter={handleLogsMouseEnter} />
       )}
 
       {pendingLevelUp && <LevelUpModal char={pendingLevelUp} onConfirm={handleConfirmLevelUp} onCancel={() => setPendingLevelUp(null)} />}
@@ -576,6 +606,7 @@ function PlayContent() {
 
         <nav className="shrink-0 flex gap-2 md:gap-3 bg-stone-900 p-2 md:p-3 rounded-xl shadow border border-stone-800 overflow-x-auto no-scrollbar-mobile">
           <button data-testid="btn-fiche" onClick={() => setActiveTab('fiche')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'fiche' ? 'bg-red-900 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>📇 Fiche</button>
+          {campaign_id && <button data-testid="btn-carte" onClick={() => setActiveTab('map')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'map' ? 'bg-red-900 text-amber-50' : 'text-stone-400 hover:bg-stone-800'}`}>Carte</button>}
           <button data-testid="btn-inventaire" onClick={() => setActiveTab('inventaire')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'inventaire' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🎒 Inventaire</button>
           <button data-testid="btn-competences" onClick={() => setActiveTab('competences')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'competences' ? 'bg-green-900 text-amber-50 shadow-[0_0_10px_rgba(20,83,45,0.3)]' : 'text-stone-400 hover:bg-stone-800'}`}>💪🏻 Compétences</button>
           <button data-testid="btn-compendium" onClick={() => setActiveTab('compendium')} className={`px-4 py-2 rounded-lg font-bold text-sm whitespace-nowrap transition-colors ${activeTab === 'compendium' ? 'bg-stone-700 text-amber-50 shadow-inner' : 'text-stone-400 hover:bg-stone-800'}`}>🛡️ Armurerie</button>
@@ -585,7 +616,20 @@ function PlayContent() {
 
         <div className="flex-1 overflow-y-auto pr-2 pb-4 custom-scrollbar">
           {activeTab === 'fiche' && <CharacterSheetTab campaign_id={campaign_id || ""} campaign={campaign} id={id || ""} targetId={targetId || ""} setSelectedDetail={setSelectedDetail} isMyTurn={isMyTurn} hasAttacked={hasAttacked} setHasAttacked={setHasAttacked} rollCondition={rollCondition} setRollCondition={setRollCondition} handleWeaponAttack={handleWeaponAttack} triggerLevelUpModal={() => setPendingLevelUp({ level, xp, nextLevel: level + 1, class: characterClass, stats: safeStats })} requestAoETargets={requestAoETargets} aoeRequest={aoeRequest} setAoeRequest={setAoeRequest} handleEndTurn={handleEndTurn} forcedCond={globalForcedCond} movementUsed={movementUsed} setMovementUsed={setMovementUsed} />}
-          {activeTab === 'inventaire' && <div className="mt-4"><SheetInventory characterStore={characterStore} campaign={campaign} isMyTurn={isMyTurn} hasAttacked={hasAttacked} condFlags={condFlags} distanceToTarget={0} handleWeaponAttack={handleWeaponAttack} setSelectedDetail={setSelectedDetail} addDiceLog={addDiceLog} filterEquipped="all" /></div>}
+          {activeTab === 'map' && campaign_id && (
+            <div className="h-[min(70vh,700px)] min-h-[400px] min-w-0">
+              <MapTab
+                campaign={campaign}
+                playerId={id || ""}
+                aoeRequest={aoeRequest}
+                setAoeRequest={setAoeRequest}
+                movementUsed={movementUsed}
+                setMovementUsed={setMovementUsed}
+                isMyTurn={isMyTurn}
+              />
+            </div>
+          )}
+          {activeTab === 'inventaire' && <div className="mt-4"><SheetInventory characterStore={characterStore} campaign={campaign} isMyTurn={isMyTurn} hasAttacked={hasAttacked} condFlags={condFlags} handleWeaponAttack={handleWeaponAttack} setSelectedDetail={setSelectedDetail} addDiceLog={addDiceLog} filterEquipped="all" /></div>}
           {activeTab === 'competences' && <SkillsTab safeStats={safeStats} rollCondition={rollCondition} setRollCondition={setRollCondition} addDiceLog={addDiceLog} forcedCond={globalForcedCond} />}
           {activeTab === 'stash' && <StashTab campaign={campaign} setSelectedDetail={setSelectedDetail} handleTakeFromStash={handleTakeFromStash} />}
           {(activeTab === 'compendium' || activeTab === 'grimoire') && (

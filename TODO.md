@@ -4,14 +4,14 @@ Ce fichier sert de pense-bête pour les implémentations et corrections futures.
 Cochez les cases au fur et à mesure que les problèmes sont résolus.
 
 ## Mécaniques de jeu
-- [ ] Loot des monstres
-- [ ] Range des armes (javelot, sorts)
-- [ ] Retirer les sorts du joueur par le MD
-- [ ] Gestion des slots de sorts
+- [x] Loot des monstres (génération et proximité testées; transaction Supabase à valider en campagne)
+- [x] Portée des armes et sélection sur carte (tests unitaires; parcours campagne à valider)
+- [x] Retirer les sorts du joueur par le MD
+- [x] Gestion des slots (lancement, repos court et repos long testés)
 
 ## Ergonomie & UX
-- [ ] Ergonomie globale : La carte est sous forme d'onglet. Lors d'un clic sur "Attaquer" ou "Invoquer" pour les sorts et actions, basculer automatiquement sur l'onglet de la carte.
-- [ ] Vision des sorts et armes du joueur par le MD lorsqu'il est dans les onglets Grimoire ou Armurerie
+- [x] Basculer automatiquement vers la carte pour choisir une cible d'attaque ou de sort (parcours campagne à valider)
+- [x] Afficher les sorts et armes du joueur dans les onglets Grimoire et Armurerie du MD
 
 ## Bugs
-- [ ] Problème : La page client se ferme toute seule (à investiguer).
+- [ ] La page client se ferme toute seule (à reproduire avec un scénario utilisateur stable).

@@ -89,12 +89,14 @@ export default function Login() {
             aria-hidden="true"
           />
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">Sceau Email</label>
+            <label htmlFor="login-email" className="block text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">Sceau Email</label>
             <input
+              id="login-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
+              autoComplete="email"
               className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all font-mono"
             />
           </div>
@@ -102,7 +104,7 @@ export default function Login() {
           {view !== "forgot_password" && (
             <div className="space-y-1.5">
               <div className="flex justify-between items-center mb-1">
-                <label className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">Mot de Passe</label>
+                <label htmlFor="login-password" className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] font-serif ml-1">Mot de Passe</label>
                 {view === "login" && (
                   <button 
                     type="button"
@@ -114,11 +116,13 @@ export default function Login() {
                 )}
               </div>
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
+                autoComplete={view === "signup" ? "new-password" : "current-password"}
                 className="w-full bg-stone-950 border border-stone-800 rounded-xl px-5 py-3.5 text-stone-200 focus:outline-none focus:border-red-900/50 focus:ring-1 focus:ring-red-900/20 transition-all font-mono"
               />
             </div>

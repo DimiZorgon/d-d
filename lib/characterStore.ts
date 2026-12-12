@@ -239,9 +239,10 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     const newHp = { ...state.hp, current: Math.min(state.hp.max, state.hp.current + healedAmount) };
     const newHitDice = { ...state.hitDice, current: state.hitDice.current - 1 };
     let newSlots = state.spellSlots;
-    if (state.class.toLowerCase() === 'warlock' || state.class.toLowerCase() === 'occultiste') {
-      newSlots = { ...state.spellSlots };
-      Object.keys(newSlots).forEach((lvl) => newSlots[Number(lvl)].current = newSlots[Number(lvl)].max);
+    if (['warlock', 'occultiste', 'démoniste'].includes(state.class.toLowerCase())) {
+      newSlots = Object.fromEntries(
+        Object.entries(state.spellSlots).map(([level, slot]) => [level, { ...slot, current: slot.max }])
+      );
     }
     const newResources = state.resources.map(r => r.recharge === 'short' ? { ...r, current: r.max } : r);
     set({ hp: newHp, hitDice: newHitDice, spellSlots: newSlots, deathSaves: { successes: 0, failures: 0 }, resources: newResources });
@@ -253,8 +254,9 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   
   longRest: async () => {
     const state = get();
-    const restoredSlots = { ...state.spellSlots };
-    Object.keys(restoredSlots).forEach((lvl) => restoredSlots[Number(lvl)].current = restoredSlots[Number(lvl)].max);
+    const restoredSlots = Object.fromEntries(
+      Object.entries(state.spellSlots).map(([level, slot]) => [level, { ...slot, current: slot.max }])
+    );
     
     const newHp = state.hp ? { ...state.hp, current: state.hp.max } : { current: 10, max: 10 };
     

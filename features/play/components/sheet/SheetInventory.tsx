@@ -5,7 +5,6 @@
 import React from "react";
 import { supabase } from "../../../../lib/supabaseClient";
 import { getItemIcon } from "../../../../lib/iconEngine";
-import { extractRangeInCases } from "../../../../lib/dndMath";
 
 export default function SheetInventory({
   characterStore,
@@ -13,7 +12,6 @@ export default function SheetInventory({
   isMyTurn,
   hasAttacked,
   condFlags,
-  distanceToTarget,
   handleWeaponAttack,
   setSelectedDetail,
   addDiceLog,
@@ -52,8 +50,6 @@ export default function SheetInventory({
           const rawDesc = itemData.desc || [];
           const descStr = Array.isArray(rawDesc) ? rawDesc.join(" ") : String(rawDesc);
           const descText = descStr + " " + (item.desc || item.description || "");
-          const maxRange = extractRangeInCases(descText);
-          const outOfRange = distanceToTarget !== null && distanceToTarget > maxRange;
           const icon = getItemIcon(item, "w-4 h-4 text-xs");
 
           return (
@@ -75,10 +71,10 @@ export default function SheetInventory({
                     return (
                     <button
                       onClick={() => handleWeaponAttack(item)}
-                      disabled={!canAttack || outOfRange}
-                      className={`text-[10px] font-black px-2 py-1 rounded ${(!canAttack) ? 'bg-stone-950 text-stone-600 cursor-not-allowed' : outOfRange ? 'bg-red-950/50 text-red-500' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50 animate-pulse'}`} data-testid={`btn-weapon-attack-${item.id || item.name || Math.random().toString(36).substring(7)}`}
+                      disabled={!canAttack}
+                      className={`text-[10px] font-black px-2 py-1 rounded ${(!canAttack) ? 'bg-stone-950 text-stone-600 cursor-not-allowed' : 'bg-red-900 border border-red-950 hover:bg-red-800 text-amber-50'}`} data-testid={`btn-weapon-attack-${item.id || item.name || Math.random().toString(36).substring(7)}`}
                     >
-                      {outOfRange ? `TROP LOIN (${maxRange}c)` : 'ATTAQUER'}
+                      ATTAQUER
                     </button>
                   );})()}
                   

@@ -3,6 +3,15 @@
  * Moteur de génération de butin basé sur le facteur de puissance (CR) et des tables de hasard.
  */
 import { supabase } from "./supabaseClient";
+import { calculateDistance } from "./dndMath";
+
+export function isLootTargetInRange(
+  playerToken: { x: number; y: number } | null | undefined,
+  monsterToken: { x: number; y: number } | null | undefined
+): boolean {
+  const distance = calculateDistance(playerToken, monsterToken);
+  return distance !== null && distance <= 1;
+}
 
 /**
  * Lance un nombre défini de dés avec un nombre de faces donné.

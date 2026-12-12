@@ -121,16 +121,103 @@ export function getHitDieType(className: string): number {
 
 export function extractRangeInCases(text: string): number {
   if (!text) return 1;
-  const distanceMatch = text.match(/(\d+)(?:-|\s)?(?:foot|ft|feet|mètres|m\b)/i);
-  if (distanceMatch) return Math.max(1, Math.floor(parseInt(distanceMatch[1], 10) / 5));
+  const weaponRangeMatch = text.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)(?:\s*)(feet|foot|ft|meters?|metres?|mètres?|m)\b/i);
+  if (weaponRangeMatch) {
+    const distance = parseFloat(weaponRangeMatch[1]);
+    const feetPerCase = weaponRangeMatch[3].toLowerCase().startsWith('m') ? 1.5 : 5;
+    return Math.max(1, Math.floor(distance / feetPerCase));
+  }
+  const distanceMatch = text.match(/(\d+(?:\.\d+)?)(?:-|\s)?(feet|foot|ft|meters?|metres?|mètres?|m)\b/i);
+  if (distanceMatch) {
+    const distance = parseFloat(distanceMatch[1]);
+    const feetPerCase = distanceMatch[2].toLowerCase().startsWith('m') ? 1.5 : 5;
+    return Math.max(1, Math.floor(distance / feetPerCase));
+  }
   const keywordMatch = text.match(/(?:reach|range|portée|distance)\s*(\d+)(?!\s*(?:st|nd|rd|th))/i);
   if (keywordMatch) return Math.max(1, Math.floor(parseInt(keywordMatch[1], 10) / 5));
   return 1;
 }
 
+export interface WeaponAttackProfile {
+  isThrown: boolean;
+  isFinesse: boolean;
+  isRangedAttack: boolean;
+  normalRangeCases: number;
+  longRangeCases: number;
+}
+
+type UnknownRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): UnknownRecord {
+  return typeof value === 'object' && value !== null ? value as UnknownRecord : {};
+}
+
+function asText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.filter((entry): entry is string => typeof entry === 'string').join(' ');
+  return '';
+}
+
+function asPositiveNumber(value: unknown): number | undefined {
+  const numberValue = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : undefined;
+}
+
+export function getWeaponAttackProfile(weapon: unknown): WeaponAttackProfile {
+  const item = asRecord(weapon);
+  const data = asRecord(item.data);
+  const range = asRecord(data.range ?? item.range);
+  const propertyList = data.properties ?? item.properties;
+  const propertyNames = Array.isArray(propertyList)
+    ? propertyList.map((property) => {
+      if (typeof property === 'string') return property;
+      const propertyData = asRecord(property);
+      return `${asText(propertyData.name)} ${asText(propertyData.index)}`;
+    }).join(' ').toLowerCase()
+    : '';
+  const description = [
+    asText(data.desc),
+    asText(data.description),
+    asText(item.desc),
+    asText(item.description),
+  ].join(' ');
+  const rangeDescription = description.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*(?:feet|foot|ft|meters?|metres?|mètres?|m)\b/i);
+  const weaponRange = asText(data.weapon_range ?? item.weapon_range).toLowerCase();
+  const isThrown = /thrown|lanc(?:e|ée|é)/i.test(propertyNames) || /\bthrown property\b|\barme lancée\b/i.test(description);
+  const isFinesse = /finesse/i.test(propertyNames) || /\bfinesse\b/i.test(description);
+  const isRangedAttack = weaponRange === 'ranged' || isThrown;
+  const hasReach = /\breach\b|allonge/i.test(propertyNames) || /\breach\b|allonge/i.test(description);
+  const normalRangeFeet = asPositiveNumber(range.normal) ?? (rangeDescription ? Number(rangeDescription[1]) : undefined);
+  const longRangeFeet = asPositiveNumber(range.long) ?? (rangeDescription ? Number(rangeDescription[2]) : normalRangeFeet);
+  const fallbackRange = extractRangeInCases(description);
+  const normalRangeCases = normalRangeFeet
+    ? Math.max(1, Math.floor(normalRangeFeet / 5))
+    : hasReach ? 2 : fallbackRange;
+  const longRangeCases = longRangeFeet
+    ? Math.max(1, Math.floor(longRangeFeet / 5))
+    : normalRangeCases;
+
+  return {
+    isThrown,
+    isFinesse,
+    isRangedAttack,
+    normalRangeCases,
+    longRangeCases: Math.max(normalRangeCases, longRangeCases),
+  };
+}
+
+export function getWeaponAttackAbility(
+  profile: WeaponAttackProfile,
+  strength: number,
+  dexterity: number
+): 'str' | 'dex' {
+  if (profile.isFinesse && dexterity > strength) return 'dex';
+  return profile.isRangedAttack && !profile.isThrown ? 'dex' : 'str';
+}
+
 export function isAoEAttack(text: string): boolean {
   if (!text) return false;
-  return /(sphere|cone|cube|line|radius|each creature|chaque créature|sphère|cône|ligne|rayon)/i.test(text);
+  return /\b(?:sphere|cone|cube|cylinder|line|radius|zone|circle|sphère|cône|cylindre|ligne|rayon|cercle|zone)\b|each creature|chaque créature/i.test(text);
 }
 
 /**

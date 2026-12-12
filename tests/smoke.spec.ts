@@ -12,9 +12,17 @@ test('la page publique affiche le titre principal', async ({ page }) => {
 });
 
 test('la page de connexion est accessible', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/login');
 
   await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel('Sceau Email')).toBeVisible();
+  await expect(page.getByLabel('Mot de Passe')).toBeVisible();
+  const widths = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(widths.content).toBe(widths.viewport);
 });
 
 test('les routes SEO répondent', async ({ request }) => {

@@ -59,7 +59,7 @@ export default function SheetHeader({
           </button>
         </div>
       )}
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 w-full md:w-auto items-center gap-3 sm:gap-4">
         <div className="relative group w-20 h-20 rounded-full border-2 border-stone-700 overflow-hidden bg-stone-950 shrink-0">
           {avatarUrl ? (
             <img src={avatarUrl} className="w-full h-full object-cover" alt="Avatar" />
@@ -72,7 +72,7 @@ export default function SheetHeader({
           </label>
         </div>
 
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           {isEditing ? (
             <div className="flex flex-col gap-2">
               <input data-testid="input-sheetheader-6" value={editName} onChange={e => setEditName(e.target.value)} className="bg-stone-950 text-amber-100 font-bold px-2 py-1 rounded border border-stone-800" />
@@ -81,14 +81,14 @@ export default function SheetHeader({
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2">
-                <h1 className="text-3xl font-bold font-serif text-red-500">{name}</h1>
-                <button data-testid="btn-sheetheader-3" onClick={() => setIsEditing(true)} className="text-stone-500 hover:text-amber-100 text-sm" title="Modifier le profil">✏️</button>
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="min-w-0 break-words text-xl sm:text-3xl font-bold font-serif text-red-500">{name}</h1>
+                <button data-testid="btn-sheetheader-3" onClick={() => setIsEditing(true)} className="h-10 w-10 shrink-0 text-stone-500 hover:text-amber-100 text-sm" title="Modifier le profil" aria-label="Modifier le profil">✏️</button>
               </div>
-              <div className="flex items-center gap-6 mt-1">
-                <p className="text-stone-400 font-bold">{characterStore.details?.background || 'Aventurier'} • {characterStore.class} - Niv {level}</p>
+              <div className="flex min-w-0 flex-col items-start gap-2 mt-1">
+                <p className="text-sm sm:text-base text-stone-400 font-bold break-words">{characterStore.details?.background || 'Aventurier'} • {characterStore.class} - Niv {level}</p>
 
-                <div className="flex flex-col w-32 md:w-48 relative">
+                <div className="flex w-full max-w-48 flex-col relative">
                   <div className="w-full bg-stone-950 rounded-full h-2.5 overflow-hidden border border-stone-800 shadow-inner mb-1">
                     <div
                       className="bg-amber-600 h-full rounded-full transition-all duration-1000 shadow-[0_0_10px_rgba(217,119,6,0.8)]"
@@ -105,11 +105,11 @@ export default function SheetHeader({
         </div>
       </div>
 
-      <div className="flex bg-stone-950/80 rounded-lg border border-stone-800 p-2 gap-3 shadow-inner relative mt-4 md:mt-0 backdrop-blur-sm">
+      <div className="flex w-full sm:w-auto bg-stone-950/80 rounded-lg border border-stone-800 p-1.5 sm:p-2 gap-1 sm:gap-3 shadow-inner relative mt-4 md:mt-0 backdrop-blur-sm">
         {['pc', 'pa', 'pe', 'po', 'pp'].map((coin) => (
-          <div key={coin} className="flex flex-col items-center">
+          <div key={coin} className="flex min-w-0 flex-1 sm:flex-none flex-col items-center">
             <span className={`text-[10px] font-black uppercase ${coin === 'po' ? 'text-amber-500' : coin === 'pp' ? 'text-stone-100' : coin === 'pa' ? 'text-stone-300' : coin === 'pe' ? 'text-stone-500 opacity-60' : 'text-orange-900'}`}>{coin}</span>
-            <span className="w-10 bg-transparent text-center font-mono text-sm text-stone-200 block py-0.5">{currency?.[coin as keyof typeof currency] || 0}</span>
+            <span className="w-8 sm:w-10 bg-transparent text-center font-mono text-sm text-stone-200 block py-0.5">{currency?.[coin as keyof typeof currency] || 0}</span>
           </div>
         ))}
       </div>

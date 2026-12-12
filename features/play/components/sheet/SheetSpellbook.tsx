@@ -88,7 +88,7 @@ async function executeBeastAttack({
 // ─── Composant principal ───────────────────────────────────────────────────────
 export default function SheetSpellbook({
   characterStore, campaign, isMyTurn, hasAttacked, condFlags,
-  distanceToTarget, rollCondition, setRollCondition, setHasAttacked,
+  rollCondition, setRollCondition, setHasAttacked,
   requestAoETargets, aoeRequest, setAoeRequest, getScaledDamage,
   addDiceLog, roll3DDice, roll3DDiceDetailed, setSelectedDetail,
   targetId
@@ -202,8 +202,6 @@ export default function SheetSpellbook({
           const isBlocked = !spell.isBeastAction && (isLevelTooHigh || (spellData.level > 0 && availableSlots.length === 0));
           const rawSpellDesc = spellData.desc || [];
           const spellDescText = Array.isArray(rawSpellDesc) ? rawSpellDesc.join(" ") : String(rawSpellDesc);
-          const spellMaxRange = extractRangeInCases((spellData.range || "") + " " + spellDescText);
-          const spellOutOfRange = distanceToTarget !== null && distanceToTarget > spellMaxRange;
 
           const isCombat = campaign?.in_combat;
           const canCast = !isCombat || (isMyTurn && !hasAttacked && condFlags.canAct);
@@ -257,16 +255,14 @@ export default function SheetSpellbook({
                       onSelfHeal: (amount: number) => characterStore.heal(amount),
                       chosenSlot: chosenSlots[spell.id] || availableSlots[0]
                     })}
-                    disabled={!canCast || isBlocked || spellOutOfRange}
+                    disabled={!canCast || isBlocked}
                     className={`text-[10px] font-black px-2 py-1 rounded ${
                       (!canCast || isBlocked)
                         ? 'bg-stone-950 text-stone-600'
-                        : spellOutOfRange
-                          ? 'bg-red-950/50 text-red-500'
-                          : 'bg-red-900 border-red-950 text-amber-50 animate-pulse'
+                        : 'bg-red-900 border-red-950 text-amber-50'
                     }`} data-testid={`btn-execute-automated-spell-${spell.id || spell.name || Math.random().toString(36).substring(7)}`}
                   >
-                    {spellOutOfRange ? `TROP LOIN (${spellMaxRange}c)` : (spell.isBeastAction ? 'ATTAQUER' : 'INCANTER')}
+                    {spell.isBeastAction ? 'ATTAQUER' : 'INCANTER'}
                   </button>
                   )}
                 </div>
