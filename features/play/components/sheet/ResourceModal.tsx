@@ -11,10 +11,13 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
   const [targetCombatantId, setTargetCombatantId] = useState<string>("");
   const [actionChoice, setActionChoice] = useState<string>("");
   const [players, setPlayers] = useState<any[]>([]);
-  const [beasts, setBeasts] = useState<any[]>([]);
+  const [beastResults, setBeastResults] = useState<{ queryKey: string; beasts: any[] } | null>(null);
   const [selectedBeast, setSelectedBeast] = useState<any>(null);
   const [beastSearch, setBeastSearch] = useState("");
-  const [loadingBeasts, setLoadingBeasts] = useState(false);
+  const seenBeastKey = seenBeasts.join("\u0000");
+  const beastQueryKey = `${level}:${seenBeastKey}`;
+  const beasts = beastResults?.queryKey === beastQueryKey ? beastResults.beasts : [];
+  const loadingBeasts = resource.id === "wild_shape" && beastResults?.queryKey !== beastQueryKey;
 
   useEffect(() => {
     // Si c'est Lay on Hands ou Bardic Inspiration, on charge les joueurs potentiels
@@ -34,44 +37,38 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
 
   useEffect(() => {
     if (resource.id !== "wild_shape") return;
-    setLoadingBeasts(true);
     const fetchBeasts = async () => {
       const { data } = await supabase
         .from('srd_compendium')
         .select('id, name, data')
         .eq('type', 'Monsters');
-      if (data) {
-        // Filtre CR et type selon niveau (PHB p.66)
-        const maxCr = level >= 8 ? 1 : level >= 4 ? 0.5 : 0.25;
-        const canSwim = level >= 4;
-        const canFly = level >= 8;
+      const knownBeasts = new Set(seenBeastKey.split("\u0000"));
+      const maxCr = level >= 8 ? 1 : level >= 4 ? 0.5 : 0.25;
+      const canSwim = level >= 4;
+      const canFly = level >= 8;
+      const filtered = (data || []).filter((b: any) => {
+        const type = b.data?.type?.toLowerCase() || '';
+        if (type !== 'beast' && type !== 'bête') return false;
+        if (!knownBeasts.has(b.name)) return false;
 
-        const filtered = data.filter((b: any) => {
-          const type = b.data?.type?.toLowerCase() || '';
-          if (type !== 'beast' && type !== 'bête') return false; // Uniquement bêtes
-          
-          if (!seenBeasts.includes(b.name)) return false; // Uniquement monstres rencontrés
+        const cr = b.data?.challenge_rating ?? 99;
+        const hasFly = !!b.data?.speed?.fly;
+        const hasSwim = !!b.data?.speed?.swim;
 
-          const cr = b.data?.challenge_rating ?? 99;
-          const hasFly = !!b.data?.speed?.fly;
-          const hasSwim = !!b.data?.speed?.swim;
-          
-          if (cr > maxCr) return false;
-          if (hasFly && !canFly) return false;
-          if (hasSwim && !canSwim) return false;
-          
-          return true;
-        }).sort((a: any, b: any) => {
-          const crA = a.data?.challenge_rating ?? 0;
-          const crB = b.data?.challenge_rating ?? 0;
-          return crA - crB || a.name.localeCompare(b.name);
-        });
-        setBeasts(filtered);
-      }
-      setLoadingBeasts(false);
+        if (cr > maxCr) return false;
+        if (hasFly && !canFly) return false;
+        if (hasSwim && !canSwim) return false;
+
+        return true;
+      }).sort((a: any, b: any) => {
+        const crA = a.data?.challenge_rating ?? 0;
+        const crB = b.data?.challenge_rating ?? 0;
+        return crA - crB || a.name.localeCompare(b.name);
+      });
+      setBeastResults({ queryKey: beastQueryKey, beasts: filtered });
     };
     fetchBeasts();
-  }, [resource.id, level, seenBeasts]);
+  }, [resource.id, level, seenBeastKey, beastQueryKey]);
 
   if (!resource) return null;
 
@@ -94,21 +91,21 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "flurry" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
                 <div className="font-bold">👊 Déluge de coups</div>
-                <div className="text-xs text-stone-400 mt-1">Immédiatement après l'action Attaquer, portez deux attaques à mains nues en action bonus.</div>
+                <div className="text-xs text-stone-400 mt-1">Immédiatement après l&apos;action Attaquer, portez deux attaques à mains nues en action bonus.</div>
               </button>
               <button data-testid="btn-resourcemodal-2" 
                 onClick={() => setActionChoice("patient_defense")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "patient_defense" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
                 <div className="font-bold">🛡️ Défense patiente</div>
-                <div className="text-xs text-stone-400 mt-1">Prenez l'action Esquive en action bonus à ce tour.</div>
+                <div className="text-xs text-stone-400 mt-1">Prenez l&apos;action Esquive en action bonus à ce tour.</div>
               </button>
               <button data-testid="btn-resourcemodal-3" 
                 onClick={() => setActionChoice("step_of_the_wind")}
                 className={`p-3 text-left rounded-lg border transition-all ${actionChoice === "step_of_the_wind" ? "bg-amber-900/40 border-amber-500 text-amber-100" : "bg-stone-800 border-stone-700 hover:border-amber-700"}`}
               >
                 <div className="font-bold">💨 Déplacement aérien</div>
-                <div className="text-xs text-stone-400 mt-1">Prenez l'action Se Désengager ou Foncer en action bonus et doublez votre distance de saut.</div>
+                <div className="text-xs text-stone-400 mt-1">Prenez l&apos;action Se Désengager ou Foncer en action bonus et doublez votre distance de saut.</div>
               </button>
             </div>
           )}
@@ -149,7 +146,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
           
           {resource.id === "bardic_inspiration" && (
             <div className="flex flex-col gap-4">
-              <p className="text-sm font-bold mb-2">À qui voulez-vous donner l'Inspiration Bardique ?</p>
+              <p className="text-sm font-bold mb-2">À qui voulez-vous donner l&apos;Inspiration Bardique ?</p>
               <div className="grid grid-cols-2 gap-2 max-h-40 overflow-y-auto custom-scrollbar">
                 {players.filter(p => p.id !== myId).map((p: any) => (
                   <button data-testid={`btn-p-${p.id}`}  
@@ -185,7 +182,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
               
               {actionChoice === "create_slot" && (
                 <div className="mt-4 p-3 bg-stone-950 rounded border border-stone-800">
-                  <label className="text-sm font-bold block mb-2">Niveau de l'emplacement (Coût en points) :</label>
+                  <label className="text-sm font-bold block mb-2">Niveau de l&apos;emplacement (Coût en points) :</label>
                   <select data-testid="select-resourcemodal-16" 
                     value={pointsToSpend} 
                     onChange={(e) => setPointsToSpend(parseInt(e.target.value))}
@@ -260,7 +257,7 @@ export default function ResourceModal({ resource, onClose, onConfirm, campaign_i
               <p className="text-xs text-stone-500 mb-2">
                 Dé utilisé : <strong className="text-amber-400">
                   {resource.max >= 6 ? "d12" : resource.max >= 4 ? "d10" : "d8"}
-                </strong> — le résultat s'ajoute aux dégâts de l'attaque.
+                </strong> — le résultat s&apos;ajoute aux dégâts de l&apos;attaque.
               </p>
 
               {[

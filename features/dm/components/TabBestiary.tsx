@@ -41,7 +41,7 @@ export default function TabBestiary({
       </form>
       <div className="flex flex-col gap-4">
         {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-stone-600 font-serif italic py-10 text-center uppercase tracking-widest text-[10px]">Aucun monstre trouvé dans les grimoires...</p>}
-        {searchResults.map((res: any) => {
+        {searchResults.map((res: any, index: number) => {
           const data = res.data || res; // Compatibilité avec la nouvelle base
           
           // Recherche du token correspondant dans l'index Forgotten Adventures
@@ -51,7 +51,7 @@ export default function TabBestiary({
             <div 
               key={res.id} 
               onClick={() => setSelectedDetail(res)} 
-              className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm" data-testid={`div-set-selected-detail-${res.id || res.name || Math.random().toString(36).substring(7)}`}
+              className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm" data-testid={`div-set-selected-detail-${res.id || res.name || index}`}
             >
               <div className="flex items-center gap-5">
                 {/* Bulle d'aperçu du Token */}

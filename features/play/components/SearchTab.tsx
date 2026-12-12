@@ -61,7 +61,7 @@ export default function SearchTab({
       </form>
       <div className="flex flex-col gap-4">
         {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-stone-500 italic font-serif text-center">Aucun résultat trouvé.</p>}
-        {searchResults.map((res: any) => {
+        {searchResults.map((res: any, index: number) => {
           const data = res.data || res;
           
           let descText = "";
@@ -72,7 +72,7 @@ export default function SearchTab({
           else descText = "Équipement standard";
 
           return (
-            <div key={res.id} className="bg-stone-950/40 p-4 rounded-lg border border-stone-800 shadow-inner flex justify-between items-center cursor-pointer hover:border-amber-700/50 transition-all" onClick={() => setSelectedDetail(res)} data-testid={`div-set-selected-detail-${res.id || res.name || Math.random().toString(36).substring(7)}`}>
+            <div key={res.id} className="bg-stone-950/40 p-4 rounded-lg border border-stone-800 shadow-inner flex justify-between items-center cursor-pointer hover:border-amber-700/50 transition-all" onClick={() => setSelectedDetail(res)} data-testid={`div-set-selected-detail-${res.id || res.name || index}`}>
               <div>
                 <h3 className={`text-lg font-bold font-serif ${activeTab === 'compendium' ? getRarityColor(data.rarity?.name || res.rarity) : 'text-amber-100'}`}>
                   {res.name}

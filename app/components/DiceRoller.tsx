@@ -50,8 +50,8 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
       try {
         injectCanvasStyles();
 
-        const module = await import("@3d-dice/dice-box");
-        const DiceBox = module.default ? module.default : module;
+        const diceBoxModule = await import("@3d-dice/dice-box");
+        const DiceBox = diceBoxModule.default ? diceBoxModule.default : diceBoxModule;
 
         container = document.createElement("div");
         container.id = "dice-3d-target-isolated";
@@ -187,7 +187,7 @@ export default function DiceRoller({ rollerRef }: { rollerRef: any }) {
           clearTimeout(safetyTimeout);
 
           let total = 0;
-          let rawResults: any[] = [];
+          const rawResults: any[] = [];
 
           if (Array.isArray(results)) {
             total = results.reduce((acc: number, group: any) => {

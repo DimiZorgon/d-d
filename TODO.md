@@ -15,3 +15,9 @@ Cochez les cases au fur et à mesure que les problèmes sont résolus.
 
 ## Bugs
 - [ ] La page client se ferme toute seule (à reproduire avec un scénario utilisateur stable).
+
+## Qualité technique
+- [ ] Corriger le lint global (375 erreurs et 84 avertissements au 12/12/2026).
+
+## Audit des sorts
+- [ ] Vérifier individuellement les 319 sorts SRD; les métadonnées sont recensées, mais les effets complexes restent à tester ou automatiser.

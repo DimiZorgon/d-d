@@ -59,7 +59,7 @@ export default function DMTimeline({
               onClick={() => setDmTargetId(c.id === dmTargetId ? null : c.id)}
               className={`relative flex flex-col gap-2 p-4 rounded-2xl min-w-[200px] shrink-0 border-2 transition-all cursor-pointer select-none hover:z-50 shadow-lg ${
                 isCurrentTurn ? 'bg-stone-900 border-red-700 shadow-[0_0_30px_rgba(153,27,27,0.3)] scale-105 z-10' : 'bg-stone-900/60 border-stone-800 hover:border-stone-700 hover:bg-stone-900'
-              } ${isTargeted ? 'ring-2 ring-amber-500 ring-offset-4 ring-offset-stone-950' : ''}`} data-testid={`div-set-dm-target-id-${c.id || c.name || Math.random().toString(36).substring(7)}`}
+              } ${isTargeted ? 'ring-2 ring-amber-500 ring-offset-4 ring-offset-stone-950' : ''}`} data-testid={`div-set-dm-target-id-${c.id || c.name || index}`}
             >
               <div className="flex justify-between items-start mb-2">
                 <span className={`font-black text-sm truncate pr-2 flex items-center gap-2 font-serif uppercase tracking-tight transition-colors ${c.is_monster ? 'text-red-600' : 'text-amber-600'}`}>
@@ -92,7 +92,7 @@ export default function DMTimeline({
                   if (!def) return null;
                   const remaining = getRemainingRounds(cond, campaign.combat_state.round || 1);
                   return (
-                    <div key={i} onClick={(e) => e.stopPropagation()} className="group relative flex items-center justify-center w-6 h-6 bg-stone-950 border border-stone-800 rounded shadow-inner text-sm cursor-pointer hover:scale-110 transition-transform" data-testid={`div-stop-propagation-${c.id || c.name || Math.random().toString(36).substring(7)}`}>
+                    <div key={i} onClick={(e) => e.stopPropagation()} className="group relative flex items-center justify-center w-6 h-6 bg-stone-950 border border-stone-800 rounded shadow-inner text-sm cursor-pointer hover:scale-110 transition-transform" data-testid={`div-stop-propagation-${c.id || c.name || index}-${i}`}>
                       {def.icon}
                       <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-64 p-4 bg-stone-900 border border-stone-800 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[100] pointer-events-none backdrop-blur-md">
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-stone-800"></div>

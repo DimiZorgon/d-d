@@ -162,7 +162,7 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
                   )}
                 </div>
                 <div className="flex-1">
-                  <label className="block text-[10px] font-black text-amber-500 uppercase mb-3 tracking-widest font-serif">Sceau de l'Aventurier</label>
+                  <label className="block text-[10px] font-black text-amber-500 uppercase mb-3 tracking-widest font-serif">Sceau de l&apos;Aventurier</label>
                   <input data-testid="input-settingsmodal-7"
                     type="file"
                     id="avatar-upload"
@@ -242,8 +242,8 @@ export default function SettingsModal({ isOpen, onClose, userId, fetchCharacters
               </form>
 
               <div className="bg-red-950/20 p-8 rounded-2xl border border-red-900/30">
-                <h3 className="text-lg font-black text-red-600 mb-2 font-serif uppercase tracking-widest">Vortex de l'Oubli</h3>
-                <p className="text-xs text-stone-500 mb-6 font-serif italic italic leading-relaxed">Cette incantation bannira votre existence à jamais. Vos compagnons ne retrouveront plus votre trace et vos actes seront effacés de l'histoire.</p>
+                <h3 className="text-lg font-black text-red-600 mb-2 font-serif uppercase tracking-widest">Vortex de l&apos;Oubli</h3>
+                <p className="text-xs text-stone-500 mb-6 font-serif italic italic leading-relaxed">Cette incantation bannira votre existence à jamais. Vos compagnons ne retrouveront plus votre trace et vos actes seront effacés de l&apos;histoire.</p>
                 <button data-testid="btn-settingsmodal-6" onClick={handleDeleteAccount} disabled={loading} className="bg-red-900 hover:bg-red-700 text-amber-50 font-black py-4 px-4 rounded-xl transition-all w-full uppercase tracking-[0.2em] text-[10px] border border-red-950 shadow-2xl shadow-red-950/40">
                   BANNIR MON EXISTENCE DÉFINITIVEMENT
                 </button>

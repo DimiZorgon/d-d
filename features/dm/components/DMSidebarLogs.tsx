@@ -200,7 +200,7 @@ function DMCombatCard({
             const cleaned = String(line || "").replace(/^➤\s+(?:Sur\s+)?/, "");
             const colonIdx = cleaned.indexOf(":");
             let targetPart = colonIdx > -1 ? cleaned.slice(0, colonIdx) : "";
-            let detailPart = colonIdx > -1 ? cleaned.slice(colonIdx + 1).trim() : cleaned;
+            const detailPart = colonIdx > -1 ? cleaned.slice(colonIdx + 1).trim() : cleaned;
             targetPart = stripMarkdown(targetPart);
 
             return (

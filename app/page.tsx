@@ -68,7 +68,7 @@ export default function LandingPage() {
             <img src="/fiche joueur.png" alt="Fiche Personnage" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
             <p className="text-sm text-stone-400 mt-2 text-center">Fiche de personnage</p>
             <img src="/auberge.png" alt="Environnement Auberge" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
-            <p className="text-sm text-stone-400 mt-2 text-center">L'auberge</p>
+            <p className="text-sm text-stone-400 mt-2 text-center">L&apos;auberge</p>
           </div>
           <div className="space-y-6 flex flex-col items-center">
             <img src="/compétences joueur.png" alt="Grille de Compétences" loading="lazy" className="rounded-xl border border-stone-800 shadow-lg w-full h-auto" />
@@ -77,7 +77,7 @@ export default function LandingPage() {
 
         </div>
         <div className="mt-6 text-center">
-           <p className="text-stone-400 text-sm italic">Quelques vues de l'interface, capturées en pleine session.</p>
+           <p className="text-stone-400 text-sm italic">Quelques vues de l&apos;interface, capturées en pleine session.</p>
         </div>
       </section>
 
@@ -109,7 +109,7 @@ export default function LandingPage() {
               <li className="flex gap-3 items-start"><span className="text-red-700 mt-1">✦</span> <span>Explorateur de cartes avec prévisualisation.</span></li>
               <li className="flex gap-3 items-start"><span className="text-red-700 mt-1">✦</span> <span>Brouillard de guerre dynamique et synchronisé.</span></li>
               <li className="flex gap-3 items-start"><span className="text-red-700 mt-1">✦</span> <span>Bestiaire SRD complet + création de monstres et pnj personnalisés.</span></li>
-              <li className="flex gap-3 items-start"><span className="text-red-700 mt-1">✦</span> <span>Ordre d'initiative et gestion des tours entièrement pris en charge.</span></li>
+              <li className="flex gap-3 items-start"><span className="text-red-700 mt-1">✦</span> <span>Ordre d&apos;initiative et gestion des tours entièrement pris en charge.</span></li>
             </ul>
           </div>
         </div>
@@ -124,12 +124,12 @@ export default function LandingPage() {
             {/* Explication D&D */}
             <div className="p-8 bg-stone-900/80 rounded-lg border border-stone-800 shadow-md relative overflow-hidden group text-left">
               <div className="absolute top-0 left-0 w-full h-1 bg-amber-600/50"></div>
-              <h3 className="text-amber-100 font-bold text-2xl mb-4">C'est quoi D&D ?</h3>
+              <h3 className="text-amber-100 font-bold text-2xl mb-4">C&apos;est quoi D&D ?</h3>
               <p className="text-stone-400 text-sm leading-relaxed mb-3">
-                D&D, c'est un jeu de rôle sur table : le Maître du Donjon raconte une histoire, les joueurs font des choix, et un jet de dé décide de la suite. Pas de plateau fixe, pas de scénario imposé — chaque partie est unique.
+                D&D, c&apos;est un jeu de rôle sur table : le Maître du Donjon raconte une histoire, les joueurs font des choix, et un jet de dé décide de la suite. Pas de plateau fixe, pas de scénario imposé — chaque partie est unique.
               </p>
               <p className="text-stone-500 text-xs leading-relaxed italic">
-                Si vous pouvez l'imaginer, vous pouvez l'essayer. Et quand c'est risqué, le d20 a le dernier mot.
+                Si vous pouvez l&apos;imaginer, vous pouvez l&apos;essayer. Et quand c&apos;est risqué, le d20 a le dernier mot.
               </p>
             </div>
 
@@ -138,7 +138,7 @@ export default function LandingPage() {
               <div className="absolute top-0 left-0 w-full h-1 bg-red-700/50"></div>
               <h3 className="text-red-400 font-bold text-2xl mb-4">Pourquoi un VTT ?</h3>
               <p className="text-stone-400 text-sm leading-relaxed mb-4">
-                Un Virtual Tabletop (VTT) est l'outil idéal pour jouer en ligne ou autour de la table. Il gère la technique en coulisse pour que vous puissiez vous concentrer sur l'aventure.
+                Un Virtual Tabletop (VTT) est l&apos;outil idéal pour jouer en ligne ou autour de la table. Il gère la technique en coulisse pour que vous puissiez vous concentrer sur l&apos;aventure.
               </p>
               <ul className="space-y-2 text-stone-500 text-xs italic">
                 <li><span className="text-red-700 mr-2">✦</span> <strong className="text-stone-300">Praticité :</strong> Statistiques, dégâts et initiatives calculés à votre place, sans erreurs.</li>
@@ -182,7 +182,7 @@ export default function LandingPage() {
           </div>
 
           <div className="flex gap-6 text-stone-500 text-xs">
-            <a href="/cgu" className="hover:text-stone-300 transition-colors">Conditions d'utilisation</a>
+            <a href="/cgu" className="hover:text-stone-300 transition-colors">Conditions d&apos;utilisation</a>
             <a href="/confidentialite" className="hover:text-stone-300 transition-colors">Confidentialité</a>
           </div>
 

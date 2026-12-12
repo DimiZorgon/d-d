@@ -4,7 +4,7 @@
  */
 "use client";
 
-import { useEffect, useState, Suspense, useRef } from "react";
+import { useEffect, useState, Suspense, useRef, useSyncExternalStore } from "react";
 import { useCharacterStore } from "../../lib/characterStore";
 import { calculateDistance, calculateModifier, RollCondition, rollD20Condition, calculateProficiencyBonus, extractRangeInCases, getWeaponAttackAbility, getWeaponAttackProfile, isAoEAttack } from "../../lib/dndMath";
 import { supabase } from "../../lib/supabaseClient";
@@ -30,6 +30,29 @@ const CLASS_MAP: Record<string, string> = {
   "Paladin": "Paladin", "Barde": "Bard", "Barbare": "Barbarian", "Druide": "Druid", "Sorcier": "Sorcerer",
   "Moine": "Monk", "Occultiste": "Warlock"
 };
+
+const DEFAULT_STATS = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+
+interface LevelUpPrompt {
+  level: number;
+  xp: number;
+  nextLevel: number;
+  class: string;
+  stats: typeof DEFAULT_STATS;
+}
+
+function subscribeToViewport(callback: () => void): () => void {
+  window.addEventListener('resize', callback);
+  return () => window.removeEventListener('resize', callback);
+}
+
+function isDesktopViewport(): boolean {
+  return window.innerWidth > 768;
+}
+
+function getServerViewportSnapshot(): boolean {
+  return false;
+}
 
 /**
  * Mécanisme d'état de l'application Joueur : websocket Supabase, chargement conditionnel de MapTab, logs et fiche de personnage.
@@ -62,12 +85,42 @@ function PlayContent() {
   const [targetId, setTargetId] = useState<string | null>(null);
   const [spellLevelFilter, setSpellLevelFilter] = useState("all");
   const [isActionPending, setIsActionPending] = useState(false);
-  const [logsOpen, setLogsOpen] = useState(false);
+  const [logsOpenOverride, setLogsOpenOverride] = useState<boolean | null>(null);
+  const isDesktop = useSyncExternalStore(subscribeToViewport, isDesktopViewport, getServerViewportSnapshot);
+  const logsOpen = logsOpenOverride ?? isDesktop;
+  const setLogsOpen = (open: boolean) => setLogsOpenOverride(open);
 
   const currentRound = campaign?.combat_state?.round || 1;
   const condFlags = getConditionFlags(filterActiveConditions(characterStore.conditions || [], currentRound));
 
   const logsCloseTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const turnStateKey = `${campaign_id || ''}:${campaign?.combat_state?.turn_index ?? 0}`;
+  const [turnActionState, setTurnActionState] = useState({
+    turnKey: '',
+    hasAttacked: false,
+    movementUsed: 0,
+  });
+  const isCurrentTurnState = turnActionState.turnKey === turnStateKey;
+  const hasAttacked = isCurrentTurnState ? turnActionState.hasAttacked : false;
+  const movementUsed = isCurrentTurnState ? turnActionState.movementUsed : 0;
+  const setHasAttacked = (attacked: boolean) => {
+    setTurnActionState((current) => ({
+      turnKey: turnStateKey,
+      hasAttacked: attacked,
+      movementUsed: current.turnKey === turnStateKey ? current.movementUsed : 0,
+    }));
+  };
+  const setMovementUsed = (nextValue: number | ((current: number) => number)) => {
+    setTurnActionState((current) => {
+      const currentTurn = current.turnKey === turnStateKey;
+      const currentMovement = currentTurn ? current.movementUsed : 0;
+      return {
+        turnKey: turnStateKey,
+        hasAttacked: currentTurn ? current.hasAttacked : false,
+        movementUsed: typeof nextValue === 'function' ? nextValue(currentMovement) : nextValue,
+      };
+    });
+  };
 
   const handleLogsMouseLeave = () => {
     logsCloseTimeoutRef.current = setTimeout(() => setLogsOpen(false), 400);
@@ -77,9 +130,8 @@ function PlayContent() {
     setLogsOpen(true);
   };
 
-  const [hasAttacked, setHasAttacked] = useState(false);
-  const [movementUsed, setMovementUsed] = useState(0);
-  const [pendingLevelUp, setPendingLevelUp] = useState<any>(null);
+  const [manualPendingLevelUp, setManualPendingLevelUp] = useState<LevelUpPrompt | null>(null);
+  const [dismissedAutoLevelUpKey, setDismissedAutoLevelUpKey] = useState<string | null>(null);
   const [aoeRequest, setAoeRequest] = useState<any>(null);
 
   const requestAoETargets = (
@@ -89,7 +141,8 @@ function PlayContent() {
     maxRangeCases?: number,
     color?: string,
     normalRangeCases?: number,
-    label?: string
+    label?: string,
+    allowSelfTarget?: boolean
   ) => {
     setActiveTab('map');
     return new Promise<any[]>((resolve) => {
@@ -102,19 +155,33 @@ function PlayContent() {
         normalRangeCases,
         color,
         label,
+        allowSelfTarget,
       });
     });
   };
 
   const totalWeight = inventory.reduce((sum: any, item: any) => sum + (item.weight || 0), 0);
-  const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
-
-  useEffect(() => { if (window.innerWidth > 768) setLogsOpen(true); }, []);
-
-  useEffect(() => {
-    setHasAttacked(false);
-    setMovementUsed(0);
-  }, [campaign?.combat_state?.turn_index]);
+  const safeStats = stats || DEFAULT_STATS;
+  let expectedLevel = 1;
+  if (typeof xp === 'number') {
+    for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
+      if (xp >= XP_THRESHOLDS[i]) {
+        expectedLevel = i + 1;
+        break;
+      }
+    }
+  }
+  const autoLevelUpKey = id && typeof xp === 'number' && typeof level === 'number' && expectedLevel > level
+    ? `${id}:${level}:${expectedLevel}`
+    : null;
+  const automaticPendingLevelUp = autoLevelUpKey && autoLevelUpKey !== dismissedAutoLevelUpKey
+    ? { level, xp, nextLevel: expectedLevel, class: characterClass, stats: safeStats }
+    : null;
+  const pendingLevelUp = manualPendingLevelUp || automaticPendingLevelUp;
+  const setPendingLevelUp = (pending: LevelUpPrompt | null) => {
+    setManualPendingLevelUp(pending);
+    if (!pending && autoLevelUpKey) setDismissedAutoLevelUpKey(autoLevelUpKey);
+  };
 
   useEffect(() => {
     const initFetch = async () => {
@@ -157,14 +224,6 @@ function PlayContent() {
       .subscribe();
     return () => { supabase.removeChannel(campChannel); };
   }, [campaign_id]);
-
-  useEffect(() => {
-    if (!id || xp === undefined || level === undefined) return;
-    let expectedLevel = 1;
-    for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
-      if (xp >= XP_THRESHOLDS[i]) { expectedLevel = i + 1; break; }
-    }
-    if (expectedLevel > level && !pendingLevelUp) setPendingLevelUp({ level, xp, nextLevel: expectedLevel, class: characterClass, stats: safeStats });  }, [xp, level, id, pendingLevelUp, characterClass, safeStats]);
 
   useEffect(() => {
     if (!id) return;
@@ -218,7 +277,7 @@ function PlayContent() {
     e.preventDefault();
     if (!searchTerm) return;
     setIsSearching(true);
-    let typesToSearch = activeTab === 'compendium' ? ['Equipment', 'Magic-Items'] : ['Spells'];
+    const typesToSearch = activeTab === 'compendium' ? ['Equipment', 'Magic-Items'] : ['Spells'];
     let query = supabase.from('srd_compendium').select('*').in('type', typesToSearch).ilike('name', `%${searchTerm}%`);
     if (activeTab === 'grimoire' && spellLevelFilter !== "all") query = query.filter("data->>level", "eq", spellLevelFilter);
     const { data } = await query.limit(30);
@@ -253,8 +312,8 @@ function PlayContent() {
     const currentIndex = campaign.combat_state.turn_index;
     const currentActor = combatants[currentIndex];
 
-    let logsToAdd: string[] = [];
-    let updatedCombatants = [...combatants];
+    const logsToAdd: string[] = [];
+    const updatedCombatants = [...combatants];
 
     if (currentActor && currentActor.id === id && currentActor.active_conditions?.length) {
       const { kept, logs: saveLogs } = rollAutomaticSaves(currentActor, currentActor.active_conditions);
@@ -416,7 +475,7 @@ function PlayContent() {
         const originalDiceCount = diceCount;
         if (baseRoll === 20) diceCount *= 2;
 
-        let rawDamageRoll = await roll3DDice(`${diceCount}d${face}`);
+        const rawDamageRoll = await roll3DDice(`${diceCount}d${face}`);
         let damage = Math.max(0, rawDamageRoll + mod);
 
         const engineBonusDamage = getDamageBonus(activeConds, damageType);
@@ -489,8 +548,8 @@ function PlayContent() {
     //  return; 
     // }
 
-    let finalUpdatedCombatants = [...updatedCombatants];
-    let logsToAdd: string[] = [];
+    const finalUpdatedCombatants = [...updatedCombatants];
+    const logsToAdd: string[] = [];
 
     const currentActor = finalUpdatedCombatants[campaign.combat_state.turn_index];
     if (currentActor && currentActor.id === id && currentActor.active_conditions?.length) {
@@ -593,7 +652,7 @@ function PlayContent() {
       <section className="flex-1 p-4 md:p-8 flex flex-col gap-4 relative z-10 w-full h-full overflow-hidden">
         <header className="shrink-0 hidden md:flex justify-between items-center bg-stone-900/90 p-3 rounded-xl border border-stone-800 shadow-lg backdrop-blur-md">
           <div className="flex items-center gap-4">
-            <a href="/dashboard" className="bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-400 px-4 py-2 rounded-lg font-bold shadow text-sm transition-colors">🏠 Retour à l'Auberge</a>
+            <a href="/dashboard" className="bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-400 px-4 py-2 rounded-lg font-bold shadow text-sm transition-colors">🏠 Retour à l&apos;Auberge</a>
             <h1 className="text-xl font-black font-serif text-amber-100 truncate px-2 border-l border-stone-800 pl-4">{name}</h1>
           </div>
         </header>

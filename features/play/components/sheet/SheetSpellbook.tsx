@@ -2,7 +2,7 @@
  * @file SheetSpellbook.tsx
  * Grimoire normal OU attaques de bête si le druide est en Forme Sauvage.
  */
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { supabase } from "../../../../lib/supabaseClient";
 import { extractRangeInCases, getScaledDamage } from "../../../../lib/dndMath";
 import { executeAutomatedSpell } from "../SpellActionEngine";
@@ -90,24 +90,17 @@ export default function SheetSpellbook({
   characterStore, campaign, isMyTurn, hasAttacked, condFlags,
   rollCondition, setRollCondition, setHasAttacked,
   requestAoETargets, aoeRequest, setAoeRequest, getScaledDamage,
-  addDiceLog, roll3DDice, roll3DDiceDetailed, setSelectedDetail,
-  targetId
+  addDiceLog, roll3DDice, roll3DDiceDetailed, setSelectedDetail
 }: any) {
-  const { spells, spellSlots, level, getSpellStats, castSpell, name, id: charId, campaign_id } = characterStore;
+  const { spells, spellSlots, level, getSpellStats, castSpell, name, campaign_id } = characterStore;
   const spellStats = getSpellStats();
   const beastData = characterStore.details?.beast_data;
   const beastName = characterStore.details?.beast_name;
   const isWildShaped = !!beastData;
 
   // Cible sélectionnée pour les attaques de bête
-  const [selectedTargetId, setSelectedTargetId] = useState<string>("");
   // État local pour les slots de sorts sélectionnés par l'utilisateur
   const [chosenSlots, setChosenSlots] = useState<Record<string, number>>({});
-
-  // Synchroniser avec la cible de la map si elle existe
-  useEffect(() => {
-    if (targetId) setSelectedTargetId(targetId);
-  }, [targetId]);
 
   const maxSpellLevel = Object.entries(spellSlots || {})
     .filter(([, slot]: any) => (slot as any).max > 0)
@@ -193,7 +186,7 @@ export default function SheetSpellbook({
       )}
 
       <div className="flex flex-col gap-1">
-        {displaySpells.map((spell: any) => {
+        {displaySpells.map((spell: any, index: number) => {
           const spellData = spell.data || spell;
           const isLevelTooHigh = spellData.level > 0 && spellData.level > maxSpellLevel;
           const availableSlots = Object.entries(spellSlots || {})
@@ -217,7 +210,7 @@ export default function SheetSpellbook({
                   </span>
                   <span
                     onClick={() => setSelectedDetail(spell)}
-                    className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-stone-500' : 'text-stone-300'}`} data-testid={`span-set-selected-detail-${spell.id || spell.name || Math.random().toString(36).substring(7)}`}
+                    className={`cursor-pointer hover:underline text-sm font-bold ${isBlocked ? 'text-stone-500' : 'text-stone-300'}`} data-testid={`span-set-selected-detail-${spell.id || spell.name || index}`}
                   >
                     {spell.name}
                   </span>
@@ -236,7 +229,7 @@ export default function SheetSpellbook({
                   )}
                   <button
                     onClick={() => shareToChat(spell.name, spell.isBeastAction ? "🐾" : "✨", spellDescText)}
-                    className="text-stone-400 hover:text-amber-100 bg-stone-800 p-1 rounded" data-testid={`btn-action-${spell.id || spell.name || Math.random().toString(36).substring(7)}`}
+                    className="text-stone-400 hover:text-amber-100 bg-stone-800 p-1 rounded" data-testid={`btn-action-${spell.id || spell.name || index}`}
                   >
                     📢
                   </button>
@@ -245,7 +238,6 @@ export default function SheetSpellbook({
                     onClick={() => executeAutomatedSpell({
                       spell, caster: characterStore, campaign,
                       campaign_id: characterStore.campaign_id,
-                      spellSlots, 
                       spellStats: spell.isBeastAction && spell.attack_bonus != null ? { ...spellStats, attack: spell.attack_bonus } : spellStats, 
                       roll3DDice, roll3DDiceDetailed,
                       requestAoETargets, rollCondition, setRollCondition,
@@ -260,7 +252,7 @@ export default function SheetSpellbook({
                       (!canCast || isBlocked)
                         ? 'bg-stone-950 text-stone-600'
                         : 'bg-red-900 border-red-950 text-amber-50'
-                    }`} data-testid={`btn-execute-automated-spell-${spell.id || spell.name || Math.random().toString(36).substring(7)}`}
+                    }`} data-testid={`btn-execute-automated-spell-${spell.id || spell.name || index}`}
                   >
                     {spell.isBeastAction ? 'ATTAQUER' : 'INCANTER'}
                   </button>

@@ -11,7 +11,7 @@ export default function NotFound() {
         <p className="text-6xl font-black text-stone-800 mb-4 font-serif">404</p>
         <h1 className="text-2xl font-bold text-amber-100 mb-3">Page introuvable</h1>
         <p className="text-stone-400 text-sm mb-8">
-          Cette page n'existe pas ou a été déplacée.
+          Cette page n&apos;existe pas ou a été déplacée.
         </p>
         <div className="flex gap-4 justify-center">
           <Link

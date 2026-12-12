@@ -79,7 +79,7 @@ export default function TabGrimoireCompendium({
               {/* Ligne 1 : Nom et Type */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 border-b border-stone-950 pb-6">
                 <div className="md:col-span-2">
-                  <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Nom de l'objet *</label>
+                  <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Nom de l&apos;objet *</label>
                   <input data-testid="input-tabgrimoirecompendium-4" required value={newItem.name} onChange={e => setNewItem({...newItem, name: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-amber-50 focus:border-amber-900/50 outline-none shadow-inner font-serif" />
                 </div>
                 <div>
@@ -188,11 +188,11 @@ export default function TabGrimoireCompendium({
               )}
 
               <div>
-                <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Description de l'artefact</label>
+                <label className="text-[10px] text-stone-500 font-black mb-2 block uppercase tracking-widest font-serif">Description de l&apos;artefact</label>
                 <textarea placeholder="Racontez l'histoire et les effets de cet objet..." value={newItem.description} onChange={e => setNewItem({...newItem, description: e.target.value})} className="w-full bg-stone-950 border border-stone-800 p-3 rounded-xl text-stone-300 h-28 focus:border-amber-900/50 outline-none custom-scrollbar font-serif italic shadow-inner" />
               </div>
               <button data-testid="btn-tabgrimoirecompendium-2" type="submit" className="w-full bg-red-900 border border-red-950 hover:bg-red-800 py-4 rounded-xl font-black text-amber-50 shadow-2xl transition-all active:scale-95 uppercase tracking-[0.2em] text-sm">
-                ⚒️ FORGER L'OBJET
+                ⚒️ FORGER L&apos;OBJET
               </button>
             </form>
           )}
@@ -222,7 +222,7 @@ export default function TabGrimoireCompendium({
       
       <div className="flex flex-col gap-4">
         {searchResults.length === 0 && searchTerm && !isSearching && <p className="text-stone-500 italic font-serif">La bibliothèque est vide...</p>}
-        {searchResults.map((res: any) => {
+        {searchResults.map((res: any, index: number) => {
           const data = res.data || res;
           
           let descText = "Équipement de voyageur";
@@ -237,7 +237,7 @@ export default function TabGrimoireCompendium({
           }
 
           return (
-            <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm" data-testid={`div-set-selected-detail-${res.id || res.name || Math.random().toString(36).substring(7)}`}>
+            <div key={res.id} onClick={() => setSelectedDetail(res)} className="bg-stone-900/80 p-5 rounded-2xl border border-stone-800 flex justify-between items-center cursor-pointer hover:border-amber-900/50 transition-all group shadow-md hover:shadow-lg backdrop-blur-sm" data-testid={`div-set-selected-detail-${res.id || res.name || index}`}>
               <div className="flex-1 min-w-0">
                 <h3 className={`text-xl font-bold font-serif group-hover:text-amber-50 truncate transition-colors ${activeTab === 'compendium' ? getRarityColor(data.rarity?.name || res.rarity) : 'text-amber-100'}`}>
                   {res.name}

@@ -46,7 +46,7 @@ const isTileInAoE = (startX: number, startY: number, x: number, y: number, req: 
         }
         return x === startX && y === startY;
     }                
-    if (req.type === 'circle' || req.type === 'sphere' || req.type === 'radius') {
+    if (req.type === 'circle' || req.type === 'sphere' || req.type === 'cylinder' || req.type === 'radius') {
         const distSq = (x - startX)**2 + (y - startY)**2;
         return distSq <= Math.pow(Math.max(1, radius), 2);
     } 
@@ -248,7 +248,7 @@ export default function MapTab({
     }
 
     const existingTokenIndex = currentTokens.findIndex((t: any) => t.id === selectedTokenId);
-    let newTokens = [...currentTokens];
+    const newTokens = [...currentTokens];
     const playerInfo = allEntities.find((c: any) => c.id === selectedTokenId);
     const totalCases = getSpeedInCases(playerInfo);
     
@@ -363,7 +363,7 @@ export default function MapTab({
     }
 
     // Préparation du message pour le chat
-    let lootMessages = [];
+    const lootMessages = [];
     if (loot.currency.pc > 0) lootMessages.push(`${loot.currency.pc} pc`);
     if (loot.currency.pa > 0) lootMessages.push(`${loot.currency.pa} pa`);
     if (loot.currency.pe > 0) lootMessages.push(`${loot.currency.pe} pe`);
@@ -538,7 +538,7 @@ export default function MapTab({
                     let distanceFromSource: number | null = null;
                     if (aoeRequest && aoeRequest.maxRange && aoeRequest.source && !isFogged) {
                       distanceFromSource = calculateDistance({ x, y }, aoeRequest.source);
-                      if (distanceFromSource !== null && distanceFromSource <= aoeRequest.maxRange && (aoeRequest.type !== 'single' || distanceFromSource > 0)) {
+                      if (distanceFromSource !== null && distanceFromSource <= aoeRequest.maxRange && (aoeRequest.type !== 'single' || distanceFromSource > 0 || aoeRequest.allowSelfTarget)) {
                         isWithinRangeLimit = true;
                       }
                     }

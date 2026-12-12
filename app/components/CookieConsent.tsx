@@ -1,6 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
+
+const CONSENT_CHANGE_EVENT = 'cookie-consent-change';
+
+function subscribeToConsent(callback: () => void): () => void {
+  window.addEventListener(CONSENT_CHANGE_EVENT, callback);
+  return () => window.removeEventListener(CONSENT_CHANGE_EVENT, callback);
+}
+
+function hasAcceptedCookies(): boolean {
+  return localStorage.getItem('cookie-consent') === 'accepted';
+}
+
+function getServerConsentSnapshot(): boolean {
+  return true;
+}
 
 /**
  * @file CookieConsent.tsx
@@ -8,26 +23,25 @@ import { useState, useEffect } from 'react';
  * Aucun cookie tiers n'est déposé — cookies techniques uniquement.
  */
 export default function CookieConsent() {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const consent = localStorage.getItem('cookie-consent');
-    if (!consent) setVisible(true);
-  }, []);
+  const consentAccepted = useSyncExternalStore(
+    subscribeToConsent,
+    hasAcceptedCookies,
+    getServerConsentSnapshot
+  );
 
   const accept = () => {
     localStorage.setItem('cookie-consent', 'accepted');
-    setVisible(false);
+    window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
   };
 
-  if (!visible) return null;
+  if (consentAccepted) return null;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 bg-stone-900 border-t border-stone-800 px-6 py-4">
       <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
         <p className="text-stone-400 text-sm">
           Ce site utilise uniquement des cookies techniques nécessaires au fonctionnement (authentification). 
-          Aucun traceur publicitaire n'est déposé.{' '}
+          Aucun traceur publicitaire n&apos;est déposé.{' '}
           <a href="/confidentialite" className="text-amber-500 hover:underline">En savoir plus</a>
         </p>
         <button

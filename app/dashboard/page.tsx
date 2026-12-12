@@ -84,7 +84,7 @@ function DashboardContent() {
   if (characters.length === 0) {
     return (
       <div className="col-span-full text-center py-24 bg-stone-900/50 border border-stone-800 rounded-2xl shadow-inner">
-        <p className="text-stone-400 text-lg mb-4 font-serif italic">Aucun héros n'est attablé pour le moment.</p>
+        <p className="text-stone-400 text-lg mb-4 font-serif italic">Aucun héros n&apos;est attablé pour le moment.</p>
         <button data-testid="btn-page-5" onClick={() => router.push("/builder")} className="text-amber-500 font-black hover:underline uppercase tracking-widest text-sm">Créer mon premier personnage</button>
       </div>
     );
@@ -173,7 +173,7 @@ export default function Dashboard() {
 
       <header className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center mb-12 gap-6 relative z-10">
         <div>
-          <h1 className="text-4xl md:text-5xl font-black font-serif text-red-700 mb-2">L'Auberge</h1>
+          <h1 className="text-4xl md:text-5xl font-black font-serif text-red-700 mb-2">L&apos;Auberge</h1>
           <p className="text-stone-400">Sélectionnez votre Héros ou créez une nouvelle légende.</p>
         </div>
         <div className="flex gap-4">

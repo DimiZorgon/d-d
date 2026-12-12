@@ -11,18 +11,35 @@ test('la page publique affiche le titre principal', async ({ page }) => {
   ).toBeVisible();
 });
 
-test('la page de connexion est accessible', async ({ page }) => {
+test('la page de connexion est accessible et responsive', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto('/login');
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByLabel('Sceau Email')).toBeVisible();
   await expect(page.getByLabel('Mot de Passe')).toBeVisible();
-  const widths = await page.evaluate(() => ({
-    viewport: document.documentElement.clientWidth,
-    content: document.documentElement.scrollWidth,
-  }));
-  expect(widths.content).toBe(widths.viewport);
+
+  for (const width of [320, 375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const widths = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    expect(widths.content, `débordement horizontal à ${width}px`).toBe(widths.viewport);
+  }
+});
+
+test('la page d’accueil ne déborde pas sur mobile, tablette et ordinateur', async ({ page }) => {
+  await page.goto('/');
+
+  for (const width of [320, 375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const widths = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    expect(widths.content, `débordement horizontal à ${width}px`).toBe(widths.viewport);
+  }
 });
 
 test('les routes SEO répondent', async ({ request }) => {

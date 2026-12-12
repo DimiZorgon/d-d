@@ -556,7 +556,7 @@ function DMDashboardContent() {
 
     // 3. Calcul de la portée et détection AoE
     const descText = action.desc || "";
-    let isAoE = isAoEAttack(descText);
+    const isAoE = isAoEAttack(descText);
     let rangeCases = 999; // On initialise haut pour trouver le minimum
 
     // --- LOGIQUE MULTI-ATTAQUE : PORTÉE LA PLUS COURTE ---
@@ -628,7 +628,7 @@ function DMDashboardContent() {
       const formula = `${count}d${faces}${bonus !== 0 ? ` ${op} ${bonus}` : ""}`;
       
       // Lance physiquement les dés
-      let rolledTotal = await roll3DDice(`${count}d${faces}`);
+      const rolledTotal = await roll3DDice(`${count}d${faces}`);
       const finalValue = op === "+" ? rolledTotal + bonus : rolledTotal - bonus;
       
       return { 
@@ -644,7 +644,7 @@ function DMDashboardContent() {
         target.details?.inventory || target.inventory || []
       );
       let totalDmg = 0;
-      let damageBreakdowns: string[] = [];
+      const damageBreakdowns: string[] = [];
       let subLog = `\n➤ **${target.name}** : `;
 
       const execAttack = async (atk: any) => {
@@ -1071,7 +1071,7 @@ function DMDashboardContent() {
                   if (currentActor?.id !== monster.id) return alert(`Ce n'est pas le tour de ${monster.name} !`);
                 }
                 const newCond = { id: "dashing", name: "Fonçant", startRound: campaign.combat_state.round || 1, durationRounds: 1 };
-                let updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
+                const updatedCombatants = campaign.combat_state.combatants.map((c: any) => {
                   if (c.id !== monster.id) return c;
                   return { ...c, active_conditions: [...(c.active_conditions || []), newCond] };
                 });

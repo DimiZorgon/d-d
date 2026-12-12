@@ -353,7 +353,7 @@ export default function SidebarLogs({
           ) : campaign_id ? (
             displayedLogs.length === 0 ? (
               <div className="text-center text-stone-600 text-xs italic mt-6 font-serif">
-                Aucune légende n'est encore écrite...
+                Aucune légende n&apos;est encore écrite...
               </div>
             ) : (
               displayedLogs.map((log: any, i: number) => (

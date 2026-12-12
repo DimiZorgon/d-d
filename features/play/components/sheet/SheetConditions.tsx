@@ -73,7 +73,7 @@ export default function SheetConditions({
               <div
                 key={idx}
                 onClick={() => setSelectedCondDesc(selectedCondDesc === cond.id ? null : cond.id)}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm border cursor-help transition-all ${selectedCondDesc === cond.id ? 'bg-amber-900/50 border-amber-600 text-amber-100' : 'bg-stone-900 border-amber-900/50 text-amber-400 hover:border-amber-500'}`} data-testid={`div-set-selected-cond-desc-${cond.id || cond.name || Math.random().toString(36).substring(7)}`}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-sm border cursor-help transition-all ${selectedCondDesc === cond.id ? 'bg-amber-900/50 border-amber-600 text-amber-100' : 'bg-stone-900 border-amber-900/50 text-amber-400 hover:border-amber-500'}`} data-testid={`div-set-selected-cond-desc-${cond.id || cond.name || idx}`}
               >
                 <span>{def.icon}</span>
                 <span className="font-bold">{cond.name}</span>

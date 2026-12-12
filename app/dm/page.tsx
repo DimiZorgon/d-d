@@ -115,7 +115,7 @@ export default function DMHome() {
         <header className="flex justify-between items-center mb-12 border-b border-stone-800 pb-4">
           <h1 className="text-4xl font-black font-serif text-red-700">Panneau de campagnes</h1>
           <div className="flex gap-4">
-            <button data-testid="btn-back-dashboard" onClick={() => router.push("/dashboard")} className="bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 px-4 py-2 rounded transition-all font-bold shadow-md">Retour à l'Auberge</button>
+            <button data-testid="btn-back-dashboard" onClick={() => router.push("/dashboard")} className="bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 px-4 py-2 rounded transition-all font-bold shadow-md">Retour à l&apos;Auberge</button>
             <button data-testid="btn-logout" onClick={handleLogout} className="text-stone-500 hover:text-red-400 font-bold transition-colors">Déconnexion</button>
           </div>
         </header>
@@ -146,7 +146,7 @@ export default function DMHome() {
               <div>
                 <h2 className="text-2xl font-bold font-serif text-amber-100 mb-1 truncate pr-6" title={camp.name}>{camp.name}</h2>
                 <div className="mt-2 bg-stone-950 p-2 rounded flex justify-between items-center border border-stone-800 shadow-inner">
-                  <span className="text-[10px] text-stone-500 uppercase font-bold tracking-tighter">Code d'accès :</span>
+                  <span className="text-[10px] text-stone-500 uppercase font-bold tracking-tighter">Code d&apos;accès :</span>
                   <span className="text-amber-500 font-mono font-bold tracking-widest">{camp.join_code}</span>
                 </div>
               </div>

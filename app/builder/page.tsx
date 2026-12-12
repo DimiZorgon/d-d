@@ -21,6 +21,10 @@ const ALIGNMENTS = ["Loyal Bon", "Neutre Bon", "Chaotique Bon", "Loyal Neutre", 
 const CLASS_MAP: Record<string, string> = { "Guerrier": "Fighter", "Mage": "Wizard", "Roublard": "Rogue", "Clerc": "Cleric", "Rôdeur": "Ranger", "Paladin": "Paladin", "Barde": "Bard", "Barbare": "Barbarian", "Druide": "Druid", "Sorcier": "Sorcerer", "Moine": "Monk", "Occultiste": "Warlock" };
 const RACE_MAP: Record<string, string> = { "Humain": "Human", "Elfe": "Elf", "Nain": "Dwarf", "Halfelin": "Halfling", "Sangdragon": "Dragonborn", "Tieffelin": "Tiefling", "Demi-Orc": "Half-Orc", "Gnome": "Gnome", "Demi-Elfe": "Half-Elf" };
 
+function createAvatarFileName(fileExt: string | undefined): string {
+  return `${Date.now()}-${Math.random()}.${fileExt}`;
+}
+
 const BACKGROUND_SKILLS: Record<string, string[]> = {
   "Acolyte": ["Perspicacité", "Religion"], "Artisan de guilde": ["Perspicacité", "Persuasion"], "Charlatan": ["Tromperie", "Escamotage"], "Criminel": ["Tromperie", "Discrétion"],
   "Ermite": ["Médecine", "Religion"], "Gamin des rues": ["Escamotage", "Discrétion"], "Héros du peuple": ["Dressage", "Survie"], "Marin": ["Athlétisme", "Perception"],
@@ -144,7 +148,7 @@ export default function Builder() {
       }
 
       const fileExt = avatarFile.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random()}.${fileExt}`;
+      const fileName = createAvatarFileName(fileExt);
       const { error: uploadError } = await supabase.storage.from('avatars').upload(fileName, avatarFile, {
         contentType: avatarFile.type // Force le type MIME pour la sécurité backend
       });
@@ -164,7 +168,7 @@ export default function Builder() {
     const classData = classRow?.data;
     const raceData = raceRow?.data;
 
-    let finalStats: Record<string, number> = {
+    const finalStats: Record<string, number> = {
       str: rolledScores[assignments.str as number],
       dex: rolledScores[assignments.dex as number],
       con: rolledScores[assignments.con as number],
@@ -368,7 +372,7 @@ export default function Builder() {
 
             <div className="bg-stone-950/60 border border-stone-800 rounded-3xl p-6 md:p-10 mb-8 shadow-inner backdrop-blur-sm">
               <div className="mb-10 border-b border-stone-900 pb-8">
-                <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-5 font-serif">Maîtrises d'Origine ({background})</h3>
+                <h3 className="text-[10px] font-black text-stone-600 uppercase tracking-[0.2em] mb-5 font-serif">Maîtrises d&apos;Origine ({background})</h3>
                 <div className="flex flex-wrap gap-4">
                   {bgSkills.map((skill, idx) => (
                     <div key={idx} className="bg-stone-900 border border-amber-900/40 px-5 py-3 rounded-2xl text-amber-100 font-black text-sm flex items-center gap-3 shadow-md font-serif">

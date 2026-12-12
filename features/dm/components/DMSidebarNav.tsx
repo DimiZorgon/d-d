@@ -38,7 +38,7 @@ export default function DMSidebarNav({
         </button>
       </div>
       <a href="/dashboard" className="text-center px-4 py-3 mb-4 rounded-lg font-black bg-stone-800 hover:bg-stone-700 text-stone-300 border border-stone-700 transition-all shadow-lg active:scale-95 uppercase text-xs tracking-widest">
-        🏠 Retour à l'Auberge
+        🏠 Retour à l&apos;Auberge
       </a>
       <button data-testid="btn-dmsidebarnav-2" onClick={() => selectTab("campaign")} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "campaign" ? "bg-red-900 border border-red-950 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]" : "hover:bg-stone-800 text-stone-400"}`}>🏰 Table de Jeu</button>
       <button data-testid="btn-dmsidebarnav-3" onClick={() => selectTab("monsters", true)} className={`text-left px-4 py-2 rounded-lg font-black font-serif transition-all uppercase text-[11px] tracking-widest ${activeTab === "monsters" ? "bg-red-800 border border-red-950 text-amber-50 shadow-[0_0_10px_rgba(153,27,27,0.3)]" : "hover:bg-stone-800 text-stone-400"}`}>🐉 Bestiaire</button>

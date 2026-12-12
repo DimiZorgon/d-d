@@ -122,7 +122,7 @@ const getSpeedInCases = (combatant: any) => {
   if (match) baseCases = Math.max(1, Math.floor(parseInt(match[1], 10) / 5));
 
   const flags = getConditionFlags(combatant.active_conditions || []);
-  let finalCases = Math.floor(baseCases * flags.speedMultiplier);
+  const finalCases = Math.floor(baseCases * flags.speedMultiplier);
 
   return finalCases;
 };
@@ -371,7 +371,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
     }
 
     const existingTokenIndex = currentTokens.findIndex((t: any) => t.id === selectedTokenId);
-    let newTokens = [...currentTokens];
+    const newTokens = [...currentTokens];
     const combatantInfo = allEntities.find((c: any) => c.id === selectedTokenId);
     const maxCases = getSpeedInCases(combatantInfo);
 
@@ -455,7 +455,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
       if (!confirm(`Vous avez déjà ${MAX_MAPS} cartes. La plus ancienne non-active sera remplacée.`)) return;
     }
     const newSlot = createMapSlot(selectedMap.name || 'Nouvelle carte', selectedMap.url, selectedMap.gridX || 20, selectedMap.gridY || 20);
-    let maps = [...multiMapState.maps];
+    const maps = [...multiMapState.maps];
     if (maps.length >= MAX_MAPS) {
       const removable = maps.findIndex(m => m.id !== multiMapState.active_map_id);
       if (removable >= 0) maps.splice(removable, 1);
@@ -822,7 +822,7 @@ export default function MapTab({ campaign, id, aoeRequest, setAoeRequest, isCamp
               </div>
             ) : (
               <div className="flex m-auto items-center justify-center text-stone-700 font-black uppercase tracking-[0.3em] text-center p-12 font-serif italic border-2 border-dashed border-stone-900/50 rounded-3xl">
-                La table est vide... l'aventure n'attends que vous.
+                La table est vide... l&apos;aventure n&apos;attends que vous.
               </div>
             )}
           </div>

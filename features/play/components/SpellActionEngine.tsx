@@ -5,13 +5,88 @@
  */
 import { supabase } from "../../../lib/supabaseClient";
 import { calculateProficiencyBonus, getScaledHealing } from "../../../lib/dndMath";
+import type { RollCondition } from "../../../lib/dndMath";
 import { CONDITIONS_DB, checkAdvantage, combineRollConditions, applyResistances, getConditionFlags, SPELL_TO_CONDITION } from "../../../lib/conditionEngine";
+import type { ActiveCondition } from "../../../lib/conditionEngine";
 import { getActiveMap } from "../../../lib/mapStateUtils";
+import {
+  getAttackMissDamageMultiplier,
+  getSaveDamageMultiplier,
+  getSleepHpPoolFormula,
+  getSpellResolutionKind,
+  isSleepImmune,
+  isSelfRange,
+  resolveSpellArea,
+  selectSleepTargets,
+} from "../../../lib/spellRules";
+import type { SpellCatalogData } from "../../../lib/spellRules";
+
+interface SpellEntry extends SpellCatalogData {
+  id?: string;
+  name: string;
+  level: number;
+  description?: string | string[];
+  data?: SpellCatalogData;
+  isBeastAction?: boolean;
+}
+
+interface SpellCombatant {
+  id: string;
+  name: string;
+  hp?: number | { current?: number; max?: number };
+  max_hp?: number;
+  ac?: number;
+  stats?: Record<string, number>;
+  active_conditions?: ActiveCondition[];
+  conditions?: ActiveCondition[];
+  forced_condition?: RollCondition;
+  is_monster?: boolean;
+  is_hidden?: boolean;
+  xp?: number;
+  data?: {
+    xp?: number;
+    type?: string;
+    race?: string;
+    condition_immunities?: unknown;
+  };
+  details?: { race?: string };
+  [key: string]: unknown;
+}
+
+interface SpellCampaign {
+  map_state?: unknown;
+  combat_state: {
+    combatants: SpellCombatant[];
+    round?: number;
+    turn_index: number;
+  };
+}
+
+interface SpellStats {
+  attack: number;
+  dc: number;
+}
+
+interface MapToken {
+  id: string;
+  x: number;
+  y: number;
+}
+
+interface DetailedDiceRoll {
+  rawResults: { value: number }[];
+}
+
+function getCombatantCurrentHp(combatant: SpellCombatant): number {
+  return typeof combatant.hp === 'number'
+    ? combatant.hp
+    : combatant.hp?.current ?? 0;
+}
 
 /**
  * Renvoie une couleur RGBA pour le gabarit de zone selon le type de dégâts.
  */
-export const getAoEColor = (damageType: string, desc?: string): string => {
+export const getAoEColor = (damageType?: string, desc?: string): string => {
   const type = damageType?.toLowerCase() || "";
   const d = desc?.toLowerCase() || "";
   
@@ -26,31 +101,31 @@ export const getAoEColor = (damageType: string, desc?: string): string => {
 };
 
 interface SpellActionParams {
-  spell: any;
-  caster: any;
-  campaign: any;
+  spell: SpellEntry;
+  caster: SpellCombatant & { level: number };
+  campaign: SpellCampaign;
   campaign_id: string;
-  spellSlots: any;
-  spellStats: any;
+  spellStats: SpellStats;
   roll3DDice: (formula: string) => Promise<number>;
-  roll3DDiceDetailed: (formula: string) => Promise<any>;
+  roll3DDiceDetailed: (formula: string) => Promise<DetailedDiceRoll>;
   requestAoETargets: (
     type: string,
     sizeCases: number,
-    sourceToken?: any,
+    sourceToken?: MapToken,
     maxRangeCases?: number,
     color?: string,
     normalRangeCases?: number,
-    label?: string
-  ) => Promise<any[]>;
-  rollCondition: 'normal' | 'avantage' | 'desavantage';
-  setRollCondition: (cond: any) => void;
+    label?: string,
+    allowSelfTarget?: boolean
+  ) => Promise<MapToken[]>;
+  rollCondition: RollCondition;
+  setRollCondition: (cond: RollCondition) => void;
   setHasAttacked: (val: boolean) => void;
   addDiceLog: (msg: string) => void;
-  castSpell: (spell: any, slot: number) => void;
-  activeConditions: any[];
+  castSpell: (spell: SpellEntry, slot: number) => void;
+  activeConditions: ActiveCondition[];
   extractRangeInCases: (text: string) => number;
-  getScaledDamage: (spell: any, level: number, slot: number) => string | null;
+  getScaledDamage: (spell: SpellEntry, level: number, slot: number) => string | null;
   onSelfHeal?: (amount: number) => void;
   chosenSlot?: number; // ✅ Passé en paramètre au lieu de lecture DOM
 }
@@ -60,7 +135,7 @@ interface SpellActionParams {
  * les jets de dés et la mise à jour de la base de données.
  */
 export const executeAutomatedSpell = async ({
-  spell, caster, campaign, campaign_id, spellSlots, spellStats,
+  spell, caster, campaign, campaign_id, spellStats,
   roll3DDice, roll3DDiceDetailed, requestAoETargets, rollCondition,
   setRollCondition, setHasAttacked, addDiceLog, castSpell,
   activeConditions, extractRangeInCases, getScaledDamage,
@@ -68,76 +143,91 @@ export const executeAutomatedSpell = async ({
 }: SpellActionParams) => {
   const spellData = spell.data || spell;
   const spellKey = spellData.index || spell.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
+  const mappedSpellCondition = SPELL_TO_CONDITION[spellKey];
+  const resolutionKind = getSpellResolutionKind(spellData);
   
   // 1. Détermination du slot utilisé
-  const chosenSlot = passedSlot !== undefined ? passedSlot : spellData.level;
+  const chosenSlot = passedSlot ?? spellData.level ?? spell.level;
 
   const descVal = spellData.desc || spell.description || [];
   const spellText = (Array.isArray(descVal) ? descVal.join(" ") : String(descVal)).toLowerCase();
   const rangeStr = spellData.range || "";
-  const maxRange = extractRangeInCases(rangeStr + " " + spellText);
+  const selfTarget = isSelfRange(rangeStr);
+  const maxRange = extractRangeInCases(rangeStr);
   const activeMap = getActiveMap(campaign?.map_state);
-  const myToken = (activeMap?.tokens || []).find((tok: any) => tok.id === caster.id);
+  const myToken = (activeMap?.tokens || []).find((tok: MapToken) => tok.id === caster.id);
 
-  let targetsToHit: any[] = [];
-  const aoeMatch = spellText.match(/(sphere|cone|cylinder|line|radius|cube|zone|cercle|rayon)/i);
+  let targetsToHit: SpellCombatant[] = [];
+  const spellArea = resolveSpellArea(spellData, spellText);
+  const aoeMatch = spellArea !== null;
 
   const damageType = spellData.damage?.damage_type?.index || spellData.damage?.damage_type?.name;
   const aoeColor = getAoEColor(damageType, spellText);
 
   // Cas particuliers : Multi-shot (Eldritch Blast, etc.)
   const MULTI_SHOT_SPELLS: Record<string, (lvl: number, slot: number) => { count: number, damagePerShot: string }> = {
-    "eldritch-blast": (lvl, slot) => ({ count: lvl >= 17 ? 4 : lvl >= 11 ? 3 : lvl >= 5 ? 2 : 1, damagePerShot: "1d10" }),
+    "eldritch-blast": (lvl) => ({ count: lvl >= 17 ? 4 : lvl >= 11 ? 3 : lvl >= 5 ? 2 : 1, damagePerShot: "1d10" }),
     "magic-missile": (lvl, slot) => ({ count: 3 + Math.max(0, slot - 1), damagePerShot: "1d4+1" }),
     "scorching-ray": (lvl, slot) => ({ count: 3 + Math.max(0, slot - 2), damagePerShot: "2d6" })
   };
   const multiShotConfig = MULTI_SHOT_SPELLS[spellKey];
 
   // === DÉTECTION SOIN  ===
-const isHealingSpell = !spellData.damage && (
+const isHealingSpell = resolutionKind === 'healing' || (!spellData.damage && (
   !!spellData.heal_at_slot_level ||
   !!spellData.heal_at_character_level ||
   spellText.includes("regains") ||
   spellText.includes("soigne") ||
   spellText.includes("récupère")
-);
+));
 
   // 2. Ciblage
-  if (multiShotConfig) {
+  if (selfTarget && !aoeMatch && !multiShotConfig) {
+    targetsToHit = campaign.combat_state.combatants.filter((combatant) => combatant.id === caster.id);
+  } else if (multiShotConfig) {
     const { count } = multiShotConfig(caster.level, chosenSlot);
     for (let i = 0; i < count; i++) {
       const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange, aoeColor);
       if (caughtTokens && caughtTokens.length > 0) {
-        const hitTarget = campaign.combat_state.combatants.find((c: any) => c.id === caughtTokens[0].id);
+        const hitTarget = campaign.combat_state.combatants.find((combatant) => combatant.id === caughtTokens[0].id);
         if (hitTarget) targetsToHit.push(hitTarget);
       }
     }
   } else if (aoeMatch) {
-     let aoeType = 'circle';
-     if (spellText.includes('cone') || spellText.includes('cône')) aoeType = 'cone';
-     else if (spellText.includes('cube') || spellText.includes('square')) aoeType = 'cube';
-     else if (spellText.includes('line') || spellText.includes('ligne')) aoeType = 'line';
-     
-     let aoeSize = 20; 
-     const sizeMatch = spellText.match(/(\d+)(?:-|\s)?(foot|ft|feet|mètres|mètre|m)(?:\b|\s|\.|,)/i);
-     if (sizeMatch) {
-        aoeSize = parseInt(sizeMatch[1]);
-        if (sizeMatch[2].toLowerCase().startsWith('m')) aoeSize = Math.round(aoeSize * 3.28); 
-     }
-     const sizeCases = Math.max(1, Math.ceil(aoeSize / 5));
-
-     const caughtTokens = await requestAoETargets(aoeType, sizeCases, myToken, maxRange, aoeColor);
-     targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
+     const caughtTokens = await requestAoETargets(spellArea.type, spellArea.sizeCases, myToken, maxRange, aoeColor);
+     targetsToHit = campaign.combat_state.combatants.filter((combatant) => caughtTokens.some((token) => token.id === combatant.id));
   } else {
-     const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange, aoeColor);
-     targetsToHit = campaign.combat_state.combatants.filter((c: any) => caughtTokens.some((t:any) => t.id === c.id));
+     const caughtTokens = await requestAoETargets('single', 1, myToken, maxRange, aoeColor, undefined, undefined, isHealingSpell);
+     targetsToHit = campaign.combat_state.combatants.filter((combatant) => caughtTokens.some((token) => token.id === combatant.id));
   }
 
-  // On évite de s'auto-cibler par erreur si c'est un sort offensif
-  if (!isHealingSpell) {
+  if (!isHealingSpell && !selfTarget && !aoeMatch) {
     targetsToHit = targetsToHit.filter(t => t.id !== caster.id);
   }
-  if (targetsToHit.length === 0) return;
+  if (targetsToHit.length === 0) {
+    addDiceLog(`⚠️ **${spell.name}** : aucune cible sélectionnée; le sort n'a pas été dépensé.`);
+    return;
+  }
+
+  let sleepPool = 0;
+  let sleepAffectedIds = new Set<string>();
+  if (resolutionKind === 'sleep') {
+    sleepPool = await roll3DDice(getSleepHpPoolFormula(chosenSlot));
+    sleepAffectedIds = selectSleepTargets(
+      targetsToHit.map((target) => {
+        return {
+          id: target.id,
+          hitPoints: getCombatantCurrentHp(target),
+          immune: isSleepImmune(
+            target.data?.type || target.type,
+            target.data?.condition_immunities || target.condition_immunities,
+            target.race || target.data?.race || target.details?.race
+          ),
+        };
+      }),
+      sleepPool
+    );
+  }
 
   // 3. Application du sort
   if (!spell.isBeastAction) castSpell(spell, chosenSlot);
@@ -149,23 +239,16 @@ const isHealingSpell = !spellData.damage && (
   let updatedCombatants = [...campaign.combat_state.combatants];
   let totalGainedXp = 0;
 
-  // Pre-roll pour les jets de sauvegarde groupés
-  let groupedSaves: number[] = [];
-  if (spellData.dc && targetsToHit.length > 0) {
-     const { rawResults } = await roll3DDiceDetailed(`${targetsToHit.length}d20`);
-     groupedSaves = rawResults.map((r: any) => r.value);
-  }
-
   // Pre-roll dégâts si c'est une AoE (dégâts identiques pour tous)
   let aoeDamage: number | null = null;
-  if (aoeMatch && spellData.damage) {
+  if (aoeMatch && spellData.damage && resolutionKind !== 'sleep' && resolutionKind !== 'utility') {
      const rawDamageStr = getScaledDamage(spell, caster.level, chosenSlot);
      const dmgMatch = rawDamageStr?.match(/(\d+)d(\d+)/);
      if (dmgMatch) {
        const diceCount = parseInt(dmgMatch[1]);
        const face = parseInt(dmgMatch[2]);
        const bonusMatch = rawDamageStr?.match(/\+\s*(\d+|MOD)/i);
-       let flatBonus = bonusMatch ? (bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(caster.level) : parseInt(bonusMatch[1])) : 0;
+       const flatBonus = bonusMatch ? (bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(caster.level) : parseInt(bonusMatch[1])) : 0;
        aoeDamage = (await roll3DDice(`${diceCount}d${face}`)) + flatBonus;
      }
   }
@@ -173,10 +256,13 @@ const isHealingSpell = !spellData.damage && (
   for (const target of targetsToHit) {
     const tIndex = updatedCombatants.findIndex(c => c.id === target.id);
     if (tIndex === -1) continue;
-    let t = { ...updatedCombatants[tIndex] };
+    const t = { ...updatedCombatants[tIndex] };
     let isHit = false;
     let damageToApply = 0;
     let isCrit = false;
+    let missDamageMultiplier = 1;
+    let saveSucceeded = false;
+    let applyCondition = true;
     let targetLog = `\n➤ **${t.name}** : `;
 
     // Détection des soins (damage_type ou mots-clés description)
@@ -190,9 +276,9 @@ const isHealingSpell = !spellData.damage && (
     // Résolution Attaque vs Sauvegarde
     if (isHealing) {
       isHit = true; // Réussite automatique pour les soins
-    } else if (spellData.damage && !spellData.dc) {
+    } else if (resolutionKind === 'attack') {
       // Jet d'attaque
-      const myCombatant = campaign?.combat_state?.combatants?.find((c: any) => c.id === caster.id);
+      const myCombatant = campaign.combat_state.combatants.find((combatant) => combatant.id === caster.id);
       const casterFlags = getConditionFlags(activeConditions || []);
       const targetFlags = getConditionFlags(t.active_conditions || []);
 
@@ -216,62 +302,108 @@ const isHealingSpell = !spellData.damage && (
       // Calcul des bonus de dés (ex: Béni +1d4)
       let bonusDiceValue = 0;
       for (const formula of casterFlags.rollBonusDice) {
-        if (formula.includes("d")) bonusDiceValue += await roll3DDice(formula.replace("-", ""));
-        else bonusDiceValue += parseInt(formula);
+        const sign = formula.startsWith("-") ? -1 : 1;
+        const unsignedFormula = formula.replace(/^-/, "");
+        const bonus = unsignedFormula.includes("d")
+          ? await roll3DDice(unsignedFormula)
+          : parseInt(unsignedFormula);
+        bonusDiceValue += sign * bonus;
       }
-      if (casterFlags.rollBonusDice.some(f => f.startsWith("-"))) bonusDiceValue = -bonusDiceValue;
 
       const totalHit = baseRoll + spellStats.attack + bonusDiceValue;
       const targetAC = (t.ac || 10) + targetFlags.acBonus;
-      isHit = baseRoll === 20 || totalHit >= targetAC;
+      const attackHits = baseRoll === 20 || totalHit >= targetAC;
+      isHit = attackHits;
+      if (!attackHits) {
+        const partialDamage = getAttackMissDamageMultiplier(spellKey);
+        if (partialDamage > 0) {
+          isHit = true;
+          applyCondition = false;
+          missDamageMultiplier = partialDamage;
+        }
+      }
       isCrit = baseRoll === 20;
       targetLog += `🎲 1d20${spellStats.attack >= 0 ? '+' : ''}${spellStats.attack}${bonusDiceValue !== 0 ? (bonusDiceValue > 0 ? '+' : '') + bonusDiceValue : ''} = ${totalHit} (vs CA ${targetAC}). `;
+      if (!attackHits && missDamageMultiplier < 1) targetLog += 'Raté : dégâts initiaux réduits de moitié. ';
+      else targetLog += attackHits ? 'Touché. ' : 'Raté. ';
 
     } else if (spellData.dc) {
       // Jet de Sauvegarde
       const targetFlags = getConditionFlags(t.active_conditions || []);
-      const statKey = (spellData.dc.dc_type?.name || "Wisdom").toLowerCase().substring(0, 3);
-      const targetScore = t.stats?.[statKey] || t[statKey] || 10;
+      const statKey = (spellData.dc.dc_type?.index || spellData.dc.dc_type?.name || "wis").toLowerCase().substring(0, 3);
+      const directStat = t[statKey];
+      const targetScore = t.stats?.[statKey] ?? (typeof directStat === 'number' ? directStat : 10);
       const saveMod = Math.floor((targetScore - 10) / 2);
-      const d20 = groupedSaves.length > 0 ? groupedSaves.shift()! : (await roll3DDice("1d20"));
+      const autoFail = (statKey === 'str' && targetFlags.autoFailStr)
+        || (statKey === 'dex' && targetFlags.autoFailDex);
+      const saveCondition = checkAdvantage(t.active_conditions || [], `save.${statKey}`);
+      let d20 = 0;
+      if (!autoFail && saveCondition === 'normal') {
+        d20 = await roll3DDice("1d20");
+      } else if (!autoFail) {
+        const { rawResults } = await roll3DDiceDetailed("2d20");
+        const firstRoll = rawResults[0]?.value || 1;
+        const secondRoll = rawResults[1]?.value || 1;
+        d20 = saveCondition === 'avantage'
+          ? Math.max(firstRoll, secondRoll)
+          : Math.min(firstRoll, secondRoll);
+      }
 
       // Calcul des bonus de dés (ex: Béni +1d4)
       let bonusDiceValue = 0;
-      for (const formula of targetFlags.rollBonusDice) {
-        if (formula.includes("d")) bonusDiceValue += await roll3DDice(formula.replace("-", ""));
-        else bonusDiceValue += parseInt(formula);
+      if (!autoFail) for (const formula of targetFlags.rollBonusDice) {
+        const sign = formula.startsWith("-") ? -1 : 1;
+        const unsignedFormula = formula.replace(/^-/, "");
+        const bonus = unsignedFormula.includes("d")
+          ? await roll3DDice(unsignedFormula)
+          : parseInt(unsignedFormula);
+        bonusDiceValue += sign * bonus;
       }
-      if (targetFlags.rollBonusDice.some(f => f.startsWith("-"))) bonusDiceValue = -bonusDiceValue;
 
       const totalSave = d20 + saveMod + bonusDiceValue;
       
-      isHit = totalSave < spellStats.dc;
-      targetLog += `🛡️ JS ${statKey.toUpperCase()} (Jet: ${totalSave} vs DD ${spellStats.dc}). `;
+      saveSucceeded = !autoFail && totalSave >= spellStats.dc;
+      const saveDamageMultiplier = getSaveDamageMultiplier(saveSucceeded, spellData.dc.dc_success);
+      isHit = !saveSucceeded || (Boolean(spellData.damage) && saveDamageMultiplier > 0);
+      applyCondition = !saveSucceeded;
+      targetLog += autoFail
+        ? `🛡️ JS ${statKey.toUpperCase()} échoué automatiquement. `
+        : `🛡️ JS ${statKey.toUpperCase()} (Jet: ${totalSave} vs DD ${spellStats.dc}). `;
+    } else if (resolutionKind === 'sleep') {
+      isHit = sleepAffectedIds.has(t.id);
     } else {
       isHit = true; // Sort automatique
     }
 
     if (isHit) {
-      if (spellData.damage) {
+      if (resolutionKind === 'sleep') {
+        targetLog += `💤 ${spell.name} : ${t.name} est affecté par un seuil de ${sleepPool} PV. `;
+      } else if (spellData.damage && resolutionKind !== 'utility') {
         const damageStr = multiShotConfig ? multiShotConfig(caster.level, chosenSlot).damagePerShot : getScaledDamage(spell, caster.level, chosenSlot);
         const dmgMatch = damageStr?.match(/(\d+)d(\d+)/);
         
         if (dmgMatch) {
-          let diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
+          const diceCount = parseInt(dmgMatch[1]) * (isCrit ? 2 : 1);
           const face = parseInt(dmgMatch[2]);
           let rawDmg = (aoeDamage !== null && !isCrit) ? aoeDamage : await roll3DDice(`${diceCount}d${face}`);
           
           if (aoeDamage === null || isCrit) {
             const bonusMatch = damageStr?.match(/\+\s*(\d+|MOD)/i);
-            let flatBonus = bonusMatch ? (bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(caster.level) : parseInt(bonusMatch[1])) : 0;
+            const flatBonus = bonusMatch ? (bonusMatch[1].toUpperCase() === "MOD" ? spellStats.attack - calculateProficiencyBonus(caster.level) : parseInt(bonusMatch[1])) : 0;
             rawDmg += flatBonus;
           }
           
-          damageToApply = applyResistances(rawDmg, damageType, t);
+          const saveMultiplier = spellData.dc
+            ? getSaveDamageMultiplier(saveSucceeded, spellData.dc.dc_success)
+            : 1;
+          damageToApply = applyResistances(Math.floor(rawDmg * saveMultiplier * missDamageMultiplier), damageType, t);
           targetLog += `💥 **${damageToApply}** dégâts ${damageType || ''}. `;
+          if (spellKey === 'acid-arrow' && missDamageMultiplier === 1) {
+            targetLog += 'Appliquer 2d4 dégâts d’acide à la fin du prochain tour de la cible. ';
+          }
           
-          const curHp = typeof t.hp === 'object' ? (t.hp.current || 0) : (t.hp || 0);
-          const maxHp = typeof t.hp === 'object' ? (t.hp.max || curHp) : (t.max_hp || curHp);
+          const curHp = getCombatantCurrentHp(t);
+          const maxHp = typeof t.hp === 'object' && t.hp !== null ? (t.hp.max || curHp) : (t.max_hp || curHp);
           t.hp = { max: maxHp, current: Math.max(0, curHp - damageToApply) };
         }
       } else if (spellData.heal_at_slot_level || spellData.heal_at_character_level) {
@@ -293,8 +425,8 @@ const isHealingSpell = !spellData.damage && (
             targetLog += `💚 ${spell.name} : 🎲 ${diceCount}d${face} (${rolled}) + ${flatBonus} = **${healAmount} PV** soignés. `;
           }
 
-          const currentHp = typeof t.hp === 'object' ? (t.hp.current || 0) : (t.hp || 0);
-          const maxHp = typeof t.hp === 'object' ? (t.hp.max || currentHp) : (t.max_hp || currentHp || 999);
+          const currentHp = getCombatantCurrentHp(t);
+          const maxHp = typeof t.hp === 'object' && t.hp !== null ? (t.hp.max || currentHp) : (t.max_hp || currentHp || 999);
           const newHpVal = Math.min(maxHp, currentHp + healAmount);
           t.hp = { max: maxHp, current: newHpVal };
 
@@ -315,22 +447,25 @@ const isHealingSpell = !spellData.damage && (
         }
         targetLog += `💚 ${spell.name} : 🎲 ${dmgMatch ? `${dmgMatch[1]}d${dmgMatch[2]} (${rolled})` : '—'} + ${spellMod} = **${healAmount} PV** soignés. `;
 
-        const currentHp = typeof t.hp === 'object' ? (t.hp.current || 0) : (t.hp || 0);
-        const maxHp = typeof t.hp === 'object' ? (t.hp.max || currentHp) : (t.max_hp || currentHp || 999);
+        const currentHp = getCombatantCurrentHp(t);
+        const maxHp = typeof t.hp === 'object' && t.hp !== null ? (t.hp.max || currentHp) : (t.max_hp || currentHp || 999);
         const newHpVal = Math.min(maxHp, currentHp + healAmount);
         t.hp = { max: maxHp, current: newHpVal };
 
         if (t.id === caster.id && onSelfHeal) onSelfHeal(healAmount);
 
       } else {
-        // Sort sans dégâts ni soin (conditions pures, buffs, utilitaires)
-        const condLabel = SPELL_TO_CONDITION[spell.data?.index || ''];
-        targetLog += `✨ ${spell.name} : effet appliqué${condLabel ? ` (${CONDITIONS_DB[condLabel]?.name || condLabel})` : ''}. `;
+        const condLabel = mappedSpellCondition
+          ? CONDITIONS_DB[mappedSpellCondition]?.name || mappedSpellCondition
+          : null;
+        targetLog += condLabel
+          ? `✨ ${spell.name} : ${condLabel} appliqué. `
+          : `✨ ${spell.name} : effet non automatisé, résolution manuelle requise. `;
       }
 
       // Application des conditions du sort (Mappage intelligent)
       const spellName = spell.name.toLowerCase();
-      let spellConditionId = (SPELL_TO_CONDITION as any)[spellKey];
+      let spellConditionId = mappedSpellCondition;
       
       // Mappage de secours pour les noms de sorts communs
       if (!spellConditionId) {
@@ -341,24 +476,24 @@ const isHealingSpell = !spellData.damage && (
         else if (spellName.includes("shield") || spellName.includes("bouclier")) spellConditionId = "shielded";
       }
 
-      if (spellConditionId) {
+      if (spellConditionId && applyCondition) {
         const def = CONDITIONS_DB[spellConditionId];
         if (def) {
           const newCond = { 
             id: def.id, 
             name: def.name, 
             startRound: campaign.combat_state.round || 1, 
-            durationRounds: def.duration,
+            durationRounds: spellKey === 'sleep' ? 10 : def.duration,
             saveDc: spellStats.dc // Ajout du DD
           };
           const existingConds = t.active_conditions || t.conditions || [];
-          if (!existingConds.some((c: any) => c.id === newCond.id)) {
+          if (!existingConds.some((condition) => condition.id === newCond.id)) {
             t.active_conditions = [...existingConds, newCond];
             t.conditions = t.active_conditions; // Synchroniser les deux champs
           }
           targetLog += `[État: ${def.name}] `;
         }
-      } else {
+      } else if (!spellConditionId && applyCondition) {
         // Détection dynamique des conditions dans la description
         const conditionsRegex = /(blinded|charmed|deafened|frightened|grappled|incapacitated|invisible|paralyzed|petrified|poisoned|prone|restrained|stunned|unconscious|aveuglé|charmé|assourdi|effrayé|agrippé|neutralisé|invisible|paralysé|pétrifié|empoisonné|à terre|entravé|étourdi|inconscient)/i;
         const condMatch = spellText.match(conditionsRegex);
@@ -367,7 +502,7 @@ const isHealingSpell = !spellData.damage && (
           const frToEn: Record<string, string> = { 'aveuglé': 'blinded', 'charmé': 'charmed', 'assourdi': 'deafened', 'effrayé': 'frightened', 'agrippé': 'grappled', 'neutralisé': 'incapacitated', 'paralysé': 'paralyzed', 'pétrifié': 'petrified', 'empoisonné': 'poisoned', 'à terre': 'prone', 'entravé': 'restrained', 'étourdi': 'stunned', 'inconscient': 'unconscious' };
           condName = frToEn[condName] || condName;
           
-          const def = (CONDITIONS_DB as any)[condName];
+          const def = CONDITIONS_DB[condName];
           if (def) {
              const newCond = { 
                id: def.id, 
@@ -377,7 +512,7 @@ const isHealingSpell = !spellData.damage && (
                saveDc: spellStats.dc // Ajout du DD
              };
              const existingConds = t.active_conditions || t.conditions || [];
-            if (!existingConds.some((c: any) => c.id === newCond.id)) {
+            if (!existingConds.some((condition) => condition.id === newCond.id)) {
               t.active_conditions = [...existingConds, newCond];
               t.conditions = t.active_conditions; // Synchroniser les deux champs
             }
@@ -387,23 +522,27 @@ const isHealingSpell = !spellData.damage && (
       }
 
       // Check concentration du target
-      if (damageToApply > 0 && t.active_conditions?.some((c:any) => c.id === "concentration")) {
+      if (damageToApply > 0 && t.active_conditions?.some((condition) => condition.id === "concentration")) {
         const conMod = Math.floor((((t.stats?.con || 10) - 10) / 2));
         const dc = Math.max(10, Math.floor(damageToApply / 2));
         const roll = await roll3DDice("1d20");
         if (roll + conMod < dc) {
-          t.active_conditions = t.active_conditions.filter((c:any) => c.id !== "concentration");
+          t.active_conditions = t.active_conditions.filter((condition) => condition.id !== "concentration");
           targetLog += `🧠 Concentration perdue ! `;
         }
       }
 
-      const checkHp = typeof t.hp === 'object' ? t.hp.current : t.hp;
+      const checkHp = getCombatantCurrentHp(t);
       if (t.is_monster && checkHp <= 0) {
         targetLog += `💀 MEURT ! `;
         totalGainedXp += (t.data?.xp || t.xp || 0);
       }
     } else {
-      targetLog += `✅ Évité. `;
+      targetLog += resolutionKind === 'sleep'
+        ? `Sommeil n'affecte pas cette cible. `
+        : saveSucceeded
+          ? `✅ Réussite à la sauvegarde. `
+          : `✅ Évité. `;
     }
 
     updatedCombatants[tIndex] = t;
@@ -419,8 +558,8 @@ const isHealingSpell = !spellData.damage && (
       const prevCurrent = typeof stored === 'object' && stored !== null ? (stored.current ?? 0) : (stored ?? 0);
       const storedMax = typeof stored === 'object' && stored !== null ? (stored.max ?? prevCurrent) : prevCurrent;
 
-      const newCurrent = typeof combatant.hp === 'object' ? (combatant.hp.current ?? prevCurrent) : (combatant.hp ?? prevCurrent);
-      const newMax = typeof combatant.hp === 'object' ? (combatant.hp.max ?? storedMax) : storedMax;
+      const newCurrent = typeof combatant.hp === 'object' && combatant.hp !== null ? (combatant.hp.current ?? prevCurrent) : (combatant.hp ?? prevCurrent);
+      const newMax = typeof combatant.hp === 'object' && combatant.hp !== null ? (combatant.hp.max ?? storedMax) : storedMax;
       const hpToWrite = { max: newMax, current: Math.max(0, Math.min(newMax, newCurrent)) };
 
       await supabase.from('characters').update({ hp: hpToWrite }).eq('id', combatant.id);
@@ -441,9 +580,9 @@ const isHealingSpell = !spellData.damage && (
     const concDef = CONDITIONS_DB["concentration"];
     const newConc = { id: concDef.id, name: concDef.name, startRound: campaign.combat_state.round || 1, durationRounds: null };
     
-    updatedCombatants = updatedCombatants.map((c: any) => {
+    updatedCombatants = updatedCombatants.map((c) => {
       if (c.id === caster.id) { 
-        const otherConds = (c.active_conditions || []).filter((e: any) => e.id !== "concentration");
+        const otherConds = (c.active_conditions || []).filter((condition) => condition.id !== "concentration");
         return { ...c, active_conditions: [...otherConds, newConc] };
       }
       return c;
@@ -453,34 +592,22 @@ const isHealingSpell = !spellData.damage && (
 
   // 5. Mise à jour finale
   // Fin de combat : seulement si TOUS les monstres VISIBLES (non cachés) sont à 0 PV
-  const aliveVisibleMonsters = updatedCombatants.filter((c: any) => c.is_monster && !c.is_hidden && (typeof c.hp === 'object' ? c.hp.current : c.hp) > 0);
-  let nextTurnIndex = campaign.combat_state.turn_index;
-  let endTurnLog = "";
-
-  if (false) {
-    endTurnLog = `🏆 **Victoire ! FIN DU COMBAT.**`;
-    await supabase.from('campaigns').update({
-      combat_state: { ...campaign.combat_state, turn_index: 0, combatants: updatedCombatants },
-      in_combat: false
-    }).eq('id', campaign_id);
-  } else {
-    // Passage au tour suivant auto — on skippe les monstres morts ET cachés
-    nextTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
-    let safety = 0;
-    while (
-      updatedCombatants[nextTurnIndex] &&
-      updatedCombatants[nextTurnIndex].is_monster &&
-      (updatedCombatants[nextTurnIndex].hp <= 0 || updatedCombatants[nextTurnIndex].is_hidden) &&
-      safety < updatedCombatants.length
-    ) {
-      nextTurnIndex = (nextTurnIndex + 1) % updatedCombatants.length;
-      safety++;
-    }
-    await supabase.from('campaigns').update({
-      combat_state: { ...campaign.combat_state, turn_index: nextTurnIndex, combatants: updatedCombatants }
-    }).eq('id', campaign_id);
-    endTurnLog = `🔔 Tour de **${updatedCombatants[nextTurnIndex].name}**.`;
+  // Passage au tour suivant auto — on skippe les monstres morts ET cachés.
+  let nextTurnIndex = (campaign.combat_state.turn_index + 1) % updatedCombatants.length;
+  let safety = 0;
+  while (
+    updatedCombatants[nextTurnIndex] &&
+    updatedCombatants[nextTurnIndex].is_monster &&
+    (getCombatantCurrentHp(updatedCombatants[nextTurnIndex]) <= 0 || updatedCombatants[nextTurnIndex].is_hidden) &&
+    safety < updatedCombatants.length
+  ) {
+    nextTurnIndex = (nextTurnIndex + 1) % updatedCombatants.length;
+    safety++;
   }
+  await supabase.from('campaigns').update({
+    combat_state: { ...campaign.combat_state, turn_index: nextTurnIndex, combatants: updatedCombatants }
+  }).eq('id', campaign_id);
+  const endTurnLog = `🔔 Tour de **${updatedCombatants[nextTurnIndex].name}**.`;
 
   if (totalGainedXp > 0) {
     const newXp = (caster.xp || 0) + totalGainedXp;

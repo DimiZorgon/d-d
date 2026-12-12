@@ -3,18 +3,17 @@
 ## Résumé
 
 Le projet dispose d’une base fonctionnelle Next.js 16, React 19, Supabase et Cloudflare R2.  
-Les principaux blocages de build et de sécurité ont été corrigés.
+Le build et les tests automatisés passent. Le lint global reste en échec.
 
 ## Résultats vérifiés
 
 | Validation | Résultat |
 |---|---|
 | Build Next.js | Réussi |
-| Playwright Chromium | 18/18 tests réussis |
-| Audit npm production | 0 vulnérabilité |
-| ESLint complet | 527 erreurs, 91 avertissements |
-| Analyseur structurel | Aucun défaut détecté |
-| Analyse qualité personnalisée | Aucun défaut détecté |
+| Playwright Chromium | 24/24 tests réussis |
+| Audit npm production | Non relancé pendant cette passe |
+| ESLint complet | 375 erreurs, 84 avertissements |
+| Analyseurs personnalisés | Scripts présents, mais squelettes sans analyse réelle |
 
 ## Points positifs
 
@@ -43,10 +42,9 @@ Les principaux blocages de build et de sécurité ont été corrigés.
 
 ### Critiques restant
 
-- ESLint reste en échec avec 526 erreurs.
-- Plusieurs composants utilisent massivement `any`.
-- Certains Hooks déclenchent des opérations impures pendant le rendu.
-- Certains effets React ont des dépendances incomplètes.
+- ESLint reste en échec : 375 erreurs `no-explicit-any` et 84 avertissements.
+- Les parcours authentifiés joueur et MD ne sont pas validés en navigateur.
+- Le navigateur d3k n’a pas démarré (`spawn pnpm ENOENT`).
 - La couverture E2E reste limitée aux pages publiques et au SEO.
 - La configuration Supabase utilise des valeurs factices au build; les environnements doivent fournir les variables réelles.
 - Les tests authentifiés Supabase ne sont pas automatisés.
@@ -79,9 +77,14 @@ Les principaux blocages de build et de sécurité ont été corrigés.
 
 ### Validation actualisée
 
-- Playwright Chromium : 18/18 réussis, dont les tests de butin/proximité, d’attaques/portées, de slots et de repos.
-- Build Next.js : réussi après les changements d’attaque, de slots et d’interface.
-- ESLint complet : 527 erreurs et 91 avertissements, principalement préexistants. Le nouveau panneau et les nouveaux tests de store passent ESLint ciblé.
+- Playwright Chromium : 24/24 réussis, dont les tests responsive publics, de butin/proximité, d’attaques/portées, de slots/repos et de règles de sorts.
+- Build Next.js : réussi après les changements d’attaque, de ciblage, de sorts et d’interface.
+- ESLint complet : 375 erreurs et 84 avertissements. Les erreurs restantes sont des usages explicites de `any`; les autres règles d’erreur passent.
+- Les corrections couvrent les sorts d’attaque, de sauvegarde, les projectiles automatiques, les zones et le seuil de PV de Sommeil. Une créature artificielle n’est plus immunisée automatiquement.
+- Catalogue SRD consulté en lecture seule : 319 sorts, dont 66 avec dégâts structurés, 92 avec sauvegarde, 88 avec zone, 10 avec soin structuré et 126 avec concentration. Ces catégories se recoupent.
+- Cette passe n’a pas joué manuellement les 319 sorts. Les effets complexes ou persistants restent à vérifier et certains demandent une résolution manuelle.
+- Responsivité automatisée vérifiée uniquement sur `/` et `/login` aux largeurs 320, 375, 768, 1024 et 1440 px. Les autres pages et campagnes authentifiées restent à tester.
+- Les scripts personnalisés de revue renvoient toujours zéro constat, mais leur implémentation est un squelette et leur résultat n’est pas probant.
 
 ## Améliorations appliquées
 
@@ -104,7 +107,7 @@ Les principaux blocages de build et de sécurité ont été corrigés.
 
 ## Plan recommandé
 
-1. Corriger les 526 erreurs ESLint par lots ciblés.
+1. Remplacer les 375 types `any` restants par des types métier explicites.
 2. Remplacer les types `any` du store, des API, du bestiaire et des composants cartes.
 3. Déplacer les opérations impures hors du rendu React.
 4. Corriger les dépendances `useEffect`.

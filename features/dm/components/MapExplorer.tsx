@@ -15,24 +15,38 @@ import React, { useState, useEffect } from "react";
 export default function MapExplorer({ onSelectMap, onCancel }: any) {
   const [currentPath, setCurrentPath] = useState<string[]>([]);
   const [items, setItems] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [loadedPath, setLoadedPath] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [previewMap, setPreviewMap] = useState<any>(null);
+  const folderParam = currentPath.join('/');
+  const isLoading = loadedPath !== folderParam;
 
   useEffect(() => {
-    setIsLoading(true);
-    const folderParam = currentPath.join('/');
+    let cancelled = false;
 
-    // Appel dynamique : on ne demande que le dossier actuel !
     fetch(`/api/maps?folder=${encodeURIComponent(folderParam)}`)
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`Chargement des cartes impossible (${res.status}).`);
+        return res.json();
+      })
       .then(data => {
-        // SÉCURITÉ ANTI-CRASH : Si ce n'est pas un tableau, on met un tableau vide.
+        if (cancelled) return;
         if (Array.isArray(data)) setItems(data);
         else setItems([]);
-        setIsLoading(false);
+        setLoadError(false);
+        setLoadedPath(folderParam);
       })
-      .catch(() => { setItems([]); setIsLoading(false); });
-  }, [currentPath]);
+      .catch(() => {
+        if (cancelled) return;
+        setItems([]);
+        setLoadError(true);
+        setLoadedPath(folderParam);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [folderParam]);
 
   // Si setItems([]) est appelé, items est vide, filter() marche quand même !
   const folders = items.filter(i => i.isFolder);
@@ -64,13 +78,18 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
               <span data-testid="span-click-mapexplorer-8" className="animate-spin text-5xl">⏳</span>
             </div>
           )}
+          {loadError && !isLoading && (
+            <p role="alert" className="mb-4 text-sm text-red-400">
+              Impossible de charger les cartes. Réessayez en changeant de dossier.
+            </p>
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {folders.map(folder => (
+            {folders.map((folder, index) => (
               <div
                 key={folder.path}
                 onClick={() => setCurrentPath([...currentPath, folder.name])}
-                className="cursor-pointer group bg-stone-800 hover:bg-stone-700 border border-stone-700 hover:border-red-900/50 rounded-2xl p-5 flex flex-col items-center justify-center gap-3 transition-all active:scale-95 shadow-lg" data-testid={`div-set-current-path-${folder.id || folder.name || Math.random().toString(36).substring(7)}`}
+                className="cursor-pointer group bg-stone-800 hover:bg-stone-700 border border-stone-700 hover:border-red-900/50 rounded-2xl p-5 flex flex-col items-center justify-center gap-3 transition-all active:scale-95 shadow-lg" data-testid={`div-set-current-path-${folder.id || folder.name || index}`}
               >
                 <span className="text-4xl group-hover:scale-110 group-hover:-rotate-3 transition-transform drop-shadow-md">📁</span>
                 <span className="text-[10px] font-black tracking-widest text-center text-stone-400 uppercase w-full font-serif">{folder.name}</span>
@@ -124,14 +143,14 @@ export default function MapExplorer({ onSelectMap, onCancel }: any) {
                 Déployer cette Table
               </button>
               <button data-testid="btn-mapexplorer-4" onClick={onCancel} className="w-full py-2 text-stone-600 hover:text-stone-400 text-[10px] font-black uppercase tracking-widest font-serif transition-colors">
-                Fermer l'explorateur
+                Fermer l&apos;explorateur
               </button>
             </div>
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-stone-600">
             <span className="text-7xl mb-6 opacity-10 grayscale scale-110">🗺️</span>
-            <p className="font-serif italic text-lg leading-relaxed">Parcourez vos parchemins et déballez une carte pour préparer l'aventure.</p>
+            <p className="font-serif italic text-lg leading-relaxed">Parcourez vos parchemins et déballez une carte pour préparer l&apos;aventure.</p>
             <button data-testid="btn-mapexplorer-5" onClick={onCancel} className="mt-10 text-[10px] font-black uppercase tracking-widest hover:text-stone-300 transition-colors">Fermer</button>
           </div>
         )}

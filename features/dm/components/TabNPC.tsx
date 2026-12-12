@@ -8,6 +8,10 @@ import { supabase } from "../../../lib/supabaseClient";
 import MapExplorer from "./MapExplorer";
 import { migrateMapState } from "../../../lib/mapStateUtils";
 
+function createNpcId(): string {
+  return `npc-${crypto.randomUUID()}`;
+}
+
 export default function TabNPC({ campaign, setCampaign, id }: any) {
   const [showCreator, setShowCreator] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -45,7 +49,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
     if (editingId) {
       updatedNpcs = updatedNpcs.map(n => n.id === editingId ? { ...npcForm, id: editingId } : n);
     } else {
-      updatedNpcs.push({ ...npcForm, id: `npc-${Date.now()}` });
+      updatedNpcs.push({ ...npcForm, id: createNpcId() });
     }
 
     const { error } = await supabase.from("campaigns").update({ npcs: updatedNpcs }).eq("id", id);
@@ -165,7 +169,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                     <option key={m.id} value={m.id}>🗺️ {m.name}{m.id === multiMap.active_map_id ? ' (Active)' : ''}</option>
                   ))}
                 </select>
-                <p className="text-[10px] text-stone-500 mt-1">Si assigné, il n'apparaîtra que lorsque cette carte est active.</p>
+                <p className="text-[10px] text-stone-500 mt-1">Si assigné, il n&apos;apparaîtra que lorsque cette carte est active.</p>
               </div>
             </div>
 
@@ -181,7 +185,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Message d'interaction</label>
+                <label className="block text-xs font-bold text-stone-500 uppercase mb-1">Message d&apos;interaction</label>
                 <textarea value={npcForm.public_message} onChange={e => setNpcForm({ ...npcForm, public_message: e.target.value })} rows={2} className="w-full bg-stone-950 border border-emerald-900/50 text-emerald-100 p-3 rounded focus:outline-none focus:border-emerald-700 transition-colors resize-none shadow-inner" placeholder="Bonjour, étranger ! (Message envoyé dans le chat quand un joueur clique sur ce PNJ)"></textarea>
               </div>
 
@@ -279,7 +283,7 @@ export default function TabNPC({ campaign, setCampaign, id }: any) {
                     {npc.background && (
                       <div className="bg-stone-950/50 p-3 rounded border border-stone-800/50 flex-1">
                         <span className="text-[10px] text-stone-500 uppercase font-bold mb-1 block">Background</span>
-                        <p className="text-sm text-stone-300 italic">"{npc.background}"</p>
+                        <p className="text-sm text-stone-300 italic">&quot;{npc.background}&quot;</p>
                       </div>
                     )}
 

@@ -51,6 +51,9 @@ export default function DMItemDetailModal({
   handleRemoveConditionFromCombatant,
   handleMonsterStatCheck
 }: any) {
+  const multiMap = migrateMapState(campaign?.map_state);
+  const [spawnTargetMapId, setSpawnTargetMapId] = useState<string>(multiMap.active_map_id || '');
+
   if (!selectedDetail) return null;
 
   const data = selectedDetail.data || selectedDetail;
@@ -63,8 +66,6 @@ export default function DMItemDetailModal({
   const myToken = (activeMapModal?.tokens || []).find((t:any) => t.id === selectedDetail.id);
   const targetToken = (activeMapModal?.tokens || []).find((t:any) => t.id === dmTargetId);
   const distanceToTarget = calculateDistance(myToken, targetToken);
-  const multiMap = migrateMapState(campaign?.map_state);
-  const [spawnTargetMapId, setSpawnTargetMapId] = useState<string>(multiMap.active_map_id || '');
 
   const formatList = (arr: any) => {
     if (!arr || !Array.isArray(arr) || arr.length === 0) return "Aucun";
@@ -109,7 +110,7 @@ export default function DMItemDetailModal({
                 )}
 
                 <div className="border-y-2 border-red-900/30 py-4 mb-6 space-y-2 text-stone-300 font-serif">
-                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Classe d'Armure (CA) :</strong> <span className="text-amber-100 font-sans font-bold">{Array.isArray(data.armor_class) ? data.armor_class[0]?.value : data.ac || 10}</span></p>
+                  <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Classe d&apos;Armure (CA) :</strong> <span className="text-amber-100 font-sans font-bold">{Array.isArray(data.armor_class) ? data.armor_class[0]?.value : data.ac || 10}</span></p>
                   <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Points de Vie :</strong> <span className="text-amber-100 font-sans font-bold">{selectedDetail.hp !== undefined ? (typeof selectedDetail.hp === 'object' ? selectedDetail.hp.current : selectedDetail.hp) : data.hit_points}</span> {data.hit_dice && <span className="text-stone-500 text-xs italic">({data.hit_dice})</span>}</p>
                   <p><strong className="text-red-700 uppercase text-[10px] tracking-widest mr-2">Vitesse :</strong> <span className="text-stone-400 font-sans">{Object.entries(data.speed || {}).map(([k, v]) => `${k} ${v}`).join(", ")}</span></p>
                 </div>

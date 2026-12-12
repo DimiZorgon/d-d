@@ -120,7 +120,7 @@ export default function QuestLog({ campaign, isDM }: { campaign: any, isDM?: boo
       <div className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-3 pr-1">
         {quests.length === 0 ? (
           <div className="text-center text-stone-600 text-xs italic mt-6 font-serif">
-            Aucune quête en cours. L'aventure n'attend que vous !
+            Aucune quête en cours. L&apos;aventure n&apos;attend que vous !
           </div>
         ) : (
           quests.map((quest: any) => {

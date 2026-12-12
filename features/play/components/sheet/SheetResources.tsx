@@ -86,7 +86,7 @@ export default function SheetResources({
   setHasAttacked
 }: any) {
   const {
-    name, level, hp, hitDice, stats, resources, useResource, shortRest, longRest, id
+    name, level, hp, hitDice, stats, resources, useResource: consumeResource, shortRest, longRest, id
   } = characterStore;
 
   const safeStats = stats || { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
@@ -116,7 +116,7 @@ export default function SheetResources({
     const res = activeModalResource;
     const { points, actionChoice, targetId } = actionData;
 
-    await useResource(res.id, points);
+    await consumeResource(res.id, points);
     let logAddon = "";
 
     if (res.id === "ki") {
@@ -278,7 +278,7 @@ export default function SheetResources({
   // ─── Ressources simples ────────────────────────────────────────────────────
   const handleSimpleResource = async (res: any) => {
     const normalizedId = res.id.replace(/-/g, '_');
-    await useResource(res.id);
+    await consumeResource(res.id);
 
     let customActionLog = "";
 

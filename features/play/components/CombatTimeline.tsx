@@ -41,7 +41,7 @@ export default function CombatTimeline({
         <div className="flex items-center gap-4">
           <span data-testid="span-combattimeline-target-label"  className="text-red-500 font-black shrink-0 animate-pulse uppercase tracking-widest text-sm">⚔️ Ciblez :</span>
           <div className="flex gap-3">
-            {visibleCombatants.map((c: Combatant) => {
+            {visibleCombatants.map((c: Combatant, index: number) => {
               const isMe = c.id === id;
               const isCurrentActorTurn = currentActor?.id === c.id;
               const isTargeted = targetId === c.id;
@@ -61,7 +61,7 @@ export default function CombatTimeline({
                     ${isCurrentActorTurn ? 'font-black font-serif uppercase tracking-tighter ring-1 ring-yellow-500/60' : ''}
                     ${isMe ? 'bg-red-900/40 border-amber-900/50 text-amber-100 shadow-[inset_0_0_10px_rgba(0,0,0,0.3)]' : 'bg-stone-900 border-stone-800 text-stone-400'}
                     ${isDead ? 'opacity-40 line-through' : ''}
-                  `} data-testid={`div-action-${c.id || c.name || Math.random().toString(36).substring(7)}`}
+                  `} data-testid={`div-action-${c.id || c.name || index}`}
                 >
                   {isTargeted && '🎯 '}
                   {c.name}
