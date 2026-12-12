@@ -81,7 +81,7 @@ export async function GET(request: Request) {
             const gridY = match ? parseInt(match[2], 10) : 20;
             
             const fileUrl = `/api/r2?key=${item.Key}`;
-            let cleanName = fileName.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
+            const cleanName = fileName.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
 
             items.push({ 
               isFolder: false, 
@@ -97,8 +97,9 @@ export async function GET(request: Request) {
     }
 
     return NextResponse.json(items);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Erreur de chargement R2:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    const message = err instanceof Error ? err.message : "Erreur inconnue";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

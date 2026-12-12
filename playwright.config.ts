@@ -9,7 +9,6 @@ export default defineConfig({
   reporter: [
     ['html'],
     ['json', { outputFile: 'test-results/test-results.json' }],
-    ['./tests/ErrorLogger.ts']
   ],
   use: {
     baseURL: 'http://localhost:3000',
@@ -18,15 +17,9 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'setup',
-      testMatch: '**/*.setup.ts',
-    },
-    {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      dependencies: ['setup'],
       testMatch: '**/*.spec.ts',
-      testIgnore: '**/*.setup.ts',
     },
   ],
 

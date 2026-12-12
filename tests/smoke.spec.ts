@@ -1,0 +1,26 @@
+import { expect, test } from '@playwright/test';
+
+test('la page publique affiche le titre principal', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('heading', { name: /D&D Compagnon/i })
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Commencer gratuitement/i })
+  ).toBeVisible();
+});
+
+test('la page de connexion est accessible', async ({ page }) => {
+  await page.goto('/login');
+
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('les routes SEO répondent', async ({ request }) => {
+  const robots = await request.get('/robots.txt');
+  const sitemap = await request.get('/sitemap.xml');
+
+  expect(robots.status()).toBe(200);
+  expect(sitemap.status()).toBe(200);
+});
